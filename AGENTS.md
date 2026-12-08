@@ -16,12 +16,44 @@ El objetivo a largo plazo es convertirlo en un **marketplace B2B multiproveedor*
 
 ### Visión a largo plazo (documento "MarketPlace Centralizado")
 
-Marketplace B2B que gana una comisión por transacción, en etapas:
+**El problema.** El mercado B2B colombiano está fragmentado:
 
-1. **Inicial**: Pasto y Nariño, sin bodegas propias.
-2. **Secundaria**: app móvil y rankings de proveedores.
-3. **Infraestructura**: microbodegas.
-4. **Plataforma financiera**.
+- Los proveedores pequeños y medianos son invisibles y no llegan a nuevos compradores.
+- Los compradores nuevos o en crecimiento no saben a quién comprarle ni encuentran el equilibrio entre precio, calidad, cercanía y tiempo de entrega.
+- Cuando se acaba el stock con urgencia, terminan comprando a proveedores lejanos y se pierden ventas.
+- Las grandes empresas venden por marca, no por eficiencia.
+- No hay transparencia real de stock, precios ni disponibilidad.
+
+**La propuesta.** Un **ecosistema B2B** (no solo una app) que centraliza oferta, demanda, stock,
+logística y servicios empresariales. La plataforma no es un marketplace pasivo: hace **intermediación activa**,
+es decir, define promociones, aplica descuentos por volumen, prioriza proveedores estratégicos y optimiza la rotación de inventario.
+
+> "Conectamos oferta y demanda B2B en tiempo real, reduciendo costos, tiempos y dependencia de grandes intermediarios."
+
+**Módulos de la visión completa:**
+
+| Módulo | Qué incluye |
+|---|---|
+| Marketplace B2B | Los proveedores suben productos, precios y stock en tiempo real. Los compradores compran al por mayor y filtran por precio, cercanía, tiempo de entrega, calidad, categoría y rating. |
+| Intermediación inteligente | Promociones, descuentos por volumen, priorización de proveedores y comisión por transacción. |
+| Logística híbrida | Bodegas por ciudad o región, stock para urgencias, transporte B2B (propio, de terceros o híbrido) y entregas el mismo día o al día siguiente. |
+| Servicios empresariales | Contabilidad, facturación electrónica, reportes, análisis de demanda, crédito, visibilidad pagada y ventas con IA. |
+
+**Modelo de ingresos:**
+
+- Principal: **comisión por transacción** (porcentaje sobre la venta).
+- Complementarios: planes para proveedores (Free: publicación básica; Pro: más visibilidad y reportes; Enterprise: descuentos negociados, logística y soporte), servicios logísticos, servicios contables y, a futuro, crédito.
+
+**Etapas:**
+
+1. **Inicial** (Pasto, Nariño): marketplace simple con registro de proveedores, catálogo y pedidos. Sin bodegas, el stock no es propio y se cobra comisión por venta.
+2. **Secundaria**: app móvil, rankings por desempeño, descuentos automáticos, datos de demanda, primeros contratos exclusivos y logística tercerizada.
+3. **Infraestructura**: microbodegas, stock rápido, transporte propio, crédito y factoring.
+4. **Plataforma financiera**: contabilidad integrada, impuestos, préstamos y cashflow como servicio.
+
+**Clientes objetivo:** ferreterías, tiendas, restaurantes, constructoras, mayoristas y distribuidores regionales.
+**Proveedores:** fabricantes y distribuidores de todos los tamaños.
+Hay una idea anotada para un sector futuro: **canasta familiar** con productos ecuatorianos (aprovechando la frontera con Nariño). Por ahora solo es una idea.
 
 ### Decisión actual (7 de diciembre de 2026)
 
@@ -83,7 +115,23 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - **Node.js + TypeScript**
 - **PostgreSQL**
 - WhatsApp para notificaciones (proveedor por definir).
-- Frontend: por definir. Que sea simple y rápido de entregar.
+- Frontend: web responsiva y funcional, con un flujo de compra claro y paneles simples.
+
+Infraestructura prevista para la etapa inicial (costos bajos, del orden de decenas de USD al mes):
+
+- Backend en un VPS, Railway o Render.
+- Frontend en Vercel o Netlify.
+- PostgreSQL administrado.
+- Imágenes en S3 o Cloudinary.
+- Emails con Resend o SendGrid.
+- Pagos (fuera del MVP): Wompi o MercadoPago, que solo cobran comisión. En el piloto se paga por transferencia o como lo maneje hoy el distribuidor.
+
+### Aspectos legales que afectan el diseño
+
+- **Ley 1581 de 2012 (protección de datos personales)**: los datos de clientes requieren consentimiento, finalidad clara y control de acceso.
+- La plataforma actúa como **intermediario**: el proveedor sigue siendo quien vende.
+- La facturación electrónica (DIAN) queda para una fase futura. No diseñes nada que la bloquee.
+- Seguridad mínima: control de acceso por rol (admin, proveedor, cliente), backups y SSL.
 
 ---
 
@@ -114,3 +162,8 @@ El rol de la IA es principalmente **revisar, criticar y proponer**, no hacerlo t
 - **No agregues** líneas `Co-Authored-By` ni ninguna atribución a una IA en commits, PRs o archivos.
 - Idioma: **español** para documentación, comentarios y comunicación. Los nombres en el código siguen la convención que se defina (tablas en español, según el modelo de arriba).
 - No incluyas datos reales de clientes, precios ni secretos en el repositorio. Usa `.env` (ya ignorado).
+- El concepto del negocio es **confidencial** (los cofundadores firmaron una declaración de confidencialidad). No lo copies a servicios externos, issues públicos ni documentación pública.
+
+### Métricas que importan (para diseñar qué datos guardar)
+
+Volumen de transacciones, retención de proveedores y clientes, tiempo de rotación de stock y frecuencia de recompra.
