@@ -14,6 +14,37 @@ sin canal digital.
 El objetivo inmediato es **digitalizar la toma de pedidos** con las ferreterías que ya son clientes.
 El objetivo a largo plazo es convertirlo en un **marketplace B2B multiproveedor** para el gremio ferretero.
 
+### La lógica real del negocio (leer primero)
+
+**Sector:** gremio ferretero. Es el único sector por ahora. La visión multisector de más abajo es a largo plazo.
+
+**El dolor de la ferretería:** hoy tiene que pedir cada cosa en un lugar distinto, a varios proveedores.
+Eso le cuesta tiempo y gestión. Lo que quiere es simple: **rápido, confiable y con buena relación calidad-precio**.
+
+**La promesa:** **todos los proveedores y todo su catálogo en un solo lugar**. La tienda busca, compara
+y hace **un solo pedido**, aunque los productos vengan de varios proveedores. La meta a largo plazo es ser
+*la* red donde se encuentran los proveedores y las tiendas del gremio. El negocio está en esa red.
+
+**La herramienta tiene dos caras:**
+
+1. **Red / marketplace** (hacia afuera): los proveedores suben su catálogo y las tiendas compran en un solo lugar.
+2. **Herramienta para el negocio propio** (hacia adentro): ayuda a la distribuidora actual, que es el proveedor #1, a:
+   - Gestionar productos, stock, clientes y pedidos.
+   - Ganar **visibilidad y marca** en redes sociales: publicar el catálogo y lanzar **pautas y anuncios desde el propio sistema**.
+   - **Automatizar** la operación (avisos, recordatorios de recompra, seguimiento), porque **el equipo es pequeño**
+     y tiene que crecer sin perder el control de la gestión.
+
+La operación del negocio ya funciona. Lo que falta es **visibilidad y velocidad para expandirse**.
+
+### Implicaciones de diseño
+
+- **Un pedido de la tienda puede incluir productos de varios proveedores.** El modelo debe permitir
+  dividirlo por proveedor (por ejemplo, un pedido del cliente con subpedidos por proveedor), aunque en el piloto haya uno solo.
+- El catálogo debe estar pensado para **buscar y comparar** entre proveedores (categorías, marcas, referencias).
+- Cada proveedor administra lo suyo (productos, precios, stock y sus pedidos) sin ver lo de los demás.
+- Las integraciones con redes sociales y anuncios (Meta, WhatsApp) y las automatizaciones son de **fases posteriores**,
+  pero el catálogo debe poder exportarse y publicarse (por ejemplo, como feed de productos).
+
 ### Visión a largo plazo (documento "MarketPlace Centralizado")
 
 **El problema.** El mercado B2B colombiano está fragmentado:
