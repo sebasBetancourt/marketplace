@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: Marketplace API
+  version: 0.1.0
+  description: |
+    Contrato de la API. Los frontends (panel y tienda) generan sus tipos desde este archivo.
+    Todo endpoint nuevo se documenta aquí en el mismo cambio que lo implementa.
+
+paths:
+  /health:
+    get:
+      summary: El proceso está vivo
+      operationId: health
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /health/ready:
+    get:
+      summary: La API puede atender peticiones (la base de datos responde)
+      operationId: healthReady
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          $ref: "#/components/responses/Error"
+
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Código estable que usan los frontends para decidir qué hacer.
+              example: db_no_disponible
+            message:
+              type: string
+              description: Mensaje para mostrar a una persona.
+
+  responses:
+    Error:
+      description: Error con el formato único de la API
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

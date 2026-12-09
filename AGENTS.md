@@ -151,7 +151,7 @@ Decidido el 9 de diciembre de 2026, después de debatir alternativas:
 | Panel operativo | **React + Vite** (SPA) | Desarrollo rápido. El panel está detrás de login y no necesita SSR. |
 | Notificaciones | WhatsApp | Proveedor de la API por definir. |
 
-Estructura del repositorio: `api/` (Go, ver [`api/README.md`](api/README.md)), `docs/`, y más adelante `web/` (Next.js) y `panel/` (Vite).
+Estructura del repositorio: `api/` (Go, ver [`api/README.md`](api/README.md)), `dashboard/` (React + Vite, ver [`dashboard/README.md`](dashboard/README.md)), `shop/` (Next.js, ver [`shop/README.md`](shop/README.md)) y `docs/`.
 
 Reglas de arquitectura:
 

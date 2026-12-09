@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* Tokens de la tienda. Los componentes usan estas variables, nunca colores sueltos. */
+@theme inline {
+  --color-marca: oklch(0.55 0.15 45);
+  --color-marca-contraste: oklch(0.98 0 0);
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  @apply bg-white text-zinc-900;
+}
