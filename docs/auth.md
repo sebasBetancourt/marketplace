@@ -60,6 +60,18 @@ inactiva, y que el usuario siga activo. Si la tarjeta lleva inactiva más del l�
 - **Si alguien pierde el celular**: un superadmin llama a `POST /auth/usuarios/{id}/2fa/desactivar`, que además le
   cierra todas las sesiones. Es el único camino de recuperación por ahora.
 
+## Cambio de contraseña
+
+`POST /auth/password {password_actual, password_nueva, codigo?}`
+
+- Pide la **contraseña actual** y, si el usuario tiene 2FA, el **código**. Así, alguien que encuentre una sesión
+  abierta en un computador no puede quedarse con la cuenta.
+- Una contraseña actual errada **cuenta como intento fallido de login**: 5 fallos bloquean la cuenta 15 minutos,
+  tanto para el cambio como para el login.
+- La nueva debe tener entre 10 y 128 caracteres y ser distinta a la actual.
+- Al cambiarla se **cierran todas las demás sesiones**. La actual sigue abierta.
+- Queda en la auditoría como `password_cambiado` o `password_fallido`.
+
 ## Sesiones activas
 
 | Endpoint | Qué hace |
@@ -73,7 +85,8 @@ inactiva, y que el usuario siga activo. Si la tarjeta lleva inactiva más del l�
 
 Tabla `auditoria`, **de solo inserción**: un trigger de Postgres rechaza cualquier `UPDATE` o `DELETE`, incluso
 desde la aplicación. Se registra `login`, `login_fallido`, `login_bloqueado`, `login_2fa_fallido`, `logout`,
-`sesion_revocada`, `sesiones_revocadas`, `2fa_activado`, `2fa_desactivado` y `usuario_creado`, con usuario,
+`sesion_revocada`, `sesiones_revocadas`, `2fa_activado`, `2fa_desactivado`, `password_cambiado`, `password_fallido`
+y `usuario_creado`, con usuario,
 IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`) se agregan en
 [`auditoria.go`](../api/internal/auditoria/auditoria.go).
 
@@ -103,7 +116,6 @@ La contraseña se pide por la terminal, nunca como flag (quedaría en el histori
 
 ## Pendientes conocidos
 
-- **Cambio de contraseña**: todavía no hay endpoint. Cuando exista, debe cerrar las demás sesiones.
 - **Purga de `intentos_login`**: crece con cada intento. Un trabajo periódico (River, v1) debe borrar lo de más de 30 días.
   La auditoría no se purga.
 - **Bloqueo por IP**: depende de que la API esté detrás de un proxy que ponga `X-Forwarded-For`. Expuesta directo, la IP se puede falsear.

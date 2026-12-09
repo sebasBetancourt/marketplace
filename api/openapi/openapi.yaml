@@ -98,6 +98,26 @@ paths:
               schema: { $ref: "#/components/schemas/Usuario" }
         "401": { $ref: "#/components/responses/Error" }
 
+  /auth/password:
+    post:
+      tags: [auth]
+      summary: Cambiar mi contraseña (cierra las demás sesiones)
+      description: |
+        Pide la contraseña actual y, si el usuario tiene 2FA, el código. Una contraseña actual
+        errada cuenta como intento fallido de login (5 fallos bloquean la cuenta 15 minutos).
+      operationId: cambiarPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CambiarPasswordRequest" }
+      responses:
+        "204": { description: Contraseña cambiada; la sesión actual sigue abierta }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
+
   /auth/sesiones:
     get:
       tags: [auth]
@@ -264,6 +284,18 @@ components:
       additionalProperties: false
       properties:
         codigo: { type: string, pattern: "^[0-9]{6}$", example: "123456" }
+
+    CambiarPasswordRequest:
+      type: object
+      required: [password_actual, password_nueva]
+      additionalProperties: false
+      properties:
+        password_actual: { type: string, format: password }
+        password_nueva: { type: string, format: password, minLength: 10, maxLength: 128 }
+        codigo:
+          type: string
+          pattern: "^[0-9]{6}$"
+          description: Obligatorio si el usuario tiene 2FA activo.
 
     Desactivar2FARequest:
       type: object

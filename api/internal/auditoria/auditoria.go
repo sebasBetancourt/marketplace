@@ -27,6 +27,8 @@ const (
 	TOTPActivado      = "2fa_activado"
 	TOTPDesactivado   = "2fa_desactivado"
 	UsuarioCreado     = "usuario_creado"
+	PasswordCambiado  = "password_cambiado"
+	PasswordFallido   = "password_fallido"
 )
 
 type Evento struct {

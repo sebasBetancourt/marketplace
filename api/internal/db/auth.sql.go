@@ -169,6 +169,29 @@ func (q *Queries) BuscarUsuarioPorTelefono(ctx context.Context, telefono pgtype.
 	return i, err
 }
 
+const cambiarPassword = `-- name: CambiarPassword :execrows
+
+UPDATE usuarios
+SET password_hash = $1, actualizado_en = now()
+WHERE id = $2
+`
+
+type CambiarPasswordParams struct {
+	PasswordHash string
+	ID           int64
+}
+
+// ---------------------------------------------------------------------------
+// Contraseña
+// ---------------------------------------------------------------------------
+func (q *Queries) CambiarPassword(ctx context.Context, arg CambiarPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cambiarPassword, arg.PasswordHash, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const completarSesion2FA = `-- name: CompletarSesion2FA :execrows
 UPDATE sesiones
 SET token_hash = $1, pendiente_2fa = false, expira_en = $2, ultimo_uso_en = now()

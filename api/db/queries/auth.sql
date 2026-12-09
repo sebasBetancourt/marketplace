@@ -128,3 +128,12 @@ WHERE id = @id AND (totp_ultimo_paso IS NULL OR totp_ultimo_paso < @paso);
 UPDATE usuarios
 SET totp_secreto_cifrado = NULL, totp_activado_en = NULL, totp_ultimo_paso = NULL
 WHERE id = @id;
+
+-- ---------------------------------------------------------------------------
+-- Contraseña
+-- ---------------------------------------------------------------------------
+
+-- name: CambiarPassword :execrows
+UPDATE usuarios
+SET password_hash = @password_hash, actualizado_en = now()
+WHERE id = @id;

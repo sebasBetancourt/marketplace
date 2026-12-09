@@ -39,6 +39,9 @@ var (
 	Err2FANoConfigurado      = errors.New("primero hay que configurar la verificación en dos pasos")
 	Err2FANoActivo           = errors.New("la verificación en dos pasos no está activa")
 	ErrNoEncontrado          = errors.New("no encontrado")
+	ErrPasswordActual        = errors.New("la contraseña actual no es correcta")
+	ErrPasswordIgual         = errors.New("la contraseña nueva debe ser distinta a la actual")
+	ErrCodigoRequerido       = errors.New("se necesita el código de verificación en dos pasos")
 )
 
 // BloqueadoError indica que hay que esperar antes de volver a intentar.
@@ -521,6 +524,81 @@ func (s *Service) comprobarCodigo(ctx context.Context, usuarioID int64, codigo s
 		return ErrCodigoInvalido // ese código ya se usó
 	}
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Cambio de contraseña
+// ---------------------------------------------------------------------------
+
+type CambioPassword struct {
+	Actual string
+	Nueva  string
+	Codigo string // obligatorio si el usuario tiene 2FA activo
+}
+
+// CambiarPassword exige la contraseña actual (y el código 2FA si está activo),
+// para que alguien que encuentre una sesión abierta no pueda quedarse con la
+// cuenta. Una contraseña actual errada cuenta como intento fallido de login.
+// Al terminar cierra todas las demás sesiones: si la contraseña estaba
+// comprometida, el intruso queda afuera.
+func (s *Service) CambiarPassword(ctx context.Context, actual Sesion, in CambioPassword, m Meta) error {
+	clave := claveUsuario(actual.UsuarioID)
+	if err := s.verificarBloqueo(ctx, clave, m.IP); err != nil {
+		return err
+	}
+
+	u, err := s.q.ObtenerUsuario(ctx, actual.UsuarioID)
+	if err != nil {
+		return err
+	}
+
+	ok, err := VerificarPassword(in.Actual, u.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.registrarFallo(ctx, clave, m)
+		s.audit.Registrar(ctx, auditoria.Evento{
+			UsuarioID: &u.ID, ProveedorID: actual.ProveedorID, Accion: auditoria.PasswordFallido,
+			Entidad: "usuario", EntidadID: &u.ID, IP: m.IP, UserAgent: m.UserAgent,
+		})
+		return ErrPasswordActual
+	}
+
+	if u.TotpActivadoEn.Valid {
+		if in.Codigo == "" {
+			return ErrCodigoRequerido
+		}
+		if err := s.comprobarCodigo(ctx, u.ID, in.Codigo); err != nil {
+			if errors.Is(err, ErrCodigoInvalido) {
+				s.registrarFallo(ctx, clave, m)
+			}
+			return err
+		}
+	}
+
+	if err := ValidarPassword(in.Nueva); err != nil {
+		return err
+	}
+	if in.Nueva == in.Actual {
+		return ErrPasswordIgual
+	}
+
+	hash, err := HashPassword(in.Nueva)
+	if err != nil {
+		return err
+	}
+	if _, err := s.q.CambiarPassword(ctx, db.CambiarPasswordParams{ID: u.ID, PasswordHash: hash}); err != nil {
+		return err
+	}
+
+	s.registrarExito(ctx, clave, m)
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &u.ID, ProveedorID: actual.ProveedorID, Accion: auditoria.PasswordCambiado,
+		Entidad: "usuario", EntidadID: &u.ID, IP: m.IP, UserAgent: m.UserAgent,
+	})
+	_, err = s.CerrarOtrasSesiones(ctx, actual, m)
+	return err
 }
 
 // ---------------------------------------------------------------------------

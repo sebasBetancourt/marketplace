@@ -110,6 +110,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambiar mi contraseña (cierra las demás sesiones)
+         * @description Pide la contraseña actual y, si el usuario tiene 2FA, el código. Una contraseña actual
+         *     errada cuenta como intento fallido de login (5 fallos bloquean la cuenta 15 minutos).
+         */
+        post: operations["cambiarPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sesiones": {
         parameters: {
             query?: never;
@@ -275,6 +296,14 @@ export interface components {
         CodigoRequest: {
             /** @example 123456 */
             codigo: string;
+        };
+        CambiarPasswordRequest: {
+            /** Format: password */
+            password_actual: string;
+            /** Format: password */
+            password_nueva: string;
+            /** @description Obligatorio si el usuario tiene 2FA activo. */
+            codigo?: string;
         };
         Desactivar2FARequest: {
             /** Format: password */
@@ -498,6 +527,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    cambiarPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Contraseña cambiada; la sesión actual sigue abierta */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Bloqueado"];
         };
     };
     listarSesiones: {

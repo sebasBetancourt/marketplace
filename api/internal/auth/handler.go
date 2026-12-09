@@ -36,6 +36,7 @@ func (h *Handler) Routes(r chi.Router) {
 
 		r.Post("/logout", h.logout)
 		r.Get("/me", h.me)
+		r.Post("/password", h.cambiarPassword)
 
 		r.Get("/sesiones", h.listarSesiones)
 		r.Delete("/sesiones/{id}", h.revocarSesion)
@@ -222,6 +223,28 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, nuevoUsuarioResponse(u))
 }
 
+type cambiarPasswordRequest struct {
+	PasswordActual string `json:"password_actual"`
+	PasswordNueva  string `json:"password_nueva"`
+	Codigo         string `json:"codigo"`
+}
+
+func (h *Handler) cambiarPassword(w http.ResponseWriter, r *http.Request) {
+	var req cambiarPasswordRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	s, _ := SesionDe(r.Context())
+	err := h.svc.CambiarPassword(r.Context(), s, CambioPassword{
+		Actual: req.PasswordActual, Nueva: req.PasswordNueva, Codigo: req.Codigo,
+	}, meta(r))
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // ---------------------------------------------------------------------------
 // Sesiones activas
 // ---------------------------------------------------------------------------
@@ -382,6 +405,12 @@ func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err err
 			fmt.Sprintf("Demasiados intentos fallidos. Intenta de nuevo en %d minuto(s).", minutos))
 	case errors.Is(err, ErrCredencialesInvalidas):
 		httpx.WriteError(w, http.StatusUnauthorized, "credenciales_invalidas", "Usuario o contraseña incorrectos")
+	case errors.Is(err, ErrPasswordActual):
+		httpx.WriteError(w, http.StatusUnauthorized, "password_actual_incorrecta", "La contraseña actual no es correcta")
+	case errors.Is(err, ErrCodigoRequerido):
+		httpx.WriteError(w, http.StatusBadRequest, "codigo_requerido", "Ingresa el código de tu app de verificación")
+	case errors.Is(err, ErrPasswordCorto), errors.Is(err, ErrPasswordLargo), errors.Is(err, ErrPasswordIgual):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "password_invalida", err.Error())
 	case errors.Is(err, ErrCodigoInvalido):
 		httpx.WriteError(w, http.StatusUnauthorized, "codigo_invalido", "El código no es válido o ya se usó")
 	case errors.Is(err, ErrSesionInvalida):
