@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
 	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
 )
 
@@ -20,29 +21,47 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// Límite global: 300 peticiones por minuto por IP. Holgado para el uso normal
+// del dashboard (que hace varias consultas por pantalla) y para redes donde
+// muchas personas comparten IP; corta scripts que barren la API.
+const (
+	limiteGlobal        = 300
+	ventanaLimiteGlobal = time.Minute
+	// Ninguna petición debería tardar más; si pasa, se corta y se libera la conexión.
+	timeoutPeticion = 20 * time.Second
+)
+
 type Deps struct {
-	Logger   *slog.Logger
-	DB       Pinger
-	Auth     *auth.Handler
-	Usuarios *usuarios.Handler
+	Produccion bool
+	// Cuántos proxies propios hay delante de la API (ver ipReal).
+	ProxiesConfiables int
+	Logger            *slog.Logger
+	DB                Pinger
+	Auth              *auth.Handler
+	Usuarios          *usuarios.Handler
 }
 
 func New(d Deps) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
-	// RealIP confía en X-Forwarded-For: la API debe estar detrás de un proxy
-	// (Railway, Render, Nginx) y nunca expuesta directamente. El bloqueo de
-	// login por IP depende de esto.
-	r.Use(middleware.RealIP)
+	// La IP real del cliente: de ella dependen los límites y la auditoría.
+	r.Use(ipReal(d.ProxiesConfiables))
 	r.Use(requestLogger(d.Logger))
 	r.Use(middleware.Recoverer)
+	r.Use(cabecerasSeguridad(d.Produccion))
 
+	r.NotFound(noEncontrada)
+	r.MethodNotAllowed(metodoNoPermitido)
+
+	// El health queda fuera del límite: lo consulta la plataforma de deploy.
 	r.Get("/health", health)
 	r.Get("/health/ready", ready(d.Logger, d.DB))
 
-	// Todo lo que sigue conoce la sesión, si la hay.
 	r.Group(func(r chi.Router) {
+		r.Use(limite.PorIP(limiteGlobal, ventanaLimiteGlobal))
+		r.Use(middleware.Timeout(timeoutPeticion))
+		// Todo lo que sigue conoce la sesión, si la hay.
 		r.Use(d.Auth.Autenticar)
 		r.Route("/auth", d.Auth.Routes)
 		r.Route("/roles", d.Usuarios.RoutesRoles)

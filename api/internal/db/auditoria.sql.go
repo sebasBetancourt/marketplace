@@ -12,6 +12,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accionesRecientesPorIP = `-- name: AccionesRecientesPorIP :many
+SELECT creado_en
+FROM auditoria
+WHERE accion = $1 AND ip = $2 AND creado_en > $3
+ORDER BY creado_en ASC
+LIMIT $4
+`
+
+type AccionesRecientesPorIPParams struct {
+	Accion string
+	Ip     *netip.Addr
+	Desde  pgtype.Timestamptz
+	Limite int32
+}
+
+// Las acciones más viejas primero: si hay `limite` dentro de la ventana, la
+// primera dice cuándo se libera un cupo.
+func (q *Queries) AccionesRecientesPorIP(ctx context.Context, arg AccionesRecientesPorIPParams) ([]pgtype.Timestamptz, error) {
+	rows, err := q.db.Query(ctx, accionesRecientesPorIP,
+		arg.Accion,
+		arg.Ip,
+		arg.Desde,
+		arg.Limite,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.Timestamptz{}
+	for rows.Next() {
+		var creado_en pgtype.Timestamptz
+		if err := rows.Scan(&creado_en); err != nil {
+			return nil, err
+		}
+		items = append(items, creado_en)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const registrarAuditoria = `-- name: RegistrarAuditoria :exec
 INSERT INTO auditoria (usuario_id, proveedor_id, accion, entidad, entidad_id, identificador, ip, user_agent, datos)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)

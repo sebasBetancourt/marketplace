@@ -22,6 +22,10 @@ type Config struct {
 	// Llave de 32 bytes para cifrar secretos guardados en la base de datos
 	// (secretos TOTP). Si se pierde, los usuarios con 2FA deben reconfigurarlo.
 	AuthEncryptionKey []byte
+	// Proxies propios delante de la API que agregan X-Forwarded-For. 0 ignora
+	// la cabecera; en Railway o Render es 1. Si se pone un número mayor que el
+	// real, cualquiera puede falsear su IP y saltarse los límites.
+	TrustedProxies int
 }
 
 // Load lee la configuración y devuelve todos los errores juntos, para no
@@ -52,6 +56,12 @@ func Load() (Config, error) {
 		errs = append(errs, errors.New("AUTH_ENCRYPTION_KEY debe ser 32 bytes en base64 (generar con: openssl rand -base64 32)"))
 	} else {
 		cfg.AuthEncryptionKey = llave
+	}
+
+	if n, err := strconv.Atoi(getenv("TRUSTED_PROXIES", "0")); err != nil || n < 0 || n > 5 {
+		errs = append(errs, errors.New("TRUSTED_PROXIES debe ser un número entre 0 y 5"))
+	} else {
+		cfg.TrustedProxies = n
 	}
 
 	if !esCodigoPais(cfg.DefaultCountryCode) {

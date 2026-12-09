@@ -158,6 +158,8 @@ Reglas de arquitectura:
 - **Toda la lógica de negocio y la autenticación viven en la API de Go.** Next.js y el panel son clientes de la API.
   Next.js no accede directamente a la base de datos.
 - Auth: sesiones opacas en cookie (no JWT), 2FA con TOTP, permisos por rol y auditoría. Ver **[`docs/auth.md`](docs/auth.md)**.
+- Seguridad: límites de peticiones, IP real, inyección y entradas. Ver **[`docs/seguridad.md`](docs/seguridad.md)**. Reglas que no se rompen:
+  **nunca armar SQL con strings** (todo va por sqlc con parámetros) y **todo texto libre pasa por `validacion.Texto`** con su largo máximo.
 - Contrato de la API en **OpenAPI**, con los tipos TS generados para los dos frontends (por ejemplo, `openapi-typescript`).
 
 Infraestructura prevista para la etapa inicial (costos bajos, del orden de decenas de USD al mes):

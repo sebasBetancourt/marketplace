@@ -30,6 +30,22 @@ const (
 	ventanaIntentos = 15 * time.Minute
 	maxFallosCuenta = 5
 	maxFallosIP     = 20
+
+	// Registros de ferreterías: como máximo 5 por IP por hora. Es holgado para
+	// una red compartida (los operadores móviles ponen a muchos clientes detrás
+	// de la misma IP) y frena a quien crea cuentas falsas con un script.
+	ventanaRegistros = time.Hour
+	maxRegistrosIP   = 5
+
+	// Largos máximos de los textos libres.
+	maxNombre        = 120
+	maxRazonSocial   = 200
+	maxNIT           = 30
+	maxCiudad        = 100
+	maxDireccion     = 300
+	maxEmail         = 254
+	maxTelefono      = 30
+	maxIdentificador = 254
 )
 
 var (
@@ -49,10 +65,14 @@ var (
 
 // BloqueadoError indica que hay que esperar antes de volver a intentar.
 type BloqueadoError struct {
-	Hasta time.Time
+	Hasta   time.Time
+	Mensaje string // opcional; si está vacío se habla de intentos fallidos
 }
 
 func (e *BloqueadoError) Error() string {
+	if e.Mensaje != "" {
+		return e.Mensaje
+	}
 	return "demasiados intentos fallidos"
 }
 
@@ -630,9 +650,9 @@ func (s *Service) CrearUsuario(ctx context.Context, in NuevoUsuario, creadoPor *
 // CrearUsuarioCon normaliza el contacto, valida y guarda la contraseña con
 // Argon2id usando q, que puede ser una transacción en curso.
 func (s *Service) CrearUsuarioCon(ctx context.Context, q *db.Queries, in NuevoUsuario, creadoPor *int64, m Meta) (int64, error) {
-	nombre := strings.TrimSpace(in.Nombre)
-	if nombre == "" {
-		return 0, validacion.Nuevo("nombre", "El nombre es obligatorio")
+	nombre, err := validacion.Texto("nombre", in.Nombre, maxNombre, true)
+	if err != nil {
+		return 0, err
 	}
 	if !in.Rol.Valid() {
 		return 0, validacion.Nuevo("rol", "Rol inválido")
@@ -672,12 +692,19 @@ func (s *Service) CrearUsuarioCon(ctx context.Context, q *db.Queries, in NuevoUs
 // NormalizarContacto deja el email en minúsculas y el celular en E.164. Al
 // menos uno de los dos es obligatorio: es con lo que la persona inicia sesión.
 func (s *Service) NormalizarContacto(email, celular string) (string, string, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email != "" && (!strings.Contains(email, "@") || len(email) > 254) {
+	email, err := validacion.Texto("email", email, maxEmail, false)
+	if err != nil {
+		return "", "", err
+	}
+	email = strings.ToLower(email)
+	if email != "" && (!strings.Contains(email, "@") || strings.ContainsAny(email, " \t\n")) {
 		return "", "", validacion.Nuevo("email", "Email inválido")
 	}
+	if celular, err = validacion.Texto("telefono", celular, maxTelefono, false); err != nil {
+		return "", "", err
+	}
 	var tel string
-	if strings.TrimSpace(celular) != "" {
+	if celular != "" {
 		var err error
 		if tel, err = s.tel.Normalizar(celular); err != nil {
 			return "", "", validacion.Nuevo("telefono", "Número de celular inválido")
@@ -736,35 +763,54 @@ type RegistroCliente struct {
 // RegistrarCliente crea la ferretería y su usuario en una sola transacción, la
 // deja activa de inmediato e inicia la sesión en la tienda.
 func (s *Service) RegistrarCliente(ctx context.Context, in RegistroCliente, m Meta) (ResultadoLogin, error) {
+	if err := s.limiteRegistros(ctx, m); err != nil {
+		return ResultadoLogin{}, err
+	}
 	if !in.AceptaDatos {
 		return ResultadoLogin{}, validacion.Nuevo("acepta_datos", "Debes autorizar el tratamiento de tus datos para registrarte")
 	}
-	for campo, valor := range map[string]string{
-		"razon_social": in.RazonSocial, "ciudad": in.Ciudad, "direccion": in.Direccion,
-	} {
-		if strings.TrimSpace(valor) == "" {
-			return ResultadoLogin{}, validacion.Nuevo(campo, "Este campo es obligatorio")
+
+	var err error
+	campos := []struct {
+		nombre      string
+		valor       *string
+		maximo      int
+		obligatorio bool
+	}{
+		{"razon_social", &in.RazonSocial, maxRazonSocial, true},
+		{"nit", &in.NIT, maxNIT, false},
+		{"ciudad", &in.Ciudad, maxCiudad, true},
+		{"direccion", &in.Direccion, maxDireccion, true},
+		{"telefono_negocio", &in.TelefonoNegocio, maxTelefono, false},
+	}
+	for _, c := range campos {
+		if *c.valor, err = validacion.Texto(c.nombre, *c.valor, c.maximo, c.obligatorio); err != nil {
+			return ResultadoLogin{}, err
 		}
 	}
 
 	telNegocio := in.TelefonoNegocio
-	if strings.TrimSpace(telNegocio) == "" {
+	if telNegocio == "" {
 		telNegocio = in.Celular
 	}
-	telNegocio, err := s.tel.Normalizar(telNegocio)
+	telNegocio, err = s.tel.Normalizar(telNegocio)
 	if err != nil {
 		return ResultadoLogin{}, validacion.Nuevo("telefono_negocio", "Número de teléfono del negocio inválido")
+	}
+	email, err := validacion.Texto("email", in.Email, maxEmail, false)
+	if err != nil {
+		return ResultadoLogin{}, err
 	}
 
 	var usuarioID int64
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		clienteID, err := q.CrearCliente(ctx, db.CrearClienteParams{
-			RazonSocial:   strings.TrimSpace(in.RazonSocial),
-			Nit:           texto(strings.TrimSpace(in.NIT)),
-			Ciudad:        strings.TrimSpace(in.Ciudad),
-			Direccion:     strings.TrimSpace(in.Direccion),
+			RazonSocial:   in.RazonSocial,
+			Nit:           texto(in.NIT),
+			Ciudad:        in.Ciudad,
+			Direccion:     in.Direccion,
 			Telefono:      telNegocio,
-			Email:         texto(strings.ToLower(strings.TrimSpace(in.Email))),
+			Email:         texto(strings.ToLower(email)),
 			AceptaDatosEn: ts(s.ahora()),
 		})
 		if err != nil {
@@ -800,7 +846,11 @@ func (s *Service) RegistrarCliente(ctx context.Context, in RegistroCliente, m Me
 
 // buscarUsuario decide si lo escrito es email o celular y lo normaliza.
 func (s *Service) buscarUsuario(ctx context.Context, entrada string) (identificador string, u db.ObtenerUsuarioRow, encontrado bool, err error) {
-	entrada = strings.TrimSpace(entrada)
+	entrada, err = validacion.Texto("identificador", entrada, maxIdentificador, true)
+	if err != nil {
+		// Vacío, demasiado largo o con caracteres de control: no existe.
+		return "", u, false, nil
+	}
 
 	var fila db.ObtenerUsuarioRow
 	if strings.Contains(entrada, "@") {
@@ -825,6 +875,28 @@ func (s *Service) buscarUsuario(ctx context.Context, entrada string) (identifica
 		return identificador, u, false, err
 	}
 	return identificador, fila, true, nil
+}
+
+// limiteRegistros frena la creación masiva de cuentas desde una misma IP. Se
+// cuenta en la auditoría, así el límite sobrevive a reinicios de la API.
+func (s *Service) limiteRegistros(ctx context.Context, m Meta) error {
+	if m.IP == nil {
+		return nil
+	}
+	recientes, err := s.q.AccionesRecientesPorIP(ctx, db.AccionesRecientesPorIPParams{
+		Accion: auditoria.ClienteRegistrado, Ip: m.IP,
+		Desde: ts(s.ahora().Add(-ventanaRegistros)), Limite: maxRegistrosIP,
+	})
+	if err != nil {
+		return err
+	}
+	if len(recientes) >= maxRegistrosIP {
+		return &BloqueadoError{
+			Hasta:   recientes[0].Time.Add(ventanaRegistros),
+			Mensaje: "Se crearon demasiadas cuentas desde esta conexión",
+		}
+	}
+	return nil
 }
 
 func (s *Service) crearSesion(ctx context.Context, usuarioID int64, canal db.CanalSesion, pendiente bool, dur time.Duration, m Meta) (string, time.Time, error) {

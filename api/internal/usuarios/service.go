@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -135,7 +134,13 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Us
 	for i, r := range roles {
 		rolesTexto[i] = string(r)
 	}
-	busqueda := pgtype.Text{String: strings.TrimSpace(f.Busqueda), Valid: strings.TrimSpace(f.Busqueda) != ""}
+	texto, err := validacion.Texto("q", f.Busqueda, 100, false)
+	if err != nil {
+		return nil, 0, err
+	}
+	// La búsqueda va como parámetro (sin riesgo de inyección SQL); además se
+	// escapan % y _ para que se busquen como texto y no como comodines.
+	busqueda := pgtype.Text{String: validacion.EscaparLike(texto), Valid: texto != ""}
 	activo := pgtype.Bool{}
 	if f.Activo != nil {
 		activo = pgtype.Bool{Bool: *f.Activo, Valid: true}
@@ -223,9 +228,9 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 	if err != nil {
 		return Usuario{}, err
 	}
-	nombre := strings.TrimSpace(in.Nombre)
-	if nombre == "" {
-		return Usuario{}, validacion.Nuevo("nombre", "El nombre es obligatorio")
+	nombre, err := validacion.Texto("nombre", in.Nombre, 120, true)
+	if err != nil {
+		return Usuario{}, err
 	}
 	email, tel, err := s.auth.NormalizarContacto(in.Email, in.Telefono)
 	if err != nil {

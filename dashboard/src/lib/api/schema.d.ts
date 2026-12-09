@@ -765,6 +765,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            429: components["responses"]["Bloqueado"];
         };
     };
     logout: {

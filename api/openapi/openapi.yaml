@@ -6,6 +6,10 @@ info:
     Contrato de la API. Los frontends (panel y tienda) generan sus tipos desde este archivo.
     Todo endpoint nuevo se documenta aquí en el mismo cambio que lo implementa.
 
+    Límites: 300 peticiones/min por IP en toda la API, y 10/min por IP entre login, 2fa, registro y
+    password. Al pasarse responde 429 (`demasiadas_peticiones` o `demasiados_intentos`) con Retry-After.
+    Ver docs/seguridad.md.
+
 paths:
   /health:
     get:
@@ -97,6 +101,7 @@ paths:
               schema: { $ref: "#/components/schemas/LoginResponse" }
         "400": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
 
   /auth/logout:
     post:

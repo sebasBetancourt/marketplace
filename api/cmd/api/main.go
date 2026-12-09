@@ -62,12 +62,14 @@ func run() error {
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
+			Produccion: cfg.IsProduction(), ProxiesConfiables: cfg.TrustedProxies,
 			Logger: logger, DB: pool, Auth: authHandler, Usuarios: usuariosHandler,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10, // 64 KiB: suficiente para cookies y cabeceras normales
 	}
 
 	serveErr := make(chan error, 1)

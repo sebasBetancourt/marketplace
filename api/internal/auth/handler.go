@@ -14,6 +14,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
@@ -28,17 +29,27 @@ func NuevoHandler(svc *Service, cookieSegura bool, logger *slog.Logger) *Handler
 	return &Handler{svc: svc, cookies: cookies{segura: cookieSegura}, logger: logger}
 }
 
+// Límite estricto y compartido por los endpoints que reciben contraseñas o
+// códigos: 10 peticiones por minuto por IP entre todos ellos. Se suma al
+// bloqueo por cuenta (5 fallos en 15 min) y al de registros (5 por hora).
+const (
+	limiteSensible        = 10
+	ventanaLimiteSensible = time.Minute
+)
+
 func (h *Handler) Routes(r chi.Router) {
-	r.Post("/login", h.login)
-	r.Post("/2fa", h.verificar2FA)
-	r.Post("/registro", h.registro)
+	sensible := limite.PorIP(limiteSensible, ventanaLimiteSensible)
+
+	r.With(sensible).Post("/login", h.login)
+	r.With(sensible).Post("/2fa", h.verificar2FA)
+	r.With(sensible).Post("/registro", h.registro)
 
 	// Lo único que puede hacer quien debe cambiar la contraseña.
 	r.Group(func(r chi.Router) {
 		r.Use(h.RequerirSesion)
 
 		r.Get("/me", h.me)
-		r.Post("/password", h.cambiarPassword)
+		r.With(sensible).Post("/password", h.cambiarPassword)
 		r.Post("/logout", h.logout)
 	})
 
@@ -430,8 +441,12 @@ func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err err
 		espera := time.Until(bloqueado.Hasta)
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(espera.Seconds()))))
 		minutos := int(math.Ceil(espera.Minutes()))
+		motivo := "Demasiados intentos fallidos"
+		if bloqueado.Mensaje != "" {
+			motivo = bloqueado.Mensaje
+		}
 		httpx.WriteError(w, http.StatusTooManyRequests, "demasiados_intentos",
-			fmt.Sprintf("Demasiados intentos fallidos. Intenta de nuevo en %d minuto(s).", minutos))
+			fmt.Sprintf("%s. Intenta de nuevo en %d minuto(s).", motivo, minutos))
 	case errors.Is(err, ErrCredencialesInvalidas):
 		httpx.WriteError(w, http.StatusUnauthorized, "credenciales_invalidas", "Usuario o contraseña incorrectos")
 	case errors.Is(err, ErrPasswordActual):
