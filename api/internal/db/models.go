@@ -558,19 +558,20 @@ type Sesion struct {
 }
 
 type Usuario struct {
-	ID                 int64
-	Nombre             string
-	Email              pgtype.Text
-	Telefono           pgtype.Text
-	PasswordHash       string
-	Rol                RolUsuario
-	ProveedorID        pgtype.Int8
-	ClienteID          pgtype.Int8
-	Activo             bool
-	UltimoAccesoEn     pgtype.Timestamptz
-	CreadoEn           pgtype.Timestamptz
-	ActualizadoEn      pgtype.Timestamptz
-	TotpSecretoCifrado []byte
-	TotpActivadoEn     pgtype.Timestamptz
-	TotpUltimoPaso     pgtype.Int8
+	ID                  int64
+	Nombre              string
+	Email               pgtype.Text
+	Telefono            pgtype.Text
+	PasswordHash        string
+	Rol                 RolUsuario
+	ProveedorID         pgtype.Int8
+	ClienteID           pgtype.Int8
+	Activo              bool
+	UltimoAccesoEn      pgtype.Timestamptz
+	CreadoEn            pgtype.Timestamptz
+	ActualizadoEn       pgtype.Timestamptz
+	TotpSecretoCifrado  []byte
+	TotpActivadoEn      pgtype.Timestamptz
+	TotpUltimoPaso      pgtype.Int8
+	DebeCambiarPassword bool
 }

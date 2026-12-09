@@ -47,6 +47,10 @@ type Sesion struct {
 	ProveedorID *int64 // nil para superadmin, cliente y operador sin distribuidora
 	ClienteID   *int64
 	Canal       db.CanalSesion
+
+	// Tras un reset de contraseña por un administrador: hasta cambiarla, la
+	// sesión solo sirve para /auth/me, /auth/password y /auth/logout.
+	DebeCambiarPassword bool
 }
 
 func (s Sesion) Puede(p Permiso) bool {

@@ -15,7 +15,7 @@ recepción la puede anular en cualquier momento y se recodifica al completar el 
 | Contraseñas | **Argon2id** (19 MiB, 2 iteraciones), mínimo 10 caracteres | Recomendación de OWASP. Los parámetros van dentro del hash. |
 | Login | Email **o** celular + contraseña, siempre | El celular se normaliza a E.164 antes de buscar. |
 | 2FA | **TOTP** (Google Authenticator, Authy), opcional por usuario | Si el perfil lo tiene activo, el login lo exige. |
-| Permisos | **Por rol**, definidos en código ([`permisos.go`](../api/internal/auth/permisos.go)) | Simple. La distribuidora sale siempre de la sesión, nunca de la URL. |
+| Permisos | **Por rol**, definidos en código ([`permisos.go`](../api/internal/auth/permisos.go)) | Simple. La distribuidora sale siempre de la sesión, nunca de la URL. Ver "Usuarios y roles". |
 | OAuth, Google, recuperación de contraseña, accesos temporales, horarios | **No** por ahora | Ver "Fuera de alcance". |
 
 ## Tiempos de la tarjeta
@@ -57,8 +57,8 @@ inactiva, y que el usuario siga activo. Si la tarjeta lleva inactiva más del l�
   usuario: un secreto copiado a otra fila no descifra.
 - Un código **no se puede usar dos veces** (se guarda el último paso aceptado).
 - Se tolera un paso de desfase (±30 s) por diferencias de reloj.
-- **Si alguien pierde el celular**: un superadmin llama a `POST /auth/usuarios/{id}/2fa/desactivar`, que además le
-  cierra todas las sesiones. Es el único camino de recuperación por ahora.
+- **Si alguien pierde el celular**: un administrador llama a `POST /usuarios/{id}/2fa/desactivar`, que además le
+  cierra todas las sesiones.
 
 ## Cambio de contraseña
 
@@ -79,14 +79,58 @@ inactiva, y que el usuario siga activo. Si la tarjeta lleva inactiva más del l�
 | `GET /auth/sesiones` | Mis sesiones: canal, IP, navegador, último uso y cuál es la actual |
 | `DELETE /auth/sesiones/{id}` | Cierra una sesión mía (por ejemplo, un computador olvidado) |
 | `POST /auth/sesiones/cerrar-otras` | Cierra todas menos la actual |
-| `POST /auth/usuarios/{id}/revocar-sesiones` | **Recepción**: un superadmin anula todas las tarjetas de alguien |
+| `POST /usuarios/{id}/sesiones/revocar` | **Recepción**: un administrador anula todas las tarjetas de alguien de su alcance |
+
+## Usuarios y roles
+
+Los roles son fijos y sus permisos viven en el código. `GET /roles` los lista con sus permisos y dice cuáles puede
+asignar quien pregunta. Los usuarios se administran en `/usuarios` con el permiso `usuarios:administrar`.
+
+| Quién | Ve y administra | Puede asignar |
+|---|---|---|
+| `superadmin` | A todos | Cualquier rol |
+| `proveedor` | Solo `proveedor` y `operador_pedidos` **de su distribuidora** | `proveedor` y `operador_pedidos`, siempre en su distribuidora (aunque el body diga otra) |
+| Otros | Nadie | Nada |
+
+Reglas:
+
+- Lo que está fuera del alcance responde **404**, no 403, para no revelar que existe.
+- **Nadie actúa sobre sí mismo** para desactivarse, cambiarse el rol o resetearse la contraseña (`409 sobre_si_mismo`).
+  La propia contraseña se cambia con `POST /auth/password`.
+- **Nunca queda la plataforma sin un superadmin activo** (`409 ultimo_superadmin`). Las filas de superadmins se bloquean
+  con `FOR UPDATE` durante el cambio, para que dos superadmins no se quiten el rol al mismo tiempo.
+- **Cambiar el rol o desactivar cierra todas las sesiones** del usuario. Con otro rol puede tener que entrar por otro canal.
+- Los usuarios **no se borran**, se desactivan: la auditoría y los pedidos los referencian.
+- La contraseña inicial la pone quien crea la cuenta, y la persona puede seguir usándola.
+
+### Reset de contraseña
+
+`POST /usuarios/{id}/password {password_temporal}` pone una contraseña temporal, cierra todas las sesiones del usuario y
+marca `debe_cambiar_password`. Mientras esa marca esté activa, la persona puede entrar pero **solo** puede usar
+`/auth/me`, `/auth/password` y `/auth/logout`. Todo lo demás responde `403 debe_cambiar_password`. Al cambiar la
+contraseña, la marca se quita.
+
+### Registro de ferreterías
+
+`POST /auth/registro` crea la ferretería (`clientes`) y su usuario (`cliente`) en **una sola transacción**, activa de
+inmediato, y deja la sesión iniciada en la tienda. Exige `acepta_datos: true` (Ley 1581) y guarda la fecha de la
+autorización en `clientes.acepta_datos_en`.
+
+### Errores de validación
+
+Responden `422` con el campo a marcar en el formulario:
+
+```json
+{ "error": { "code": "validacion", "message": "Ya existe una cuenta con ese celular", "campo": "telefono" } }
+```
 
 ## Auditoría
 
 Tabla `auditoria`, **de solo inserción**: un trigger de Postgres rechaza cualquier `UPDATE` o `DELETE`, incluso
 desde la aplicación. Se registra `login`, `login_fallido`, `login_bloqueado`, `login_2fa_fallido`, `logout`,
-`sesion_revocada`, `sesiones_revocadas`, `2fa_activado`, `2fa_desactivado`, `password_cambiado`, `password_fallido`
-y `usuario_creado`, con usuario,
+`sesion_revocada`, `sesiones_revocadas`, `2fa_activado`, `2fa_desactivado`, `password_cambiado`, `password_fallido`,
+`password_reseteado`, `usuario_creado`, `usuario_editado`, `usuario_rol_cambiado`, `usuario_activado`,
+`usuario_desactivado` y `cliente_registrado`, con usuario,
 IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`) se agregan en
 [`auditoria.go`](../api/internal/auditoria/auditoria.go).
 
@@ -110,7 +154,7 @@ La contraseña se pide por la terminal, nunca como flag (quedaría en el histori
 ## Fuera de alcance (por ahora)
 
 - OAuth / "Ingresar con Google".
-- Recuperación de contraseña por email o WhatsApp.
+- Recuperación de contraseña por email o WhatsApp (el camino actual es el reset por un administrador).
 - Permisos por usuario, accesos temporales y restricción por horario.
 - Una persona en varias distribuidoras.
 

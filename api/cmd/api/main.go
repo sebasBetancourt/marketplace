@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/config"
@@ -20,6 +22,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/telefono"
 	"github.com/sebasBetancourt/marketplace/api/internal/server"
+	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
 )
 
 func main() {
@@ -48,14 +51,19 @@ func run() error {
 	}
 	defer pool.Close()
 
-	authHandler, err := nuevoAuth(cfg, db.New(pool), logger)
+	audit := auditoria.NuevoRegistrador(db.New(pool), logger)
+	authSvc, err := nuevoAuth(cfg, pool, audit)
 	if err != nil {
 		return err
 	}
+	authHandler := auth.NuevoHandler(authSvc, cfg.IsProduction(), logger)
+	usuariosHandler := usuarios.NuevoHandler(usuarios.NuevoService(pool, authSvc, audit), authHandler)
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           server.New(server.Deps{Logger: logger, DB: pool, Auth: authHandler}),
+		Addr: ":" + cfg.Port,
+		Handler: server.New(server.Deps{
+			Logger: logger, DB: pool, Auth: authHandler, Usuarios: usuariosHandler,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -92,7 +100,7 @@ func newLogger(cfg config.Config) *slog.Logger {
 	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
 }
 
-func nuevoAuth(cfg config.Config, q *db.Queries, logger *slog.Logger) (*auth.Handler, error) {
+func nuevoAuth(cfg config.Config, pool *pgxpool.Pool, audit *auditoria.Registrador) (*auth.Service, error) {
 	cif, err := cifrado.Nuevo(cfg.AuthEncryptionKey)
 	if err != nil {
 		return nil, fmt.Errorf("cifrador: %w", err)
@@ -101,6 +109,5 @@ func nuevoAuth(cfg config.Config, q *db.Queries, logger *slog.Logger) (*auth.Han
 	if err != nil {
 		return nil, fmt.Errorf("teléfonos: %w", err)
 	}
-	svc := auth.NuevoService(q, auditoria.NuevoRegistrador(q, logger), cif, tel)
-	return auth.NuevoHandler(svc, cfg.IsProduction(), logger), nil
+	return auth.NuevoService(pool, audit, cif, tel), nil
 }

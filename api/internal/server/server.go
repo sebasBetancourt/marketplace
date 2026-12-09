@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
 )
 
 // Pinger es lo único que el health necesita de la base de datos.
@@ -20,9 +21,10 @@ type Pinger interface {
 }
 
 type Deps struct {
-	Logger *slog.Logger
-	DB     Pinger
-	Auth   *auth.Handler
+	Logger   *slog.Logger
+	DB       Pinger
+	Auth     *auth.Handler
+	Usuarios *usuarios.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -43,6 +45,8 @@ func New(d Deps) http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(d.Auth.Autenticar)
 		r.Route("/auth", d.Auth.Routes)
+		r.Route("/roles", d.Usuarios.RoutesRoles)
+		r.Route("/usuarios", d.Usuarios.Routes)
 	})
 
 	return r

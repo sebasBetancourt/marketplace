@@ -25,7 +25,7 @@ const (
 	PermClientesVer            Permiso = "clientes:ver"
 	PermProveedoresAdministrar Permiso = "proveedores:administrar"
 	PermCategoriasAdministrar  Permiso = "categorias:administrar"
-	PermUsuariosAdministrar    Permiso = "usuarios:administrar"
+	PermUsuariosAdministrar    Permiso = "usuarios:administrar" // superadmin: todos; proveedor: su equipo
 	PermAuditoriaVer           Permiso = "auditoria:ver"
 )
 
@@ -39,7 +39,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 	db.RolUsuarioProveedor: {
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosEditar, PermStockAjustar,
-		PermClientesVer,
+		PermClientesVer, PermUsuariosAdministrar,
 	},
 	db.RolUsuarioOperadorPedidos: {
 		PermPedidosVer, PermPedidosGestionar,

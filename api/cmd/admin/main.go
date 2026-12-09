@@ -75,12 +75,11 @@ func run(args []string) error {
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	q := db.New(pool)
-	svc := auth.NuevoService(q, auditoria.NuevoRegistrador(q, logger), cif, norm)
+	svc := auth.NuevoService(pool, auditoria.NuevoRegistrador(db.New(pool), logger), cif, norm)
 
 	id, err := svc.CrearUsuario(ctx, auth.NuevoUsuario{
 		Nombre: *nombre, Email: *email, Telefono: *tel, Password: password, Rol: db.RolUsuarioSuperadmin,
-	}, nil)
+	}, nil, auth.Meta{UserAgent: "cmd/admin"})
 	if err != nil {
 		return err
 	}

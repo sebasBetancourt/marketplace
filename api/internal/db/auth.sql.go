@@ -54,25 +54,26 @@ func (q *Queries) AvanzarPasoTOTP(ctx context.Context, arg AvanzarPasoTOTPParams
 
 const buscarSesionPorToken = `-- name: BuscarSesionPorToken :one
 SELECT s.id, s.usuario_id, s.canal, s.pendiente_2fa, s.expira_en, s.ultimo_uso_en, s.revocada_en,
-       u.nombre, u.rol, u.proveedor_id, u.cliente_id, u.activo
+       u.nombre, u.rol, u.proveedor_id, u.cliente_id, u.activo, u.debe_cambiar_password
 FROM sesiones s
 JOIN usuarios u ON u.id = s.usuario_id
 WHERE s.token_hash = $1
 `
 
 type BuscarSesionPorTokenRow struct {
-	ID           int64
-	UsuarioID    int64
-	Canal        CanalSesion
-	Pendiente2fa bool
-	ExpiraEn     pgtype.Timestamptz
-	UltimoUsoEn  pgtype.Timestamptz
-	RevocadaEn   pgtype.Timestamptz
-	Nombre       string
-	Rol          RolUsuario
-	ProveedorID  pgtype.Int8
-	ClienteID    pgtype.Int8
-	Activo       bool
+	ID                  int64
+	UsuarioID           int64
+	Canal               CanalSesion
+	Pendiente2fa        bool
+	ExpiraEn            pgtype.Timestamptz
+	UltimoUsoEn         pgtype.Timestamptz
+	RevocadaEn          pgtype.Timestamptz
+	Nombre              string
+	Rol                 RolUsuario
+	ProveedorID         pgtype.Int8
+	ClienteID           pgtype.Int8
+	Activo              bool
+	DebeCambiarPassword bool
 }
 
 func (q *Queries) BuscarSesionPorToken(ctx context.Context, tokenHash []byte) (BuscarSesionPorTokenRow, error) {
@@ -91,27 +92,30 @@ func (q *Queries) BuscarSesionPorToken(ctx context.Context, tokenHash []byte) (B
 		&i.ProveedorID,
 		&i.ClienteID,
 		&i.Activo,
+		&i.DebeCambiarPassword,
 	)
 	return i, err
 }
 
 const buscarUsuarioPorEmail = `-- name: BuscarUsuarioPorEmail :one
-SELECT id, nombre, email, telefono, password_hash, rol, proveedor_id, cliente_id, activo, totp_activado_en
+SELECT id, nombre, email, telefono, password_hash, rol, proveedor_id, cliente_id, activo, totp_activado_en,
+       debe_cambiar_password
 FROM usuarios
 WHERE lower(email) = lower($1)
 `
 
 type BuscarUsuarioPorEmailRow struct {
-	ID             int64
-	Nombre         string
-	Email          pgtype.Text
-	Telefono       pgtype.Text
-	PasswordHash   string
-	Rol            RolUsuario
-	ProveedorID    pgtype.Int8
-	ClienteID      pgtype.Int8
-	Activo         bool
-	TotpActivadoEn pgtype.Timestamptz
+	ID                  int64
+	Nombre              string
+	Email               pgtype.Text
+	Telefono            pgtype.Text
+	PasswordHash        string
+	Rol                 RolUsuario
+	ProveedorID         pgtype.Int8
+	ClienteID           pgtype.Int8
+	Activo              bool
+	TotpActivadoEn      pgtype.Timestamptz
+	DebeCambiarPassword bool
 }
 
 func (q *Queries) BuscarUsuarioPorEmail(ctx context.Context, email string) (BuscarUsuarioPorEmailRow, error) {
@@ -128,27 +132,30 @@ func (q *Queries) BuscarUsuarioPorEmail(ctx context.Context, email string) (Busc
 		&i.ClienteID,
 		&i.Activo,
 		&i.TotpActivadoEn,
+		&i.DebeCambiarPassword,
 	)
 	return i, err
 }
 
 const buscarUsuarioPorTelefono = `-- name: BuscarUsuarioPorTelefono :one
-SELECT id, nombre, email, telefono, password_hash, rol, proveedor_id, cliente_id, activo, totp_activado_en
+SELECT id, nombre, email, telefono, password_hash, rol, proveedor_id, cliente_id, activo, totp_activado_en,
+       debe_cambiar_password
 FROM usuarios
 WHERE telefono = $1
 `
 
 type BuscarUsuarioPorTelefonoRow struct {
-	ID             int64
-	Nombre         string
-	Email          pgtype.Text
-	Telefono       pgtype.Text
-	PasswordHash   string
-	Rol            RolUsuario
-	ProveedorID    pgtype.Int8
-	ClienteID      pgtype.Int8
-	Activo         bool
-	TotpActivadoEn pgtype.Timestamptz
+	ID                  int64
+	Nombre              string
+	Email               pgtype.Text
+	Telefono            pgtype.Text
+	PasswordHash        string
+	Rol                 RolUsuario
+	ProveedorID         pgtype.Int8
+	ClienteID           pgtype.Int8
+	Activo              bool
+	TotpActivadoEn      pgtype.Timestamptz
+	DebeCambiarPassword bool
 }
 
 func (q *Queries) BuscarUsuarioPorTelefono(ctx context.Context, telefono pgtype.Text) (BuscarUsuarioPorTelefonoRow, error) {
@@ -165,6 +172,7 @@ func (q *Queries) BuscarUsuarioPorTelefono(ctx context.Context, telefono pgtype.
 		&i.ClienteID,
 		&i.Activo,
 		&i.TotpActivadoEn,
+		&i.DebeCambiarPassword,
 	)
 	return i, err
 }
@@ -172,7 +180,7 @@ func (q *Queries) BuscarUsuarioPorTelefono(ctx context.Context, telefono pgtype.
 const cambiarPassword = `-- name: CambiarPassword :execrows
 
 UPDATE usuarios
-SET password_hash = $1, actualizado_en = now()
+SET password_hash = $1, debe_cambiar_password = false, actualizado_en = now()
 WHERE id = $2
 `
 
@@ -458,22 +466,24 @@ func (q *Queries) ObtenerTOTP(ctx context.Context, id int64) (ObtenerTOTPRow, er
 }
 
 const obtenerUsuario = `-- name: ObtenerUsuario :one
-SELECT id, nombre, email, telefono, password_hash, rol, proveedor_id, cliente_id, activo, totp_activado_en
+SELECT id, nombre, email, telefono, password_hash, rol, proveedor_id, cliente_id, activo, totp_activado_en,
+       debe_cambiar_password
 FROM usuarios
 WHERE id = $1
 `
 
 type ObtenerUsuarioRow struct {
-	ID             int64
-	Nombre         string
-	Email          pgtype.Text
-	Telefono       pgtype.Text
-	PasswordHash   string
-	Rol            RolUsuario
-	ProveedorID    pgtype.Int8
-	ClienteID      pgtype.Int8
-	Activo         bool
-	TotpActivadoEn pgtype.Timestamptz
+	ID                  int64
+	Nombre              string
+	Email               pgtype.Text
+	Telefono            pgtype.Text
+	PasswordHash        string
+	Rol                 RolUsuario
+	ProveedorID         pgtype.Int8
+	ClienteID           pgtype.Int8
+	Activo              bool
+	TotpActivadoEn      pgtype.Timestamptz
+	DebeCambiarPassword bool
 }
 
 func (q *Queries) ObtenerUsuario(ctx context.Context, id int64) (ObtenerUsuarioRow, error) {
@@ -490,6 +500,7 @@ func (q *Queries) ObtenerUsuario(ctx context.Context, id int64) (ObtenerUsuarioR
 		&i.ClienteID,
 		&i.Activo,
 		&i.TotpActivadoEn,
+		&i.DebeCambiarPassword,
 	)
 	return i, err
 }

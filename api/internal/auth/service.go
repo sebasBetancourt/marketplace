@@ -14,11 +14,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/telefono"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
 // Bloqueo por intentos fallidos: como máximo 5 fallos por cuenta y 20 por IP
@@ -60,6 +63,7 @@ type Meta struct {
 }
 
 type Service struct {
+	pool     *pgxpool.Pool
 	q        *db.Queries
 	audit    *auditoria.Registrador
 	cifrador cifrado.Cifrador
@@ -67,8 +71,8 @@ type Service struct {
 	ahora    func() time.Time
 }
 
-func NuevoService(q *db.Queries, audit *auditoria.Registrador, c cifrado.Cifrador, tel telefono.Normalizador) *Service {
-	return &Service{q: q, audit: audit, cifrador: c, tel: tel, ahora: time.Now}
+func NuevoService(pool *pgxpool.Pool, audit *auditoria.Registrador, c cifrado.Cifrador, tel telefono.Normalizador) *Service {
+	return &Service{pool: pool, q: db.New(pool), audit: audit, cifrador: c, tel: tel, ahora: time.Now}
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +265,8 @@ func (s *Service) ValidarToken(ctx context.Context, token string) (sesion Sesion
 		ProveedorID: ptrInt8(fila.ProveedorID),
 		ClienteID:   ptrInt8(fila.ClienteID),
 		Canal:       fila.Canal,
+
+		DebeCambiarPassword: fila.DebeCambiarPassword,
 	}
 	if fila.Pendiente2fa {
 		return sesion, true, nil
@@ -615,36 +621,36 @@ type NuevoUsuario struct {
 	ClienteID   *int64
 }
 
-// CrearUsuario normaliza el contacto, valida y guarda la contraseña con Argon2id.
-func (s *Service) CrearUsuario(ctx context.Context, in NuevoUsuario, creadoPor *int64) (int64, error) {
-	if strings.TrimSpace(in.Nombre) == "" {
-		return 0, errors.New("el nombre es obligatorio")
+// CrearUsuario crea un usuario fuera de una transacción. Quién puede crear qué
+// lo decide el módulo usuarios antes de llamar aquí.
+func (s *Service) CrearUsuario(ctx context.Context, in NuevoUsuario, creadoPor *int64, m Meta) (int64, error) {
+	return s.CrearUsuarioCon(ctx, s.q, in, creadoPor, m)
+}
+
+// CrearUsuarioCon normaliza el contacto, valida y guarda la contraseña con
+// Argon2id usando q, que puede ser una transacción en curso.
+func (s *Service) CrearUsuarioCon(ctx context.Context, q *db.Queries, in NuevoUsuario, creadoPor *int64, m Meta) (int64, error) {
+	nombre := strings.TrimSpace(in.Nombre)
+	if nombre == "" {
+		return 0, validacion.Nuevo("nombre", "El nombre es obligatorio")
 	}
 	if !in.Rol.Valid() {
-		return 0, errors.New("rol inválido")
+		return 0, validacion.Nuevo("rol", "Rol inválido")
 	}
 	if err := ValidarPassword(in.Password); err != nil {
+		return 0, validacion.Nuevo("password", err.Error())
+	}
+	email, tel, err := s.NormalizarContacto(in.Email, in.Telefono)
+	if err != nil {
 		return 0, err
-	}
-
-	email := strings.ToLower(strings.TrimSpace(in.Email))
-	var tel string
-	if strings.TrimSpace(in.Telefono) != "" {
-		var err error
-		if tel, err = s.tel.Normalizar(in.Telefono); err != nil {
-			return 0, err
-		}
-	}
-	if email == "" && tel == "" {
-		return 0, errors.New("se necesita email o celular")
 	}
 
 	hash, err := HashPassword(in.Password)
 	if err != nil {
 		return 0, err
 	}
-	id, err := s.q.CrearUsuario(ctx, db.CrearUsuarioParams{
-		Nombre:       strings.TrimSpace(in.Nombre),
+	id, err := q.CrearUsuario(ctx, db.CrearUsuarioParams{
+		Nombre:       nombre,
 		Email:        texto(email),
 		Telefono:     texto(tel),
 		PasswordHash: hash,
@@ -653,13 +659,139 @@ func (s *Service) CrearUsuario(ctx context.Context, in NuevoUsuario, creadoPor *
 		ClienteID:    pgInt8(in.ClienteID),
 	})
 	if err != nil {
-		return 0, err
+		return 0, ErrorDeGuardado(err)
 	}
-	s.audit.Registrar(ctx, auditoria.Evento{
+	s.audit.RegistrarCon(ctx, q, auditoria.Evento{
 		UsuarioID: creadoPor, ProveedorID: in.ProveedorID, Accion: auditoria.UsuarioCreado,
-		Entidad: "usuario", EntidadID: &id, Datos: map[string]any{"rol": in.Rol},
+		Entidad: "usuario", EntidadID: &id, IP: m.IP, UserAgent: m.UserAgent,
+		Datos: map[string]any{"rol": in.Rol},
 	})
 	return id, nil
+}
+
+// NormalizarContacto deja el email en minúsculas y el celular en E.164. Al
+// menos uno de los dos es obligatorio: es con lo que la persona inicia sesión.
+func (s *Service) NormalizarContacto(email, celular string) (string, string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email != "" && (!strings.Contains(email, "@") || len(email) > 254) {
+		return "", "", validacion.Nuevo("email", "Email inválido")
+	}
+	var tel string
+	if strings.TrimSpace(celular) != "" {
+		var err error
+		if tel, err = s.tel.Normalizar(celular); err != nil {
+			return "", "", validacion.Nuevo("telefono", "Número de celular inválido")
+		}
+	}
+	if email == "" && tel == "" {
+		return "", "", validacion.Nuevo("email", "Se necesita un email o un celular para iniciar sesión")
+	}
+	return email, tel, nil
+}
+
+// ErrorDeGuardado traduce los errores de restricciones de la base de datos a
+// errores de validación que el formulario puede mostrar.
+func ErrorDeGuardado(err error) error {
+	if r, ok := database.ViolacionUnica(err); ok {
+		switch r {
+		case "usuarios_email_key":
+			return validacion.Nuevo("email", "Ya existe una cuenta con ese email")
+		case "usuarios_telefono_key":
+			return validacion.Nuevo("telefono", "Ya existe una cuenta con ese celular")
+		case "clientes_nit_key":
+			return validacion.Nuevo("nit", "Ya hay una ferretería registrada con ese NIT")
+		}
+	}
+	if r, ok := database.ViolacionForanea(err); ok {
+		switch {
+		case strings.Contains(r, "proveedor"):
+			return validacion.Nuevo("proveedor_id", "La distribuidora no existe")
+		case strings.Contains(r, "cliente"):
+			return validacion.Nuevo("cliente_id", "El cliente no existe")
+		}
+	}
+	if r, ok := database.ViolacionCheck(err); ok && r == "usuarios_pertenencia" {
+		return validacion.Nuevo("rol", "El rol no corresponde a la distribuidora o cliente indicado")
+	}
+	return err
+}
+
+// ---------------------------------------------------------------------------
+// Registro de ferreterías (tienda)
+// ---------------------------------------------------------------------------
+
+type RegistroCliente struct {
+	RazonSocial     string
+	NIT             string
+	Ciudad          string
+	Direccion       string
+	TelefonoNegocio string // si viene vacío se usa el celular de la persona
+	Nombre          string
+	Email           string
+	Celular         string
+	Password        string
+	AceptaDatos     bool // Ley 1581: autorización de tratamiento de datos
+}
+
+// RegistrarCliente crea la ferretería y su usuario en una sola transacción, la
+// deja activa de inmediato e inicia la sesión en la tienda.
+func (s *Service) RegistrarCliente(ctx context.Context, in RegistroCliente, m Meta) (ResultadoLogin, error) {
+	if !in.AceptaDatos {
+		return ResultadoLogin{}, validacion.Nuevo("acepta_datos", "Debes autorizar el tratamiento de tus datos para registrarte")
+	}
+	for campo, valor := range map[string]string{
+		"razon_social": in.RazonSocial, "ciudad": in.Ciudad, "direccion": in.Direccion,
+	} {
+		if strings.TrimSpace(valor) == "" {
+			return ResultadoLogin{}, validacion.Nuevo(campo, "Este campo es obligatorio")
+		}
+	}
+
+	telNegocio := in.TelefonoNegocio
+	if strings.TrimSpace(telNegocio) == "" {
+		telNegocio = in.Celular
+	}
+	telNegocio, err := s.tel.Normalizar(telNegocio)
+	if err != nil {
+		return ResultadoLogin{}, validacion.Nuevo("telefono_negocio", "Número de teléfono del negocio inválido")
+	}
+
+	var usuarioID int64
+	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
+		clienteID, err := q.CrearCliente(ctx, db.CrearClienteParams{
+			RazonSocial:   strings.TrimSpace(in.RazonSocial),
+			Nit:           texto(strings.TrimSpace(in.NIT)),
+			Ciudad:        strings.TrimSpace(in.Ciudad),
+			Direccion:     strings.TrimSpace(in.Direccion),
+			Telefono:      telNegocio,
+			Email:         texto(strings.ToLower(strings.TrimSpace(in.Email))),
+			AceptaDatosEn: ts(s.ahora()),
+		})
+		if err != nil {
+			return ErrorDeGuardado(err)
+		}
+		usuarioID, err = s.CrearUsuarioCon(ctx, q, NuevoUsuario{
+			Nombre: in.Nombre, Email: in.Email, Telefono: in.Celular, Password: in.Password,
+			Rol: db.RolUsuarioCliente, ClienteID: &clienteID,
+		}, nil, m)
+		if err != nil {
+			return err
+		}
+		s.audit.RegistrarCon(ctx, q, auditoria.Evento{
+			UsuarioID: &usuarioID, Accion: auditoria.ClienteRegistrado,
+			Entidad: "cliente", EntidadID: &clienteID, IP: m.IP, UserAgent: m.UserAgent,
+		})
+		return nil
+	})
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+
+	u, err := s.q.ObtenerUsuario(ctx, usuarioID)
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+	return s.completarLogin(ctx, u, db.CanalSesionTienda, "", m, false)
 }
 
 // ---------------------------------------------------------------------------

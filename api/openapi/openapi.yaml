@@ -76,6 +76,28 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Bloqueado" }
 
+  /auth/registro:
+    post:
+      tags: [auth]
+      summary: Registrar una ferretería desde la tienda
+      description: |
+        Crea la ferretería y su usuario (rol cliente) en una sola transacción, activa de inmediato,
+        y deja la sesión iniciada en la tienda. Exige autorizar el tratamiento de datos (Ley 1581).
+      operationId: registro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistroRequest" }
+      responses:
+        "201":
+          description: Ferretería registrada y sesión iniciada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /auth/logout:
     post:
       tags: [auth]
@@ -202,33 +224,195 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
-  /auth/usuarios/{id}/revocar-sesiones:
-    post:
-      tags: [auth]
-      summary: Anular todas las sesiones de un usuario (permiso usuarios:administrar)
-      operationId: revocarSesionesDeUsuario
+  /roles:
+    get:
+      tags: [usuarios]
+      summary: Roles del sistema, sus permisos y cuáles puede asignar quien pregunta
+      operationId: listarRoles
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RolInfo" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /usuarios:
+    get:
+      tags: [usuarios]
+      summary: Listar usuarios (superadmin todos; proveedor solo su equipo)
+      operationId: listarUsuarios
       parameters:
-        - { $ref: "#/components/parameters/Id" }
+        - { name: rol, in: query, schema: { $ref: "#/components/schemas/Rol" } }
+        - { name: proveedor_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: activo, in: query, schema: { type: boolean } }
+        - { name: q, in: query, description: "Busca en nombre, email y celular", schema: { type: string } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaUsuarios" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [usuarios]
+      summary: Crear un usuario
+      description: Un proveedor solo puede crear proveedor u operador_pedidos, siempre en su distribuidora.
+      operationId: crearUsuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CrearUsuarioRequest" }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /usuarios/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [usuarios]
+      summary: Ver un usuario (404 si está fuera del alcance de quien pregunta)
+      operationId: obtenerUsuario
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [usuarios]
+      summary: Editar nombre, email y celular
+      operationId: editarUsuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EditarUsuarioRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /usuarios/{id}/rol:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [usuarios]
+      summary: Cambiar el rol (cierra todas las sesiones del usuario)
+      operationId: cambiarRolUsuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CambiarRolRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /usuarios/{id}/activar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [usuarios]
+      summary: Activar la cuenta
+      operationId: activarUsuario
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /usuarios/{id}/desactivar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [usuarios]
+      summary: Desactivar la cuenta (cierra todas sus sesiones)
+      operationId: desactivarUsuario
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /usuarios/{id}/password:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [usuarios]
+      summary: Resetear la contraseña con una temporal
+      description: Cierra todas las sesiones del usuario y lo obliga a cambiarla al entrar.
+      operationId: resetearPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetPasswordRequest" }
+      responses:
+        "204": { description: Contraseña reseteada }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /usuarios/{id}/sesiones/revocar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [usuarios]
+      summary: Cerrar todas las sesiones del usuario
+      operationId: revocarSesionesDeUsuario
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Cantidad" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 
-  /auth/usuarios/{id}/2fa/desactivar:
+  /usuarios/{id}/2fa/desactivar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
     post:
-      tags: [auth]
-      summary: Apagar el 2FA de un usuario que perdió el celular (permiso usuarios:administrar)
+      tags: [usuarios]
+      summary: Apagar el 2FA de quien perdió el celular (cierra sus sesiones)
       operationId: desactivar2FADeUsuario
-      parameters:
-        - { $ref: "#/components/parameters/Id" }
       responses:
-        "204": { description: 2FA desactivado y sesiones del usuario cerradas }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "204": { description: 2FA desactivado }
         "404": { $ref: "#/components/responses/Error" }
 
 components:
@@ -307,7 +491,7 @@ components:
 
     Usuario:
       type: object
-      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, dos_pasos, permisos]
+      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, dos_pasos, debe_cambiar_password, permisos]
       properties:
         id: { type: integer, format: int64 }
         nombre: { type: string }
@@ -317,6 +501,9 @@ components:
         proveedor_id: { type: [integer, "null"], format: int64 }
         cliente_id: { type: [integer, "null"], format: int64 }
         dos_pasos: { type: boolean, description: "2FA activo" }
+        debe_cambiar_password:
+          type: boolean
+          description: Un administrador reseteó la contraseña; hasta cambiarla solo funcionan /auth/me, /auth/password y /auth/logout.
         permisos:
           type: array
           items: { type: string, example: "pedidos:ver" }
@@ -341,6 +528,96 @@ components:
         secreto: { type: string, description: "Base32, para ingresarlo a mano en la app" }
         otpauth_url: { type: string, description: "Para mostrar como código QR" }
 
+    RegistroRequest:
+      type: object
+      required: [razon_social, ciudad, direccion, nombre, password, acepta_datos]
+      additionalProperties: false
+      properties:
+        razon_social: { type: string }
+        nit: { type: string }
+        ciudad: { type: string }
+        direccion: { type: string }
+        telefono_negocio: { type: string, description: "Si se omite, se usa el celular" }
+        nombre: { type: string, description: "Persona que maneja la cuenta" }
+        email: { type: string, description: "Email o celular: al menos uno" }
+        celular: { type: string }
+        password: { type: string, format: password, minLength: 10 }
+        acepta_datos: { type: boolean, description: "Autorización de tratamiento de datos (Ley 1581)" }
+
+    RolInfo:
+      type: object
+      required: [rol, descripcion, canal, permisos, asignable]
+      properties:
+        rol: { $ref: "#/components/schemas/Rol" }
+        descripcion: { type: string }
+        canal: { $ref: "#/components/schemas/Canal" }
+        permisos: { type: array, items: { type: string } }
+        asignable: { type: boolean, description: "Quien pregunta puede asignar este rol" }
+
+    UsuarioAdmin:
+      type: object
+      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, activo, dos_pasos, debe_cambiar_password, ultimo_acceso_en, creado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        email: { type: [string, "null"] }
+        telefono: { type: [string, "null"] }
+        rol: { $ref: "#/components/schemas/Rol" }
+        proveedor_id: { type: [integer, "null"], format: int64 }
+        cliente_id: { type: [integer, "null"], format: int64 }
+        activo: { type: boolean }
+        dos_pasos: { type: boolean }
+        debe_cambiar_password: { type: boolean }
+        ultimo_acceso_en: { type: [string, "null"], format: date-time }
+        creado_en: { type: string, format: date-time }
+
+    PaginaUsuarios:
+      type: object
+      required: [items, total, pagina, por_pagina]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/UsuarioAdmin" } }
+        total: { type: integer, format: int64 }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
+
+    CrearUsuarioRequest:
+      type: object
+      required: [nombre, password, rol]
+      additionalProperties: false
+      properties:
+        nombre: { type: string }
+        email: { type: string, description: "Email o teléfono: al menos uno" }
+        telefono: { type: string }
+        password: { type: string, format: password, minLength: 10 }
+        rol: { $ref: "#/components/schemas/Rol" }
+        proveedor_id: { type: [integer, "null"], format: int64, description: "Obligatorio para proveedor. Ignorado si quien crea es un proveedor." }
+        cliente_id: { type: [integer, "null"], format: int64, description: "Obligatorio para cliente" }
+
+    EditarUsuarioRequest:
+      type: object
+      required: [nombre]
+      additionalProperties: false
+      properties:
+        nombre: { type: string }
+        email: { type: string }
+        telefono: { type: string }
+
+    CambiarRolRequest:
+      type: object
+      required: [rol]
+      additionalProperties: false
+      properties:
+        rol: { $ref: "#/components/schemas/Rol" }
+        proveedor_id: { type: [integer, "null"], format: int64 }
+        cliente_id: { type: [integer, "null"], format: int64 }
+
+    ResetPasswordRequest:
+      type: object
+      required: [password_temporal]
+      additionalProperties: false
+      properties:
+        password_temporal: { type: string, format: password, minLength: 10 }
+
     Cantidad:
       type: object
       required: [cerradas]
@@ -362,6 +639,9 @@ components:
             message:
               type: string
               description: Mensaje para mostrar a una persona.
+            campo:
+              type: string
+              description: En errores de validación (422), el campo del formulario a marcar.
 
   responses:
     Error:

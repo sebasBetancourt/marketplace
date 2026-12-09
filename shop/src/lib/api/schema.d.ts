@@ -76,6 +76,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/registro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una ferretería desde la tienda
+         * @description Crea la ferretería y su usuario (rol cliente) en una sola transacción, activa de inmediato,
+         *     y deja la sesión iniciada en la tienda. Exige autorizar el tratamiento de datos (Ley 1581).
+         */
+        post: operations["registro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -233,16 +254,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/usuarios/{id}/revocar-sesiones": {
+    "/roles": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** Roles del sistema, sus permisos y cuáles puede asignar quien pregunta */
+        get: operations["listarRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar usuarios (superadmin todos; proveedor solo su equipo) */
+        get: operations["listarUsuarios"];
+        put?: never;
+        /**
+         * Crear un usuario
+         * @description Un proveedor solo puede crear proveedor u operador_pedidos, siempre en su distribuidora.
+         */
+        post: operations["crearUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Ver un usuario (404 si está fuera del alcance de quien pregunta) */
+        get: operations["obtenerUsuario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Editar nombre, email y celular */
+        patch: operations["editarUsuario"];
+        trace?: never;
+    };
+    "/usuarios/{id}/rol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambiar el rol (cierra todas las sesiones del usuario) */
+        put: operations["cambiarRolUsuario"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/{id}/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
         get?: never;
         put?: never;
-        /** Anular todas las sesiones de un usuario (permiso usuarios:administrar) */
+        /** Activar la cuenta */
+        post: operations["activarUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desactivar la cuenta (cierra todas sus sesiones) */
+        post: operations["desactivarUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resetear la contraseña con una temporal
+         * @description Cierra todas las sesiones del usuario y lo obliga a cambiarla al entrar.
+         */
+        post: operations["resetearPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/{id}/sesiones/revocar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cerrar todas las sesiones del usuario */
         post: operations["revocarSesionesDeUsuario"];
         delete?: never;
         options?: never;
@@ -250,16 +410,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/usuarios/{id}/2fa/desactivar": {
+    "/usuarios/{id}/2fa/desactivar": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Apagar el 2FA de un usuario que perdió el celular (permiso usuarios:administrar) */
+        /** Apagar el 2FA de quien perdió el celular (cierra sus sesiones) */
         post: operations["desactivar2FADeUsuario"];
         delete?: never;
         options?: never;
@@ -324,6 +486,8 @@ export interface components {
             cliente_id: number | null;
             /** @description 2FA activo */
             dos_pasos: boolean;
+            /** @description Un administrador reseteó la contraseña; hasta cambiarla solo funcionan /auth/me, /auth/password y /auth/logout. */
+            debe_cambiar_password: boolean;
             permisos: string[];
         };
         Sesion: {
@@ -347,6 +511,92 @@ export interface components {
             /** @description Para mostrar como código QR */
             otpauth_url: string;
         };
+        RegistroRequest: {
+            razon_social: string;
+            nit?: string;
+            ciudad: string;
+            direccion: string;
+            /** @description Si se omite, se usa el celular */
+            telefono_negocio?: string;
+            /** @description Persona que maneja la cuenta */
+            nombre: string;
+            /** @description Email o celular: al menos uno */
+            email?: string;
+            celular?: string;
+            /** Format: password */
+            password: string;
+            /** @description Autorización de tratamiento de datos (Ley 1581) */
+            acepta_datos: boolean;
+        };
+        RolInfo: {
+            rol: components["schemas"]["Rol"];
+            descripcion: string;
+            canal: components["schemas"]["Canal"];
+            permisos: string[];
+            /** @description Quien pregunta puede asignar este rol */
+            asignable: boolean;
+        };
+        UsuarioAdmin: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            email: string | null;
+            telefono: string | null;
+            rol: components["schemas"]["Rol"];
+            /** Format: int64 */
+            proveedor_id: number | null;
+            /** Format: int64 */
+            cliente_id: number | null;
+            activo: boolean;
+            dos_pasos: boolean;
+            debe_cambiar_password: boolean;
+            /** Format: date-time */
+            ultimo_acceso_en: string | null;
+            /** Format: date-time */
+            creado_en: string;
+        };
+        PaginaUsuarios: {
+            items: components["schemas"]["UsuarioAdmin"][];
+            /** Format: int64 */
+            total: number;
+            pagina: number;
+            por_pagina: number;
+        };
+        CrearUsuarioRequest: {
+            nombre: string;
+            /** @description Email o teléfono: al menos uno */
+            email?: string;
+            telefono?: string;
+            /** Format: password */
+            password: string;
+            rol: components["schemas"]["Rol"];
+            /**
+             * Format: int64
+             * @description Obligatorio para proveedor. Ignorado si quien crea es un proveedor.
+             */
+            proveedor_id?: number | null;
+            /**
+             * Format: int64
+             * @description Obligatorio para cliente
+             */
+            cliente_id?: number | null;
+        };
+        EditarUsuarioRequest: {
+            nombre: string;
+            email?: string;
+            telefono?: string;
+        };
+        CambiarRolRequest: {
+            rol: components["schemas"]["Rol"];
+            /** Format: int64 */
+            proveedor_id?: number | null;
+            /** Format: int64 */
+            cliente_id?: number | null;
+        };
+        ResetPasswordRequest: {
+            /** Format: password */
+            password_temporal: string;
+        };
         Cantidad: {
             /** Format: int64 */
             cerradas: number;
@@ -360,6 +610,8 @@ export interface components {
                 code: string;
                 /** @description Mensaje para mostrar a una persona. */
                 message: string;
+                /** @description En errores de validación (422), el campo del formulario a marcar. */
+                campo?: string;
             };
         };
     };
@@ -487,6 +739,32 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             429: components["responses"]["Bloqueado"];
+        };
+    };
+    registro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistroRequest"];
+            };
+        };
+        responses: {
+            /** @description Ferretería registrada y sesión iniciada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     logout: {
@@ -689,6 +967,244 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    listarRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolInfo"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listarUsuarios: {
+        parameters: {
+            query?: {
+                rol?: components["schemas"]["Rol"];
+                proveedor_id?: number;
+                activo?: boolean;
+                /** @description Busca en nombre, email y celular */
+                q?: string;
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaUsuarios"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    crearUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    editarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    cambiarRolUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarRolRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    activarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    desactivarUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    resetearPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Contraseña reseteada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     revocarSesionesDeUsuario: {
         parameters: {
             query?: never;
@@ -709,8 +1225,7 @@ export interface operations {
                     "application/json": components["schemas"]["Cantidad"];
                 };
             };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     desactivar2FADeUsuario: {
@@ -724,15 +1239,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 2FA desactivado y sesiones del usuario cerradas */
+            /** @description 2FA desactivado */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

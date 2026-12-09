@@ -17,18 +17,24 @@ import (
 // Acciones de auth. Las de otros módulos se agregan aquí mismo para tener la
 // lista completa en un solo lugar.
 const (
-	Login             = "login"
-	LoginFallido      = "login_fallido"
-	LoginBloqueado    = "login_bloqueado"
-	Login2FAFallido   = "login_2fa_fallido"
-	Logout            = "logout"
-	SesionRevocada    = "sesion_revocada"
-	SesionesRevocadas = "sesiones_revocadas"
-	TOTPActivado      = "2fa_activado"
-	TOTPDesactivado   = "2fa_desactivado"
-	UsuarioCreado     = "usuario_creado"
-	PasswordCambiado  = "password_cambiado"
-	PasswordFallido   = "password_fallido"
+	Login              = "login"
+	LoginFallido       = "login_fallido"
+	LoginBloqueado     = "login_bloqueado"
+	Login2FAFallido    = "login_2fa_fallido"
+	Logout             = "logout"
+	SesionRevocada     = "sesion_revocada"
+	SesionesRevocadas  = "sesiones_revocadas"
+	TOTPActivado       = "2fa_activado"
+	TOTPDesactivado    = "2fa_desactivado"
+	UsuarioCreado      = "usuario_creado"
+	PasswordCambiado   = "password_cambiado"
+	PasswordFallido    = "password_fallido"
+	PasswordReseteado  = "password_reseteado"
+	ClienteRegistrado  = "cliente_registrado"
+	UsuarioEditado     = "usuario_editado"
+	UsuarioRol         = "usuario_rol_cambiado"
+	UsuarioActivado    = "usuario_activado"
+	UsuarioDesactivado = "usuario_desactivado"
 )
 
 type Evento struct {

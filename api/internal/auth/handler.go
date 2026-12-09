@@ -14,6 +14,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
 type Handler struct {
@@ -30,13 +31,19 @@ func NuevoHandler(svc *Service, cookieSegura bool, logger *slog.Logger) *Handler
 func (h *Handler) Routes(r chi.Router) {
 	r.Post("/login", h.login)
 	r.Post("/2fa", h.verificar2FA)
+	r.Post("/registro", h.registro)
+
+	// Lo único que puede hacer quien debe cambiar la contraseña.
+	r.Group(func(r chi.Router) {
+		r.Use(h.RequerirSesion)
+
+		r.Get("/me", h.me)
+		r.Post("/password", h.cambiarPassword)
+		r.Post("/logout", h.logout)
+	})
 
 	r.Group(func(r chi.Router) {
 		r.Use(h.Requerir)
-
-		r.Post("/logout", h.logout)
-		r.Get("/me", h.me)
-		r.Post("/password", h.cambiarPassword)
 
 		r.Get("/sesiones", h.listarSesiones)
 		r.Delete("/sesiones/{id}", h.revocarSesion)
@@ -45,9 +52,6 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/2fa/configurar", h.configurar2FA)
 		r.Post("/2fa/activar", h.activar2FA)
 		r.Post("/2fa/desactivar", h.desactivar2FA)
-
-		r.With(h.RequerirPermiso(PermUsuariosAdministrar)).Post("/usuarios/{id}/revocar-sesiones", h.revocarSesionesDeUsuario)
-		r.With(h.RequerirPermiso(PermUsuariosAdministrar)).Post("/usuarios/{id}/2fa/desactivar", h.desactivar2FADeUsuario)
 	})
 }
 
@@ -82,7 +86,9 @@ func (h *Handler) Autenticar(next http.Handler) http.Handler {
 	})
 }
 
-func (h *Handler) Requerir(next http.Handler) http.Handler {
+// RequerirSesion exige una sesión, aunque tenga pendiente el cambio de
+// contraseña. Solo para /auth/me, /auth/password y /auth/logout.
+func (h *Handler) RequerirSesion(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := SesionDe(r.Context()); !ok {
 			httpx.WriteError(w, http.StatusUnauthorized, "no_autenticado", "Inicia sesión para continuar")
@@ -92,20 +98,29 @@ func (h *Handler) Requerir(next http.Handler) http.Handler {
 	})
 }
 
+// Requerir exige una sesión completa: con la contraseña al día.
+// Es el que deben usar todos los módulos.
+func (h *Handler) Requerir(next http.Handler) http.Handler {
+	return h.RequerirSesion(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s, _ := SesionDe(r.Context()); s.DebeCambiarPassword {
+			httpx.WriteError(w, http.StatusForbidden, "debe_cambiar_password",
+				"Un administrador reseteó tu contraseña. Cámbiala para continuar")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+// RequerirPermiso exige una sesión completa con el permiso indicado.
 func (h *Handler) RequerirPermiso(p Permiso) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			s, ok := SesionDe(r.Context())
-			if !ok {
-				httpx.WriteError(w, http.StatusUnauthorized, "no_autenticado", "Inicia sesión para continuar")
-				return
-			}
-			if !s.Puede(p) {
+		return h.Requerir(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if s, _ := SesionDe(r.Context()); !s.Puede(p) {
 				httpx.WriteError(w, http.StatusForbidden, "sin_permiso", "No tienes permiso para esta acción")
 				return
 			}
 			next.ServeHTTP(w, r)
-		})
+		}))
 	}
 }
 
@@ -173,6 +188,35 @@ func (h *Handler) verificar2FA(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, loginResponse{Usuario: &u})
 }
 
+type registroRequest struct {
+	RazonSocial     string `json:"razon_social"`
+	NIT             string `json:"nit"`
+	Ciudad          string `json:"ciudad"`
+	Direccion       string `json:"direccion"`
+	TelefonoNegocio string `json:"telefono_negocio"`
+	Nombre          string `json:"nombre"`
+	Email           string `json:"email"`
+	Celular         string `json:"celular"`
+	Password        string `json:"password"`
+	AceptaDatos     bool   `json:"acepta_datos"`
+}
+
+// registro crea la ferretería desde la tienda y deja la sesión iniciada.
+func (h *Handler) registro(w http.ResponseWriter, r *http.Request) {
+	var req registroRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	res, err := h.svc.RegistrarCliente(r.Context(), RegistroCliente(req), meta(r))
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	h.cookies.poner(w, res.Token, res.Expira)
+	u := nuevoUsuarioResponse(res.Usuario)
+	httpx.WriteJSON(w, http.StatusCreated, loginResponse{Usuario: &u})
+}
+
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	s, _ := SesionDe(r.Context())
 	if err := h.svc.Logout(r.Context(), s, meta(r)); err != nil && !errors.Is(err, ErrNoEncontrado) {
@@ -188,28 +232,30 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------------------
 
 type usuarioResponse struct {
-	ID          int64         `json:"id"`
-	Nombre      string        `json:"nombre"`
-	Email       *string       `json:"email"`
-	Telefono    *string       `json:"telefono"`
-	Rol         db.RolUsuario `json:"rol"`
-	ProveedorID *int64        `json:"proveedor_id"`
-	ClienteID   *int64        `json:"cliente_id"`
-	DosPasos    bool          `json:"dos_pasos"`
-	Permisos    []Permiso     `json:"permisos"`
+	ID                  int64         `json:"id"`
+	Nombre              string        `json:"nombre"`
+	Email               *string       `json:"email"`
+	Telefono            *string       `json:"telefono"`
+	Rol                 db.RolUsuario `json:"rol"`
+	ProveedorID         *int64        `json:"proveedor_id"`
+	ClienteID           *int64        `json:"cliente_id"`
+	DosPasos            bool          `json:"dos_pasos"`
+	DebeCambiarPassword bool          `json:"debe_cambiar_password"`
+	Permisos            []Permiso     `json:"permisos"`
 }
 
 func nuevoUsuarioResponse(u db.ObtenerUsuarioRow) usuarioResponse {
 	return usuarioResponse{
-		ID:          u.ID,
-		Nombre:      u.Nombre,
-		Email:       textoPtr(u.Email.String, u.Email.Valid),
-		Telefono:    textoPtr(u.Telefono.String, u.Telefono.Valid),
-		Rol:         u.Rol,
-		ProveedorID: ptrInt8(u.ProveedorID),
-		ClienteID:   ptrInt8(u.ClienteID),
-		DosPasos:    u.TotpActivadoEn.Valid,
-		Permisos:    PermisosDe(u.Rol),
+		ID:                  u.ID,
+		Nombre:              u.Nombre,
+		Email:               textoPtr(u.Email.String, u.Email.Valid),
+		Telefono:            textoPtr(u.Telefono.String, u.Telefono.Valid),
+		Rol:                 u.Rol,
+		ProveedorID:         ptrInt8(u.ProveedorID),
+		ClienteID:           ptrInt8(u.ClienteID),
+		DosPasos:            u.TotpActivadoEn.Valid,
+		DebeCambiarPassword: u.DebeCambiarPassword,
+		Permisos:            PermisosDe(u.Rol),
 	}
 }
 
@@ -311,20 +357,6 @@ func (h *Handler) cerrarOtras(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, cantidadResponse{Cerradas: n})
 }
 
-func (h *Handler) revocarSesionesDeUsuario(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.idDeRuta(w, r)
-	if !ok {
-		return
-	}
-	s, _ := SesionDe(r.Context())
-	n, err := h.svc.RevocarSesionesDeUsuario(r.Context(), s, id, meta(r))
-	if err != nil {
-		h.responderError(w, r, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, cantidadResponse{Cerradas: n})
-}
-
 // ---------------------------------------------------------------------------
 // 2FA
 // ---------------------------------------------------------------------------
@@ -377,24 +409,21 @@ func (h *Handler) desactivar2FA(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) desactivar2FADeUsuario(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.idDeRuta(w, r)
-	if !ok {
-		return
-	}
-	s, _ := SesionDe(r.Context())
-	if err := h.svc.DesactivarTOTPDeUsuario(r.Context(), s, id, meta(r)); err != nil {
-		h.responderError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 // ---------------------------------------------------------------------------
 // Ayudas
 // ---------------------------------------------------------------------------
 
+// ResponderError traduce los errores de auth (y los de validación) a HTTP.
+// Otros módulos lo usan para no repetir el mapeo de errores comunes.
+func (h *Handler) ResponderError(w http.ResponseWriter, r *http.Request, err error) {
+	h.responderError(w, r, err)
+}
+
 func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err error) {
+	if v, ok := validacion.Como(err); ok {
+		httpx.WriteValidacion(w, v.Campo, v.Mensaje)
+		return
+	}
 	var bloqueado *BloqueadoError
 	switch {
 	case errors.As(err, &bloqueado):
@@ -455,6 +484,11 @@ func (h *Handler) idDeRuta(w http.ResponseWriter, r *http.Request) (int64, bool)
 		return 0, false
 	}
 	return id, true
+}
+
+// MetaDe extrae IP y navegador de la petición para la auditoría.
+func MetaDe(r *http.Request) Meta {
+	return meta(r)
 }
 
 func meta(r *http.Request) Meta {
