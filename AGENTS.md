@@ -96,8 +96,12 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 
 ## 2. Reglas del negocio (conocidas hasta hoy)
 
-- Clientes: ferreterías (B2B). Solo las **ferreterías registradas** ven el catálogo y los precios.
-- Pedido mínimo: **12 unidades o más**, o **más de 1.000.000 COP**.
+- **Tienda = catálogo.** Es una sola superficie pública donde se ven los productos de todos los proveedores.
+- **Cualquier proveedor puede registrar su negocio** y subir su catálogo para mostrarlo en la tienda.
+- **Cada proveedor decide si muestra precios o no.** Si no los muestra, el comprador **contacta directamente** al proveedor
+  (cotización o WhatsApp). Ver los riesgos en la sección 3.
+- Clientes: ferreterías (B2B).
+- Pedido mínimo de la distribuidora piloto: **12 unidades o más**, o **más de 1.000.000 COP**. Debe ser **configurable por proveedor**.
 - Los pedidos dependen de la temporada y de cuándo se les acaba el stock a las ferreterías.
 - El distribuidor maneja **bonos para clientes**. *Pendiente: cómo se calculan.*
 - Moneda: COP. País: Colombia.
@@ -119,11 +123,18 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 
 ### Incluido
 
-- **Panel de administración** para el distribuidor: productos, precios, stock y pedidos.
-- **Catálogo** visible solo para ferreterías registradas.
-- **Creación de pedidos** con la validación del pedido mínimo.
+- **Panel operativo** para cada proveedor: productos, precios, stock, la opción de mostrar u ocultar precios, y sus pedidos.
+- **Tienda/catálogo pública** con los productos de todos los proveedores, con o sin precio según lo que elija cada uno.
+- **Creación de pedidos** (cuando hay precio) con la validación del pedido mínimo del proveedor.
+- **Solicitud de cotización o contacto** (cuando no hay precio), **registrada en el sistema** antes de abrir WhatsApp.
 - **Aviso por WhatsApp** al distribuidor cuando entra un pedido. El pedido también queda en el panel.
 - **Estados del pedido**: `pedido` → `confirmado` → `entregado`.
+
+### Riesgo: precios ocultos y contacto directo
+
+Si el comprador y el proveedor hablan por fuera, **la plataforma no ve la venta y no puede cobrar comisión**.
+Por eso todo contacto debe pasar primero por el sistema (cotización o lead registrado con proveedor, cliente y productos),
+para poder medir conversiones y atribuir ventas. Pendiente definir cómo se cobra en ese caso (comisión por lead, plan del proveedor, etc.).
 
 ### Fuera del MVP (enero de 2027 en adelante)
 
@@ -143,15 +154,30 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 
 ## 4. Stack
 
-- **Node.js + TypeScript**
-- **PostgreSQL**
-- WhatsApp para notificaciones (proveedor por definir).
-- Frontend: web responsiva y funcional, con un flujo de compra claro y paneles simples.
+Decidido el 9 de diciembre de 2026, después de debatir alternativas:
+
+| Capa | Herramienta | Por qué |
+|---|---|---|
+| API | **Go** + `chi` (o `net/http`) | Binario único, poco consumo, deploy simple. El desarrollador ya tiene experiencia en Go. |
+| Acceso a datos | **pgx + sqlc** | SQL escrito a mano, código tipado generado. **No usar GORM** (ignora valores en cero en updates, esconde el SQL). |
+| Migraciones | **goose** | Historial versionado y rollback. Nada de `AutoMigrate`. |
+| Base de datos | **PostgreSQL** | Búsqueda de productos con `pg_trgm` y full-text, sin Elasticsearch. |
+| Colas y trabajos | **River** (sobre Postgres) | Avisos de WhatsApp, recordatorios y feeds. Se encolan en la misma transacción que el pedido. |
+| Caché | **Ninguno en el MVP** | Detrás de una interfaz `Cache` en Go, para enchufar **Redis** cuando haya una medición que lo justifique. Nunca cachear precios ni stock sin invalidación explícita. |
+| Tienda/catálogo pública | **Next.js** | SEO por producto y proveedor, páginas para pautas, feed para Meta. Interactiva (filtros, carrito). |
+| Panel operativo | **React + Vite** (SPA) | Desarrollo rápido. El panel está detrás de login y no necesita SSR. |
+| Notificaciones | WhatsApp | Proveedor de la API por definir. |
+
+Reglas de arquitectura:
+
+- **Toda la lógica de negocio y la autenticación viven en la API de Go.** Next.js y el panel son clientes de la API.
+  Next.js no accede directamente a la base de datos.
+- Contrato de la API en **OpenAPI**, con los tipos TS generados para los dos frontends (por ejemplo, `openapi-typescript`).
 
 Infraestructura prevista para la etapa inicial (costos bajos, del orden de decenas de USD al mes):
 
-- Backend en un VPS, Railway o Render.
-- Frontend en Vercel o Netlify.
+- API de Go en un VPS, Railway o Render (binario o imagen Docker).
+- Next.js en Vercel. El panel con Vite como estáticos en Vercel, Netlify o servido por la propia API.
 - PostgreSQL administrado.
 - Imágenes en S3 o Cloudinary.
 - Emails con Resend o SendGrid.
@@ -173,6 +199,8 @@ Tablas base: `proveedores`, `productos`, `clientes`, `pedidos` y `detalle_pedido
 Principios:
 
 - `proveedor_id` en `productos`, `pedidos` y donde haga falta, aunque hoy solo exista un proveedor.
+- Configuración por proveedor: si muestra precios y cuál es su pedido mínimo (unidades y monto).
+- Tablas para las **cotizaciones o leads** cuando el proveedor oculta precios.
 - En `detalle_pedido` se guarda el **precio al momento del pedido**, no una referencia al precio actual.
 - Montos en COP como enteros (sin decimales flotantes).
 - El estado del pedido es un conjunto cerrado de valores.
