@@ -1,6 +1,8 @@
 import { createBrowserRouter } from 'react-router'
 import { AppLayout } from '@/app/AppLayout'
+import { CambiarPasswordPage } from '@/features/auth/CambiarPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { RequiereSesion } from '@/features/auth/RequiereSesion'
 import { CategoriasPage } from '@/features/categorias/CategoriasPage'
 import { ClientesPage } from '@/features/clientes/ClientesPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -12,18 +14,25 @@ import { UsuariosPage } from '@/features/usuarios/UsuariosPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Fuera de RequiereSesion porque es justo a donde se manda a quien debe cambiarla.
+  { path: '/cambiar-password', element: <CambiarPasswordPage /> },
   {
-    path: '/',
-    element: <AppLayout />,
+    element: <RequiereSesion />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'pedidos', element: <PedidosPage /> },
-      { path: 'productos', element: <ProductosPage /> },
-      { path: 'stock', element: <StockPage /> },
-      { path: 'clientes', element: <ClientesPage /> },
-      { path: 'categorias', element: <CategoriasPage /> },
-      { path: 'proveedores', element: <ProveedoresPage /> },
-      { path: 'usuarios', element: <UsuariosPage /> },
+      {
+        path: '/',
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <DashboardPage /> },
+          { path: 'pedidos', element: <PedidosPage /> },
+          { path: 'productos', element: <ProductosPage /> },
+          { path: 'stock', element: <StockPage /> },
+          { path: 'clientes', element: <ClientesPage /> },
+          { path: 'categorias', element: <CategoriasPage /> },
+          { path: 'proveedores', element: <ProveedoresPage /> },
+          { path: 'usuarios', element: <UsuariosPage /> },
+        ],
+      },
     ],
   },
 ])

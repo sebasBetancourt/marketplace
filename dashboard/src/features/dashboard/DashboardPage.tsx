@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { PageHeader } from '@/components/PageHeader'
+import { useUsuario } from '@/features/auth/contexto'
 import { api } from '@/lib/api/client'
 
 export function DashboardPage() {
+  const usuario = useUsuario()
   const estado = useQuery({
     queryKey: ['health', 'ready'],
     queryFn: async () => {
@@ -14,7 +16,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader titulo="Inicio" />
+      <PageHeader titulo={`Hola, ${usuario.nombre.split(' ')[0]}`} />
       <p className="text-sm">
         API:{' '}
         {estado.isPending && <span className="text-zinc-500">consultando…</span>}

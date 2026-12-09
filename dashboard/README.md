@@ -28,6 +28,21 @@ src/
 Cada feature tiene sus páginas, sus hooks de datos (`useProductos`, `useCambiarEstadoPedido`...) y sus componentes.
 Si un componente lo usan dos features, sube a `components/`.
 
+## Sesión
+
+- **La cookie de sesión es `HttpOnly`**: el dashboard no la puede leer. Para saber si hay sesión pregunta a
+  `GET /auth/me` con `useSesion()` (`features/auth/sesion.ts`).
+- **`RequiereSesion`** protege todas las rutas del menú: sin sesión manda a `/login` (y después vuelve a donde iba);
+  si la API exige cambiar la contraseña, manda a `/cambiar-password` y no deja salir de ahí.
+- Dentro de las rutas protegidas, el usuario se lee con **`useUsuario()`** (`features/auth/contexto.ts`), nunca
+  directo del caché: así no se ve vacío en el instante en que la sesión se acaba.
+- **Si cualquier petición recibe `401`** (la sesión venció, la cerró un administrador o se cambió la contraseña en otro
+  dispositivo), `providers.tsx` vacía la sesión, el guard manda al login y ahí se muestra "Tu sesión terminó".
+- **Login en dos pasos** si el usuario tiene 2FA: contraseña y luego código de 6 dígitos. La pre-sesión dura 5 minutos.
+- Al cerrar sesión se borra todo el caché de datos, para que quien entre después no vea datos ajenos.
+- Los errores de la API llegan como `ErrorApi` (`lib/api/errores.ts`) con `status`, `codigo` y `campo`. Las pantallas
+  deciden por `codigo`, no por el texto.
+
 ## Reglas
 
 - **El dashboard no decide permisos.** El menú por rol es solo UX. Quien autoriza cada acción es la API.
