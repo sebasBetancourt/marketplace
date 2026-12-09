@@ -8,6 +8,7 @@ __pycache__/
 # Build
 dist/
 build/
+bin/
 .next/
 out/
 

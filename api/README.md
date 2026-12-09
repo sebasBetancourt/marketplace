@@ -57,3 +57,17 @@ api/
 | `chi` | Router HTTP. |
 | `pgx/v5` | Driver de Postgres. |
 | `River` | Colas de trabajos (a partir de v1). |
+
+## Correr en local
+
+```bash
+cp .env.example .env   # una sola vez
+make db-up             # Postgres en Docker/Podman
+make migrate-up        # aplica las migraciones
+make run               # API en http://localhost:8080
+```
+
+| Endpoint | Para qué |
+|---|---|
+| `GET /health` | ¿El proceso está vivo? No toca la base de datos. Es el que usa la plataforma de deploy para reiniciar. |
+| `GET /health/ready` | ¿Puede atender peticiones? Hace ping a Postgres. Responde `503` si la base de datos no responde. |

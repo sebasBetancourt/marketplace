@@ -1,0 +1,37 @@
+# Carga .env si existe, para no exportar variables a mano.
+ifneq (,$(wildcard .env))
+include .env
+export
+endif
+
+.PHONY: db-up db-down run build test vet migrate-up migrate-down migrate-status sqlc
+
+db-up:
+	docker compose up -d --wait db
+
+db-down:
+	docker compose down
+
+run:
+	go run ./cmd/api
+
+build:
+	CGO_ENABLED=0 go build -o bin/api ./cmd/api
+
+test:
+	go test ./...
+
+vet:
+	go vet ./...
+
+migrate-up:
+	goose -dir db/migrations postgres "$(DATABASE_URL)" up
+
+migrate-down:
+	goose -dir db/migrations postgres "$(DATABASE_URL)" down
+
+migrate-status:
+	goose -dir db/migrations postgres "$(DATABASE_URL)" status
+
+sqlc:
+	sqlc generate
