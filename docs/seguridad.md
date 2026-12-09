@@ -82,9 +82,54 @@ Todas las respuestas llevan:
 - **Errores:** un error interno responde `error_interno` sin detalles. El detalle queda solo en el log.
 - **Rutas inexistentes y métodos equivocados** responden JSON (`404`, `405`), sin páginas por defecto.
 
+## Cabeceras del dashboard y la tienda
+
+| | Dashboard (Vite) | Tienda (Next.js) |
+|---|---|---|
+| Dónde se definen | [`dashboard/vercel.json`](../dashboard/vercel.json) (las aplica el hosting) | [`shop/next.config.ts`](../shop/next.config.ts) |
+| Cómo se prueban en local | `pnpm build && pnpm preview` (lee las mismas de `vercel.json`) | `pnpm build && pnpm start` |
+| `script-src` | `'self'` (estricta: el build no tiene scripts inline) | `'self' 'unsafe-inline'` (ver abajo) |
+| `style-src` | `'self'` | `'self'` (en desarrollo, también `'unsafe-inline'`) |
+| `connect-src` | `'self'`: solo habla con `/api` | `'self'`: solo habla con `/api` |
+| Indexación | `X-Robots-Tag: noindex` (el dashboard no debe salir en Google) | Indexable (la tienda vive del SEO) |
+| Integridad de scripts | — | SRI: cada script externo lleva su hash `sha256` |
+
+Las dos además llevan `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`
+(sin cámara, micrófono, ubicación ni pagos), `Cross-Origin-Opener-Policy` y HSTS (solo en producción). La tienda no
+envía `X-Powered-By`.
+
+Probado en el navegador: en las dos se bloquean `eval`, los scripts de otros dominios y **el envío de datos a otros
+dominios**. En el dashboard también se bloquea un script inline inyectado.
+
+### Por qué la tienda permite scripts inline
+
+Next.js mete **inline** los datos de hidratación de React (`self.__next_f.push(...)`). Con `script-src 'self'` el
+navegador los bloquea y la tienda deja de ser interactiva (probado). Hay dos salidas:
+
+- **Nonces**: más estrictos, pero obligan a **renderizar cada página en cada visita** y apagan el prerenderizado
+  parcial, que es lo que hace rápidas y buenas para Google las fichas de producto que reciben tráfico de pautas.
+- **`'unsafe-inline'` en scripts** (elegido): conserva el prerenderizado.
+
+El riesgo queda acotado porque:
+
+- React y Next **escapan todo** lo que muestran. **Regla: nunca `dangerouslySetInnerHTML` con datos de usuarios o
+  proveedores** (nombres y descripciones de productos los escriben terceros).
+- Aunque se colara un script, **no puede leer la sesión** (cookie `HttpOnly`) ni **mandar datos a otro dominio**
+  (`connect-src`, `img-src` y `form-action` solo permiten el propio sitio).
+- Los scripts externos solo pueden venir del propio sitio y con hash SRI.
+
+Si algún día la tienda maneja pagos dentro de sus páginas, conviene migrar las páginas de checkout a nonces.
+
+### Al agregar servicios externos
+
+Cada dominio nuevo hay que agregarlo a la CSP, en los dos lugares si aplica:
+
+- Imágenes en Cloudinary o S3 → `img-src`.
+- Analítica o píxel de Meta → `script-src` y `connect-src` (y en la tienda, con `next/script`).
+- Antes de desplegar el dashboard, cambia `https://api.TU-DOMINIO.co` en el rewrite de `vercel.json` por el dominio
+  real de la API.
+
 ## Pendientes
 
 - **Purga de `intentos_login`** (trabajo periódico con River).
-- **Cabeceras de seguridad en el dashboard y la tienda**, sobre todo la CSP. Se configuran en Vercel o Netlify y
-  en `next.config.ts`, no en la API.
 - **Escaneo de dependencias:** correr `govulncheck ./...` antes de cada deploy (ya está instalado).

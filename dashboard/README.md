@@ -44,6 +44,10 @@ pnpm install
 pnpm dev        # http://localhost:5173
 ```
 
+Las **cabeceras de seguridad** (CSP estricta incluida) están en `vercel.json`, y `pnpm preview` las aplica para
+probar el build en local. En `pnpm dev` no se aplican porque el HMR de Vite necesita scripts inline. Ver
+`docs/seguridad.md`.
+
 En desarrollo, Vite manda `/api/*` a `http://localhost:8080/*`. En producción, el dashboard y la API deben vivir en el
 mismo sitio (por ejemplo `dashboard.dominio.co` y `api.dominio.co`) para que la cookie de sesión funcione.
 
@@ -51,5 +55,6 @@ mismo sitio (por ejemplo `dashboard.dominio.co` y `api.dominio.co`) para que la 
 |---|---|
 | `pnpm dev` | Servidor de desarrollo |
 | `pnpm build` | Typecheck y build de producción |
+| `pnpm preview` | Sirve el build en `:4173` con las cabeceras de seguridad de producción |
 | `pnpm lint` | oxlint |
 | `pnpm gen:api` | Regenera `src/lib/api/schema.d.ts` desde el OpenAPI de la API (usa TypeScript 5 vía `pnpm dlx`, porque TS 7 no tiene la API de JS que necesita el generador) |

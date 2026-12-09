@@ -34,6 +34,9 @@ Las carpetas entre paréntesis son *route groups*: organizan el código pero no 
   en un componente aparte, dentro de `<Suspense>`, y nunca se cachea.
 - Leer `params`, `searchParams` o `cookies()` se hace dentro de `<Suspense>`, si no, Next marca la ruta como bloqueante.
 - El stock nunca llega a la tienda.
+- **Cabeceras de seguridad** en `next.config.ts`. La CSP permite scripts inline (lo exige la hidratación de Next sin
+  nonces), así que **nunca se usa `dangerouslySetInnerHTML`** con textos de usuarios o proveedores. Cada dominio externo
+  nuevo (imágenes, analítica) se agrega a la CSP. Ver `docs/seguridad.md`.
 - Los tipos de la API no se escriben a mano: `pnpm gen:api` cuando cambie `api/openapi/openapi.yaml`.
 
 ## Correr en local

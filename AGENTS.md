@@ -159,7 +159,8 @@ Reglas de arquitectura:
   Next.js no accede directamente a la base de datos.
 - Auth: sesiones opacas en cookie (no JWT), 2FA con TOTP, permisos por rol y auditoría. Ver **[`docs/auth.md`](docs/auth.md)**.
 - Seguridad: límites de peticiones, IP real, inyección y entradas. Ver **[`docs/seguridad.md`](docs/seguridad.md)**. Reglas que no se rompen:
-  **nunca armar SQL con strings** (todo va por sqlc con parámetros) y **todo texto libre pasa por `validacion.Texto`** con su largo máximo.
+  **nunca armar SQL con strings** (todo va por sqlc con parámetros), **todo texto libre pasa por `validacion.Texto`** con su largo máximo,
+  **nunca `dangerouslySetInnerHTML`** con datos de usuarios o proveedores, y **todo dominio externo nuevo se agrega a la CSP** del dashboard y la tienda.
 - Contrato de la API en **OpenAPI**, con los tipos TS generados para los dos frontends (por ejemplo, `openapi-typescript`).
 
 Infraestructura prevista para la etapa inicial (costos bajos, del orden de decenas de USD al mes):
