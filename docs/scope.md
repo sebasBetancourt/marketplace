@@ -13,19 +13,25 @@ Qué entra en cada versión y qué queda para después. El esquema de datos est�
 |---|---|
 | `superadmin` | Todo: todos los proveedores, productos, stock, clientes y pedidos. |
 | `proveedor` | Su distribuidora: sus productos con detalle (precio, IVA, stock) y sus pedidos. |
-| `operador_pedidos` | Gestiona pedidos. Puede estar ligado a una distribuidora o no. |
+| `operador_pedidos` | Gestiona pedidos. Ligado a una distribuidora ve solo los de ella; sin distribuidora ve los de todas. |
 | `cliente` | Ferretería registrada: catálogo, carrito propio, pedidos y su historial. |
-| Público (sin sesión) | Catálogo sin precios (salvo que el proveedor los haga públicos). Carrito en localStorage. |
+| Público (sin sesión) | Catálogo sin precios (salvo que el proveedor los haga públicos). Carrito en localStorage. **No puede enviar pedidos**: debe crear una cuenta. |
 
 Visibilidad de precios por proveedor: `publico`, `registrados` u `oculto`.
-El stock **nunca** lo ve el cliente.
+El stock **nunca** lo ve el cliente. Solo la distribuidora maneja ese número.
+
+**Precio e IVA:** el proveedor pone el precio y decide por producto si se le suma IVA (0 % = sin IVA, 5 % o 19 %).
+
+**Login:** con email **o** celular. Los dos son únicos y al menos uno es obligatorio.
+
+**Pedido mínimo y máximo:** no hay, por ahora.
 
 ## Flujo de un pedido
 
 ```
 carrito ─► pendiente ─► en_negociacion ─► confirmado ─► entregado
-               │              │               │
-               ├─► cancelado (cliente)        └─► sin_stock (por definir)
+               │
+               ├─► cancelado (cliente)
                ├─► rechazado (proveedor)
                └─► fallido (error técnico)
 ```
@@ -35,8 +41,8 @@ carrito ─► pendiente ─► en_negociacion ─► confirmado ─► entregad
    subir o bajar frente al precio estándar del producto.
 3. El proveedor marca **manualmente** si la compra se hizo (`confirmado`) o no.
 4. El stock se descuenta **manualmente**. Cada movimiento queda registrado y, si es por un pedido, ligado a él.
-5. Aviso de stock: si un subpedido pide más unidades de las que hay en stock, el panel lo muestra.
-   Se calcula al consultar, no se guarda.
+5. Aviso de stock (**solo en el panel**, el cliente no lo ve): si un subpedido pide más unidades de las que hay
+   en stock, se marca. Se calcula al consultar, no se guarda. El pedido sigue su curso igual.
 
 Cada cambio de estado queda en `pedido_eventos` (quién, cuándo, de qué estado a cuál).
 
@@ -47,21 +53,21 @@ Cada cambio de estado queda en `pedido_eventos` (quién, cuándo, de qué estado
 Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 
 **Accesos**
-- Login con email y contraseña. Sesiones en la base de datos.
+- Login con email o celular y contraseña. Sesiones en la base de datos.
 - El superadmin crea al proveedor. El proveedor (o el superadmin) crea las cuentas de las 5 ferreterías.
   Todavía no hay registro abierto.
 
 **Panel (React + Vite)**
 - Productos: crear, editar, desactivar e importar por CSV.
-- Precio estándar, IVA por producto (0 %, 5 % o 19 %) y mínimo de unidades.
+- Precio estándar e IVA por producto (sin IVA, 5 % o 19 %).
 - Stock con ajustes manuales e historial.
-- Configuración del proveedor: visibilidad de precios y pedido mínimo.
+- Configuración del proveedor: visibilidad de precios.
 - Bandeja de pedidos: ver, cambiar estado, poner el precio acordado y ver el aviso de stock.
 
 **Tienda (Next.js)**
 - Catálogo por categorías, búsqueda y página de producto, con o sin precio según el proveedor.
 - Carrito en la base de datos para clientes registrados y en localStorage para anónimos (se une al iniciar sesión).
-- Envío del pedido con validación del mínimo **por producto** (12 unidades en el piloto).
+- Envío del pedido, solo con sesión iniciada. Si es anónimo, se le pide crear la cuenta.
 - "Mis pedidos" con el estado.
 
 **Avisos**
@@ -80,6 +86,7 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 ## Futuro (sin fecha)
 
 - **Venta a crédito** y plazos de pago.
+- **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes.
 - **Comisión** de la plataforma por transacción (agregar `comision_pct` al proveedor y una copia en el subpedido).
 - Feed de catálogo para Meta, pautas y anuncios desde el sistema.
@@ -97,14 +104,4 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 
 ## Preguntas abiertas
 
-1. **`sin_stock`**: ¿es un estado de todo el subpedido o una marca por producto dentro del pedido? Si un pedido
-   tiene 10 productos y falta 1, ¿cómo debe verse? (El esquema lo tiene como estado mientras tanto.)
-2. **Pedido mínimo**: 12 unidades por producto. ¿El 1.000.000 COP también aplica? ¿Basta con cumplir una de las
-   dos reglas o deben cumplirse ambas?
-3. **Precio para registrados**: ¿la ferretería registrada ve el precio estándar antes de negociar, o la
-   distribuidora de Cristian va a usar `oculto`?
-4. **Precio estándar con o sin IVA**: el esquema asume **sin IVA**, y el IVA se suma aparte. ¿Así lo maneja Cristian?
-5. **Login**: ¿email o número de celular? Muchas ferreterías quizá prefieran celular.
-6. **`operador_pedidos` sin distribuidora**: ¿significa que ve los pedidos de *todas* las distribuidoras (un operador
-   de la plataforma), o siempre debe estar ligado a una?
-7. **Anónimos**: ¿pueden enviar un pedido sin registrarse, o al enviar se les pide crear la cuenta? (Se asumió lo segundo.)
+Ninguna por ahora. Las respuestas del 9 de diciembre de 2026 ya están aplicadas arriba y en el esquema.

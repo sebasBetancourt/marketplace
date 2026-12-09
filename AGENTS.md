@@ -101,7 +101,10 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - **Cada proveedor decide si muestra precios o no.** Si no los muestra, el comprador **contacta directamente** al proveedor
   (cotización o WhatsApp), pero el contacto pasa primero por el sistema. Ver `docs/scope.md`.
 - Clientes: ferreterías (B2B).
-- Pedido mínimo de la distribuidora piloto: **12 unidades o más**, o **más de 1.000.000 COP**. Debe ser **configurable por proveedor**.
+- **Sin pedido mínimo ni máximo** por ahora. La distribuidora piloto maneja 12 unidades o 1.000.000 COP en la práctica, pero el sistema no lo valida.
+- El **stock** es interno de cada distribuidora. El cliente nunca lo ve.
+- El precio lo pone el proveedor, y por producto decide si se le suma IVA.
+- Login con email o celular. Para enviar un pedido siempre hay que tener cuenta.
 - Los pedidos dependen de la temporada y de cuándo se les acaba el stock a las ferreterías.
 - El distribuidor maneja **bonos para clientes**. *Pendiente: cómo se calculan.*
 - Moneda: COP. País: Colombia.

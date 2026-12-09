@@ -27,7 +27,6 @@ CREATE TYPE estado_pedido AS ENUM (
     'pendiente',       -- recién creado por el cliente
     'en_negociacion',  -- cliente y proveedor definen precio y detalles
     'confirmado',      -- el proveedor confirmó manualmente que la compra va
-    'sin_stock',       -- PENDIENTE DE DEFINIR: no hay stock pero el pedido sigue
     'entregado',
     'cancelado',       -- lo canceló el cliente
     'rechazado',       -- lo rechazó el proveedor
@@ -51,10 +50,6 @@ CREATE TABLE proveedores (
     email                        text,
     estado                       estado_proveedor NOT NULL DEFAULT 'pendiente',
     visibilidad_precios          visibilidad_precios NOT NULL DEFAULT 'oculto',
-    -- Mínimo por producto (piloto: 12). Un producto puede sobrescribirlo.
-    minimo_unidades_por_producto integer NOT NULL DEFAULT 1 CHECK (minimo_unidades_por_producto >= 1),
-    -- Monto mínimo del subpedido (piloto: 1.000.000). NULL = sin mínimo.
-    minimo_monto_pedido          bigint CHECK (minimo_monto_pedido >= 0),
     creado_en                    timestamptz NOT NULL DEFAULT now(),
     actualizado_en               timestamptz NOT NULL DEFAULT now()
 );
@@ -77,8 +72,9 @@ CREATE TABLE clientes (
 CREATE TABLE usuarios (
     id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nombre           text NOT NULL,
-    email            text NOT NULL,
-    telefono         text,
+    -- Se puede iniciar sesión con email o con celular; al menos uno es obligatorio.
+    email            text,
+    telefono         text,  -- celular normalizado en formato E.164 (+573001234567)
     password_hash    text NOT NULL,
     rol              rol_usuario NOT NULL,
     proveedor_id     bigint REFERENCES proveedores (id),
@@ -87,7 +83,9 @@ CREATE TABLE usuarios (
     ultimo_acceso_en timestamptz,
     creado_en        timestamptz NOT NULL DEFAULT now(),
     actualizado_en   timestamptz NOT NULL DEFAULT now(),
-    -- Cada rol pertenece a lo que le corresponde.
+    CONSTRAINT usuarios_identificador CHECK (email IS NOT NULL OR telefono IS NOT NULL),
+    -- Cada rol pertenece a lo que le corresponde. Un operador_pedidos sin
+    -- proveedor ve los pedidos de todas las distribuidoras.
     CONSTRAINT usuarios_pertenencia CHECK (
         (rol = 'superadmin'       AND proveedor_id IS NULL     AND cliente_id IS NULL) OR
         (rol = 'proveedor'        AND proveedor_id IS NOT NULL AND cliente_id IS NULL) OR
@@ -97,6 +95,7 @@ CREATE TABLE usuarios (
 );
 
 CREATE UNIQUE INDEX usuarios_email_key ON usuarios (lower(email));
+CREATE UNIQUE INDEX usuarios_telefono_key ON usuarios (telefono);
 CREATE INDEX usuarios_proveedor_idx ON usuarios (proveedor_id) WHERE proveedor_id IS NOT NULL;
 CREATE INDEX usuarios_cliente_idx ON usuarios (cliente_id) WHERE cliente_id IS NOT NULL;
 
@@ -139,13 +138,12 @@ CREATE TABLE productos (
     descripcion     text,
     marca           text,
     unidad_venta    text NOT NULL DEFAULT 'unidad',  -- unidad, caja, paquete, metro...
-    -- Precio estándar antes de IVA. Se ajusta por cliente en la negociación.
+    -- Precio estándar que pone el proveedor. Se ajusta por cliente en la negociación.
     precio          bigint CHECK (precio >= 0),
+    -- IVA que se le suma al precio. 0 = el producto se vende sin IVA.
     iva_pct         smallint NOT NULL DEFAULT 0 CHECK (iva_pct IN (0, 5, 19)),
-    -- NULL = usa proveedores.minimo_unidades_por_producto.
-    minimo_unidades integer CHECK (minimo_unidades >= 1),
-    -- Stock real; solo lo ven el proveedor y el superadmin. Se mueve manualmente
-    -- y cada cambio queda en movimientos_stock.
+    -- Stock real; solo lo ven el proveedor y el superadmin, nunca el cliente.
+    -- Se mueve manualmente y cada cambio queda en movimientos_stock.
     stock           integer NOT NULL DEFAULT 0 CHECK (stock >= 0),
     activo          boolean NOT NULL DEFAULT true,
     creado_en       timestamptz NOT NULL DEFAULT now(),
@@ -202,7 +200,7 @@ CREATE TABLE pedidos_proveedor (
     proveedor_id   bigint NOT NULL REFERENCES proveedores (id),
     estado         estado_pedido NOT NULL DEFAULT 'pendiente',
     operador_id    bigint REFERENCES usuarios (id),  -- quién lo está gestionando
-    motivo_estado  text,  -- razón de cancelado, rechazado, fallido o sin_stock
+    motivo_estado  text,  -- razón de cancelado, rechazado o fallido
     creado_en      timestamptz NOT NULL DEFAULT now(),
     actualizado_en timestamptz NOT NULL DEFAULT now(),
     UNIQUE (pedido_id, proveedor_id)
