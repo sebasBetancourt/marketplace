@@ -476,8 +476,14 @@ func (s *Service) ActivarTOTP(ctx context.Context, actual Sesion, codigo string,
 	return err
 }
 
-// DesactivarTOTP lo apaga el propio usuario: pide contraseña y código.
+// DesactivarTOTP lo apaga el propio usuario: pide contraseña y código. Como
+// en el login, cada contraseña o código errado cuenta para el bloqueo de la
+// cuenta: con una sesión robada no se puede adivinar la contraseña aquí.
 func (s *Service) DesactivarTOTP(ctx context.Context, actual Sesion, password, codigo string, m Meta) error {
+	clave := claveUsuario(actual.UsuarioID)
+	if err := s.verificarBloqueo(ctx, clave, m.IP); err != nil {
+		return err
+	}
 	u, err := s.q.ObtenerUsuario(ctx, actual.UsuarioID)
 	if err != nil {
 		return err
@@ -490,9 +496,13 @@ func (s *Service) DesactivarTOTP(ctx context.Context, actual Sesion, password, c
 		return err
 	}
 	if !ok {
+		s.registrarFallo(ctx, clave, m)
 		return ErrCredencialesInvalidas
 	}
 	if err := s.comprobarCodigo(ctx, u.ID, codigo); err != nil {
+		if errors.Is(err, ErrCodigoInvalido) {
+			s.registrarFallo(ctx, clave, m)
+		}
 		return err
 	}
 	if err := s.q.DesactivarTOTP(ctx, u.ID); err != nil {

@@ -5,6 +5,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { RequiereSesion } from '@/features/auth/RequiereSesion'
 import { CategoriasPage } from '@/features/categorias/CategoriasPage'
 import { ClientesPage } from '@/features/clientes/ClientesPage'
+import { SeguridadPage } from '@/features/cuenta/SeguridadPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { PedidosPage } from '@/features/pedidos/PedidosPage'
 import { ProductosPage } from '@/features/productos/ProductosPage'
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
           { path: 'categorias', element: <CategoriasPage /> },
           { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'usuarios', element: <UsuariosPage /> },
+          { path: 'seguridad', element: <SeguridadPage /> },
         ],
       },
     ],

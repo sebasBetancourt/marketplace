@@ -246,7 +246,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Desactivar mi 2FA (pide contraseña y código) */
+        /**
+         * Desactivar mi 2FA (pide contraseña y código)
+         * @description Una contraseña o un código errados cuentan para el bloqueo de la cuenta (5 fallos en 15 min).
+         */
         post: operations["desactivar2FA"];
         delete?: never;
         options?: never;
@@ -966,6 +969,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Bloqueado"];
         };
     };
     listarRoles: {

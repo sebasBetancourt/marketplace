@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
+import { Alerta } from '@/components/ui/Alerta'
 import { useUsuario } from '@/features/auth/contexto'
 import { api } from '@/lib/api/client'
 
@@ -17,6 +19,17 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader titulo={`Hola, ${usuario.nombre.split(' ')[0]}`} />
+      {usuario.rol === 'superadmin' && !usuario.dos_pasos && (
+        <div className="mb-6 max-w-2xl">
+          <Alerta tipo="aviso">
+            Tu cuenta ve toda la plataforma y solo la protege una contraseña.{' '}
+            <Link to="/seguridad" className="font-medium underline">
+              Activa la verificación en dos pasos
+            </Link>
+            .
+          </Alerta>
+        </div>
+      )}
       <p className="text-sm">
         API:{' '}
         {estado.isPending && <span className="text-zinc-500">consultando…</span>}

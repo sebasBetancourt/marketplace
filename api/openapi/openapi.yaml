@@ -218,6 +218,7 @@ paths:
     post:
       tags: [auth]
       summary: Desactivar mi 2FA (pide contraseña y código)
+      description: Una contraseña o un código errados cuentan para el bloqueo de la cuenta (5 fallos en 15 min).
       operationId: desactivar2FA
       requestBody:
         required: true
@@ -228,6 +229,7 @@ paths:
         "204": { description: 2FA desactivado }
         "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
 
   /roles:
     get:

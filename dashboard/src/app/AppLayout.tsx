@@ -38,8 +38,8 @@ export function AppLayout() {
           <p className="truncate px-2 text-sm font-medium">{usuario.nombre}</p>
           <p className="px-2 text-xs text-zinc-500">{etiquetaRol[usuario.rol]}</p>
           <div className="mt-3 flex flex-col items-start gap-1 px-2">
-            <Link to="/cambiar-password" className="text-xs text-zinc-600 hover:underline">
-              Cambiar contraseña
+            <Link to="/seguridad" className="text-xs text-zinc-600 hover:underline">
+              Seguridad de la cuenta
             </Link>
             <Boton
               variante="texto"

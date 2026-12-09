@@ -65,3 +65,29 @@ export function useCambiarPassword() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: claveSesion }),
   })
 }
+
+// El secreto del 2FA solo se muestra una vez: gcTime 0 lo saca de la memoria
+// de TanStack Query apenas la pantalla deja de usarlo.
+export function useConfigurar2FA() {
+  return useMutation({
+    mutationFn: () => llamar(api.POST('/auth/2fa/configurar')),
+    gcTime: 0,
+  })
+}
+
+// Activar el 2FA cierra las demás sesiones del usuario (se abrieron sin él).
+export function useActivar2FA() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (codigo: string) => llamar(api.POST('/auth/2fa/activar', { body: { codigo } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: claveSesion }),
+  })
+}
+
+export function useDesactivar2FA() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { password: string; codigo: string }) => llamar(api.POST('/auth/2fa/desactivar', { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: claveSesion }),
+  })
+}

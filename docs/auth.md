@@ -51,7 +51,12 @@ inactiva, y que el usuario siga activo. Si la tarjeta lleva inactiva más del l�
 
 1. `POST /auth/2fa/configurar` genera un secreto y devuelve `otpauth_url` (el dashboard la muestra como QR).
 2. `POST /auth/2fa/activar {codigo}` confirma que la app quedó bien y lo enciende. **Cierra las demás sesiones**.
-3. `POST /auth/2fa/desactivar {password, codigo}` lo apaga el propio usuario.
+3. `POST /auth/2fa/desactivar {password, codigo}` lo apaga el propio usuario. Una contraseña o un código errados
+   cuentan para el bloqueo de la cuenta, igual que en el login.
+
+En el dashboard está en **Seguridad de la cuenta** (`/seguridad`). El QR se genera **en el navegador** con la librería
+`qrcode`: el secreto nunca se envía a un servicio externo de QR. La respuesta de `/auth/2fa/configurar` no se guarda en
+caché, y el dashboard la borra de memoria apenas se activa o se cancela.
 
 - El secreto se guarda **cifrado con AES-256-GCM** usando `AUTH_ENCRYPTION_KEY`. El cifrado está ligado al id del
   usuario: un secreto copiado a otra fila no descifra.

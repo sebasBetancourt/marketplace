@@ -39,6 +39,9 @@ Si un componente lo usan dos features, sube a `components/`.
 - **Si cualquier petición recibe `401`** (la sesión venció, la cerró un administrador o se cambió la contraseña en otro
   dispositivo), `providers.tsx` vacía la sesión, el guard manda al login y ahí se muestra "Tu sesión terminó".
 - **Login en dos pasos** si el usuario tiene 2FA: contraseña y luego código de 6 dígitos. La pre-sesión dura 5 minutos.
+- **Seguridad de la cuenta** (`/seguridad`): activar y desactivar el 2FA con QR, y enlace al cambio de contraseña.
+  El QR se genera en el navegador; **nunca usar un servicio externo para generarlo**, porque recibiría el secreto.
+  Al superadmin sin 2FA se le muestra un aviso en el inicio.
 - Al cerrar sesión se borra todo el caché de datos, para que quien entre después no vea datos ajenos.
 - Los errores de la API llegan como `ErrorApi` (`lib/api/errores.ts`) con `status`, `codigo` y `campo`. Las pantallas
   deciden por `codigo`, no por el texto.
