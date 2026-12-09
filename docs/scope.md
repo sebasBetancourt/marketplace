@@ -1,7 +1,7 @@
 # Scope del proyecto
 
 Qué entra en cada versión y qué queda para después. El esquema de datos está en
-[`db/migrations/00001_init.sql`](../db/migrations/00001_init.sql).
+[`api/db/migrations/00001_init.sql`](../api/db/migrations/00001_init.sql).
 
 Última actualización: 9 de diciembre de 2026.
 

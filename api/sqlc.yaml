@@ -1,0 +1,13 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "db/migrations"   # sqlc entiende el formato de goose e ignora los bloques Down
+    queries: "db/queries"
+    gen:
+      go:
+        package: "db"
+        out: "internal/db"    # código generado: no se edita a mano
+        sql_package: "pgx/v5"
+        emit_json_tags: false # las respuestas HTTP usan sus propios structs, no los de la base de datos
+        emit_empty_slices: true
+        emit_enum_valid_method: true

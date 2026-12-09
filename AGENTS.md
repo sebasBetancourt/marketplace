@@ -1,7 +1,7 @@
 # AGENTS.md — Marketplace B2B Ferretero
 
 Guía para cualquier agente de IA (Claude, Codex, Cursor, etc.) que trabaje en este repositorio.
-Estado actual: **fase de diseño**. Hay esquema de datos (`db/migrations/`) y scope (`docs/scope.md`), pero todavía no hay código de aplicación.
+Estado actual: **fase de diseño**. Hay esquema de datos (`api/db/migrations/`) y scope (`docs/scope.md`), pero todavía no hay código de aplicación.
 
 ---
 
@@ -151,6 +151,8 @@ Decidido el 9 de diciembre de 2026, después de debatir alternativas:
 | Panel operativo | **React + Vite** (SPA) | Desarrollo rápido. El panel está detrás de login y no necesita SSR. |
 | Notificaciones | WhatsApp | Proveedor de la API por definir. |
 
+Estructura del repositorio: `api/` (Go, ver [`api/README.md`](api/README.md)), `docs/`, y más adelante `web/` (Next.js) y `panel/` (Vite).
+
 Reglas de arquitectura:
 
 - **Toda la lógica de negocio y la autenticación viven en la API de Go.** Next.js y el panel son clientes de la API.
@@ -177,7 +179,7 @@ Infraestructura prevista para la etapa inicial (costos bajos, del orden de decen
 
 ## 5. Modelo de datos
 
-El esquema vive en **[`db/migrations/`](db/migrations/)** (goose). La primera migración es `00001_init.sql`.
+El esquema vive en **[`api/db/migrations/`](api/db/migrations/)** (goose). La primera migración es `00001_init.sql`.
 
 Principios:
 
@@ -188,6 +190,7 @@ Principios:
 - Los productos no se borran, se desactivan.
 - Los cambios de estado quedan en `pedido_eventos`.
 - Los cambios al esquema se hacen con **una migración nueva**. Nunca se edita una migración ya aplicada.
+- Teléfonos siempre en **E.164 con código de país** (`+573001234567`). La API los normaliza y la base de datos rechaza cualquier otro formato.
 
 ---
 

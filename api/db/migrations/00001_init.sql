@@ -1,5 +1,6 @@
 -- Esquema inicial del marketplace B2B ferretero.
 -- Montos en COP como bigint (sin decimales). Fechas en timestamptz.
+-- Teléfonos siempre en E.164, con el código de país: +573001234567.
 -- Las decisiones y preguntas abiertas están en docs/scope.md.
 
 -- +goose Up
@@ -46,7 +47,7 @@ CREATE TABLE proveedores (
     nit                          text UNIQUE,
     ciudad                       text NOT NULL,
     direccion                    text,
-    whatsapp                     text,
+    whatsapp                     text CHECK (whatsapp ~ '^\+[1-9][0-9]{6,14}$'),
     email                        text,
     estado                       estado_proveedor NOT NULL DEFAULT 'pendiente',
     visibilidad_precios          visibilidad_precios NOT NULL DEFAULT 'oculto',
@@ -60,7 +61,7 @@ CREATE TABLE clientes (
     nit             text UNIQUE,
     ciudad          text NOT NULL,
     direccion       text NOT NULL,
-    telefono        text NOT NULL,
+    telefono        text NOT NULL CHECK (telefono ~ '^\+[1-9][0-9]{6,14}$'),
     email           text,
     estado          estado_cliente NOT NULL DEFAULT 'activo',
     -- Ley 1581: cuándo aceptó el tratamiento de datos. NULL = aún no acepta.
@@ -74,7 +75,7 @@ CREATE TABLE usuarios (
     nombre           text NOT NULL,
     -- Se puede iniciar sesión con email o con celular; al menos uno es obligatorio.
     email            text,
-    telefono         text,  -- celular normalizado en formato E.164 (+573001234567)
+    telefono         text CHECK (telefono ~ '^\+[1-9][0-9]{6,14}$'),
     password_hash    text NOT NULL,
     rol              rol_usuario NOT NULL,
     proveedor_id     bigint REFERENCES proveedores (id),

@@ -1,0 +1,59 @@
+# API
+
+Backend en Go. Toda la lógica de negocio y la autenticación viven aquí. La tienda (Next.js) y el panel
+(React + Vite) solo consumen esta API.
+
+## Estructura
+
+```
+api/
+├── cmd/api/                 Punto de entrada: lee la configuración, conecta la base de datos y arranca el servidor.
+├── db/
+│   ├── migrations/          Migraciones de goose. Nunca se edita una ya aplicada; se crea una nueva.
+│   └── queries/             SQL de sqlc, un archivo por módulo (productos.sql, pedidos.sql...).
+├── internal/
+│   ├── config/              Variables de entorno y su validación.
+│   ├── server/              Router chi, middlewares globales y montaje de las rutas de cada módulo.
+│   ├── db/                  Código generado por sqlc. No se edita a mano.
+│   ├── platform/            Piezas técnicas sin reglas de negocio:
+│   │   ├── database/        Pool de pgx y helper de transacciones.
+│   │   ├── httpx/           Respuestas JSON, errores HTTP y lectura de bodies.
+│   │   └── telefono/        Normalización a E.164 (+573001234567).
+│   ├── auth/                Login (email o celular), sesiones y middleware de roles.
+│   ├── usuarios/            Cuentas y roles.
+│   ├── proveedores/         Distribuidoras y su configuración (visibilidad de precios).
+│   ├── clientes/            Ferreterías.
+│   ├── catalogo/            Productos, categorías, imágenes y búsqueda.
+│   ├── carrito/             Carrito de clientes registrados.
+│   ├── pedidos/             Pedidos, subpedidos por proveedor, estados y eventos.
+│   ├── stock/               Movimientos de stock y avisos (solo para el panel).
+│   └── notificaciones/      Avisos (email/Telegram en el piloto, WhatsApp con River después).
+├── openapi/                 Contrato de la API (openapi.yaml). De aquí salen los tipos TS de los frontends.
+├── sqlc.yaml
+├── go.mod
+└── .env.example
+```
+
+## Convenciones
+
+- **Paquetes por módulo de negocio, no por capa.** Cada módulo de `internal/` tiene lo suyo:
+  - `handler.go`: HTTP (decodifica, valida la forma, llama al servicio, responde).
+  - `service.go`: reglas de negocio y transacciones.
+  - `routes.go`: monta sus rutas en el router que le pasa `server`.
+- Los módulos usan las consultas generadas en `internal/db`. Las queries de sqlc **siempre filtran por
+  `proveedor_id`** cuando el dato pertenece a un proveedor. Así un proveedor nunca ve lo de otro.
+- Las dependencias entre módulos van en una sola dirección. Por ejemplo, `pedidos` puede usar `catalogo`, pero no al revés.
+- Los structs de respuesta HTTP son propios de cada módulo. **Nunca se serializa directamente un struct de `internal/db`**,
+  porque podrían filtrarse el stock o el `password_hash`.
+- Los teléfonos se normalizan con `platform/telefono` **antes** de guardar o buscar. La base de datos rechaza
+  cualquier número que no esté en E.164.
+
+## Herramientas
+
+| Herramienta | Uso |
+|---|---|
+| `goose` | Correr las migraciones (`goose -dir db/migrations postgres "$DATABASE_URL" up`). |
+| `sqlc` | Generar `internal/db` desde `db/queries` (`sqlc generate`). |
+| `chi` | Router HTTP. |
+| `pgx/v5` | Driver de Postgres. |
+| `River` | Colas de trabajos (a partir de v1). |
