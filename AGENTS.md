@@ -1,7 +1,7 @@
 # AGENTS.md — Marketplace B2B Ferretero
 
 Guía para cualquier agente de IA (Claude, Codex, Cursor, etc.) que trabaje en este repositorio.
-Estado actual: **fase de concepto**. Aún no hay código.
+Estado actual: **fase de diseño**. Hay esquema de datos (`db/migrations/`) y scope (`docs/scope.md`), pero todavía no hay código de aplicación.
 
 ---
 
@@ -99,7 +99,7 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - **Tienda = catálogo.** Es una sola superficie pública donde se ven los productos de todos los proveedores.
 - **Cualquier proveedor puede registrar su negocio** y subir su catálogo para mostrarlo en la tienda.
 - **Cada proveedor decide si muestra precios o no.** Si no los muestra, el comprador **contacta directamente** al proveedor
-  (cotización o WhatsApp). Ver los riesgos en la sección 3.
+  (cotización o WhatsApp), pero el contacto pasa primero por el sistema. Ver `docs/scope.md`.
 - Clientes: ferreterías (B2B).
 - Pedido mínimo de la distribuidora piloto: **12 unidades o más**, o **más de 1.000.000 COP**. Debe ser **configurable por proveedor**.
 - Los pedidos dependen de la temporada y de cuándo se les acaba el stock a las ferreterías.
@@ -121,34 +121,14 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 
 ## 3. Alcance del MVP
 
-### Incluido
+El scope por versión (piloto, enero y futuro), los roles, el flujo de estados del pedido y las preguntas abiertas
+están en **[`docs/scope.md`](docs/scope.md)**. Esa es la fuente de verdad. Si algo de este archivo contradice el scope, manda el scope.
 
-- **Panel operativo** para cada proveedor: productos, precios, stock, la opción de mostrar u ocultar precios, y sus pedidos.
-- **Tienda/catálogo pública** con los productos de todos los proveedores, con o sin precio según lo que elija cada uno.
-- **Creación de pedidos** (cuando hay precio) con la validación del pedido mínimo del proveedor.
-- **Solicitud de cotización o contacto** (cuando no hay precio), **registrada en el sistema** antes de abrir WhatsApp.
-- **Aviso por WhatsApp** al distribuidor cuando entra un pedido. El pedido también queda en el panel.
-- **Estados del pedido**: `pedido` → `confirmado` → `entregado`.
+Resumen:
 
-### Riesgo: precios ocultos y contacto directo
-
-Si el comprador y el proveedor hablan por fuera, **la plataforma no ve la venta y no puede cobrar comisión**.
-Por eso todo contacto debe pasar primero por el sistema (cotización o lead registrado con proveedor, cliente y productos),
-para poder medir conversiones y atribuir ventas. Pendiente definir cómo se cobra en ese caso (comisión por lead, plan del proveedor, etc.).
-
-### Fuera del MVP (enero de 2027 en adelante)
-
-- Recordatorios de recompra.
-- Bonos automáticos.
-- Más proveedores (el modelo ya lo soporta, pero sin onboarding de proveedores).
-- Pagos en línea, app móvil, rankings y logística.
-
-### Hitos
-
-| Fecha | Hito |
-|---|---|
-| Semana del 28 de dic. de 2026 | Piloto con 5 ferreterías |
-| Enero de 2027 | Recompra, bonos automáticos, más proveedores |
+- **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
+- **Sin comisión, sin crédito y sin bonos** por ahora.
+- El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
 
@@ -192,20 +172,19 @@ Infraestructura prevista para la etapa inicial (costos bajos, del orden de decen
 
 ---
 
-## 5. Modelo de datos inicial (conceptual)
+## 5. Modelo de datos
 
-Tablas base: `proveedores`, `productos`, `clientes`, `pedidos` y `detalle_pedido`.
+El esquema vive en **[`db/migrations/`](db/migrations/)** (goose). La primera migración es `00001_init.sql`.
 
 Principios:
 
-- `proveedor_id` en `productos`, `pedidos` y donde haga falta, aunque hoy solo exista un proveedor.
-- Configuración por proveedor: si muestra precios y cuál es su pedido mínimo (unidades y monto).
-- Tablas para las **cotizaciones o leads** cuando el proveedor oculta precios.
-- En `detalle_pedido` se guarda el **precio al momento del pedido**, no una referencia al precio actual.
-- Montos en COP como enteros (sin decimales flotantes).
-- El estado del pedido es un conjunto cerrado de valores.
-
-El esquema definitivo lo escribe el desarrollador. Ver la sección 6.
+- `proveedor_id` en todo lo que pertenece a un proveedor. Un pedido se divide en **subpedidos por proveedor** (`pedidos_proveedor`), y el estado vive en el subpedido.
+- `detalle_pedido` **copia** el SKU, el nombre, el precio estándar y el IVA al momento del pedido, más el **precio acordado** en la negociación.
+- Montos en COP como `bigint`. El precio estándar se guarda **sin IVA**, y el IVA es por producto (0, 5 o 19).
+- El stock se mueve manualmente y cada cambio queda en `movimientos_stock`. Nunca se expone al cliente.
+- Los productos no se borran, se desactivan.
+- Los cambios de estado quedan en `pedido_eventos`.
+- Los cambios al esquema se hacen con **una migración nueva**. Nunca se edita una migración ya aplicada.
 
 ---
 
