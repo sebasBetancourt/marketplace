@@ -9,6 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 )
 
 // Pinger es lo único que el health necesita de la base de datos.
@@ -20,6 +22,7 @@ type Pinger interface {
 type Deps struct {
 	Logger *slog.Logger
 	DB     Pinger
+	Auth   *auth.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -27,13 +30,20 @@ func New(d Deps) http.Handler {
 
 	r.Use(middleware.RequestID)
 	// RealIP confía en X-Forwarded-For: la API debe estar detrás de un proxy
-	// (Railway, Render, Nginx) y nunca expuesta directamente.
+	// (Railway, Render, Nginx) y nunca expuesta directamente. El bloqueo de
+	// login por IP depende de esto.
 	r.Use(middleware.RealIP)
 	r.Use(requestLogger(d.Logger))
 	r.Use(middleware.Recoverer)
 
 	r.Get("/health", health)
 	r.Get("/health/ready", ready(d.Logger, d.DB))
+
+	// Todo lo que sigue conoce la sesión, si la hay.
+	r.Group(func(r chi.Router) {
+		r.Use(d.Auth.Autenticar)
+		r.Route("/auth", d.Auth.Routes)
+	})
 
 	return r
 }

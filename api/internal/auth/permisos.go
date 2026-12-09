@@ -1,0 +1,58 @@
+package auth
+
+import (
+	"slices"
+
+	"github.com/sebasBetancourt/marketplace/api/internal/db"
+)
+
+// Permiso es una acción sobre un recurso. El rol define qué permisos tiene una
+// sesión; la distribuidora sobre la que aplica sale siempre de la sesión
+// (Sesion.ProveedorID), nunca de la URL ni del body.
+type Permiso string
+
+const (
+	PermPedidosVer       Permiso = "pedidos:ver"
+	PermPedidosGestionar Permiso = "pedidos:gestionar" // cambiar estado, precio acordado
+	PermPedidosCrear     Permiso = "pedidos:crear"     // enviar un pedido desde la tienda
+
+	PermProductosEditar   Permiso = "productos:editar"
+	PermProductosBloquear Permiso = "productos:bloquear" // solo la plataforma
+	PermStockAjustar      Permiso = "stock:ajustar"
+
+	PermCarritoUsar Permiso = "carrito:usar"
+
+	PermClientesVer            Permiso = "clientes:ver"
+	PermProveedoresAdministrar Permiso = "proveedores:administrar"
+	PermCategoriasAdministrar  Permiso = "categorias:administrar"
+	PermUsuariosAdministrar    Permiso = "usuarios:administrar"
+	PermAuditoriaVer           Permiso = "auditoria:ver"
+)
+
+var permisosPorRol = map[db.RolUsuario][]Permiso{
+	db.RolUsuarioSuperadmin: {
+		PermPedidosVer, PermPedidosGestionar,
+		PermProductosEditar, PermProductosBloquear, PermStockAjustar,
+		PermClientesVer, PermProveedoresAdministrar, PermCategoriasAdministrar,
+		PermUsuariosAdministrar, PermAuditoriaVer,
+	},
+	db.RolUsuarioProveedor: {
+		PermPedidosVer, PermPedidosGestionar,
+		PermProductosEditar, PermStockAjustar,
+		PermClientesVer,
+	},
+	db.RolUsuarioOperadorPedidos: {
+		PermPedidosVer, PermPedidosGestionar,
+	},
+	db.RolUsuarioCliente: {
+		PermCarritoUsar, PermPedidosCrear,
+	},
+}
+
+func Puede(rol db.RolUsuario, p Permiso) bool {
+	return slices.Contains(permisosPorRol[rol], p)
+}
+
+func PermisosDe(rol db.RolUsuario) []Permiso {
+	return slices.Clone(permisosPorRol[rol])
+}

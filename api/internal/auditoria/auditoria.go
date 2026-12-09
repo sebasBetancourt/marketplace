@@ -1,0 +1,95 @@
+// Package auditoria registra lo que pasa en la plataforma: accesos, cambios de
+// seguridad y, más adelante, acciones de negocio (bloqueos, cambios de estado).
+// La tabla es de solo inserción: un trigger impide editar o borrar registros.
+package auditoria
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/netip"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/sebasBetancourt/marketplace/api/internal/db"
+)
+
+// Acciones de auth. Las de otros módulos se agregan aquí mismo para tener la
+// lista completa en un solo lugar.
+const (
+	Login             = "login"
+	LoginFallido      = "login_fallido"
+	LoginBloqueado    = "login_bloqueado"
+	Login2FAFallido   = "login_2fa_fallido"
+	Logout            = "logout"
+	SesionRevocada    = "sesion_revocada"
+	SesionesRevocadas = "sesiones_revocadas"
+	TOTPActivado      = "2fa_activado"
+	TOTPDesactivado   = "2fa_desactivado"
+	UsuarioCreado     = "usuario_creado"
+)
+
+type Evento struct {
+	UsuarioID     *int64
+	ProveedorID   *int64
+	Accion        string
+	Entidad       string
+	EntidadID     *int64
+	Identificador string
+	IP            *netip.Addr
+	UserAgent     string
+	Datos         map[string]any
+}
+
+type Registrador struct {
+	q      *db.Queries
+	logger *slog.Logger
+}
+
+func NuevoRegistrador(q *db.Queries, logger *slog.Logger) *Registrador {
+	return &Registrador{q: q, logger: logger}
+}
+
+// Registrar guarda el evento. Si falla, lo deja en el log en lugar de romper
+// la operación del usuario: perder un registro es malo, pero bloquear un login
+// porque la auditoría falló sería peor.
+func (r *Registrador) Registrar(ctx context.Context, e Evento) {
+	r.RegistrarCon(ctx, r.q, e)
+}
+
+// RegistrarCon usa otras queries, por ejemplo las de una transacción en curso,
+// para que el evento y el cambio que lo origina se guarden juntos.
+func (r *Registrador) RegistrarCon(ctx context.Context, q *db.Queries, e Evento) {
+	datos := []byte("{}")
+	if len(e.Datos) > 0 {
+		if b, err := json.Marshal(e.Datos); err == nil {
+			datos = b
+		}
+	}
+
+	err := q.RegistrarAuditoria(ctx, db.RegistrarAuditoriaParams{
+		UsuarioID:     pgInt8(e.UsuarioID),
+		ProveedorID:   pgInt8(e.ProveedorID),
+		Accion:        e.Accion,
+		Entidad:       texto(e.Entidad),
+		EntidadID:     pgInt8(e.EntidadID),
+		Identificador: texto(e.Identificador),
+		Ip:            e.IP,
+		UserAgent:     texto(e.UserAgent),
+		Datos:         datos,
+	})
+	if err != nil {
+		r.logger.Error("auditoría: no se pudo registrar", "accion", e.Accion, "error", err)
+	}
+}
+
+func pgInt8(v *int64) pgtype.Int8 {
+	if v == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
+func texto(s string) pgtype.Text {
+	return pgtype.Text{String: s, Valid: s != ""}
+}

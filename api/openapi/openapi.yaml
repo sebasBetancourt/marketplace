@@ -33,7 +33,192 @@ paths:
         "503":
           $ref: "#/components/responses/Error"
 
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Iniciar sesión con email o celular y contraseña
+      description: |
+        Pone la cookie `sesion`. Si el usuario tiene 2FA, la cookie es una pre-sesión de 5 minutos
+        que solo sirve para `POST /auth/2fa`, y la respuesta trae `requiere_2fa: true`.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Sesión iniciada o pendiente de 2FA
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
+
+  /auth/2fa:
+    post:
+      tags: [auth]
+      summary: Completar el login con el código de la app autenticadora
+      operationId: verificar2FA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodigoRequest" }
+      responses:
+        "200":
+          description: Sesión completa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Cerrar la sesión actual
+      operationId: logout
+      responses:
+        "204": { description: Sesión cerrada }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Usuario de la sesión actual y sus permisos
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usuario" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /auth/sesiones:
+    get:
+      tags: [auth]
+      summary: Mis sesiones activas
+      operationId: listarSesiones
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Sesion" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /auth/sesiones/{id}:
+    delete:
+      tags: [auth]
+      summary: Cerrar una de mis sesiones
+      operationId: revocarSesion
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "204": { description: Sesión cerrada }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /auth/sesiones/cerrar-otras:
+    post:
+      tags: [auth]
+      summary: Cerrar todas mis sesiones menos la actual
+      operationId: cerrarOtrasSesiones
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cantidad" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /auth/2fa/configurar:
+    post:
+      tags: [auth]
+      summary: Generar el secreto TOTP (sin activarlo) para mostrar como QR
+      operationId: configurar2FA
+      responses:
+        "200":
+          description: Secreto generado. Solo se muestra esta vez.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Configurar2FAResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /auth/2fa/activar:
+    post:
+      tags: [auth]
+      summary: Confirmar el código y activar el 2FA (cierra las demás sesiones)
+      operationId: activar2FA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodigoRequest" }
+      responses:
+        "204": { description: 2FA activo }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /auth/2fa/desactivar:
+    post:
+      tags: [auth]
+      summary: Desactivar mi 2FA (pide contraseña y código)
+      operationId: desactivar2FA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Desactivar2FARequest" }
+      responses:
+        "204": { description: 2FA desactivado }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /auth/usuarios/{id}/revocar-sesiones:
+    post:
+      tags: [auth]
+      summary: Anular todas las sesiones de un usuario (permiso usuarios:administrar)
+      operationId: revocarSesionesDeUsuario
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cantidad" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /auth/usuarios/{id}/2fa/desactivar:
+    post:
+      tags: [auth]
+      summary: Apagar el 2FA de un usuario que perdió el celular (permiso usuarios:administrar)
+      operationId: desactivar2FADeUsuario
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "204": { description: 2FA desactivado y sesiones del usuario cerradas }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+
   schemas:
     Health:
       type: object
@@ -42,6 +227,93 @@ components:
         status:
           type: string
           enum: [ok]
+
+    Rol:
+      type: string
+      enum: [superadmin, proveedor, operador_pedidos, cliente]
+
+    Canal:
+      type: string
+      enum: [dashboard, tienda]
+
+    LoginRequest:
+      type: object
+      required: [identificador, password, canal]
+      additionalProperties: false
+      properties:
+        identificador:
+          type: string
+          description: Email o celular (con o sin código de país, con o sin espacios).
+          example: "300 123 4567"
+        password: { type: string, format: password }
+        canal: { $ref: "#/components/schemas/Canal" }
+
+    LoginResponse:
+      type: object
+      required: [requiere_2fa, usuario]
+      properties:
+        requiere_2fa: { type: boolean }
+        usuario:
+          oneOf:
+            - { $ref: "#/components/schemas/Usuario" }
+            - { type: "null" }
+
+    CodigoRequest:
+      type: object
+      required: [codigo]
+      additionalProperties: false
+      properties:
+        codigo: { type: string, pattern: "^[0-9]{6}$", example: "123456" }
+
+    Desactivar2FARequest:
+      type: object
+      required: [password, codigo]
+      additionalProperties: false
+      properties:
+        password: { type: string, format: password }
+        codigo: { type: string, pattern: "^[0-9]{6}$" }
+
+    Usuario:
+      type: object
+      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, dos_pasos, permisos]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        email: { type: [string, "null"] }
+        telefono: { type: [string, "null"], description: "E.164, ej. +573001234567" }
+        rol: { $ref: "#/components/schemas/Rol" }
+        proveedor_id: { type: [integer, "null"], format: int64 }
+        cliente_id: { type: [integer, "null"], format: int64 }
+        dos_pasos: { type: boolean, description: "2FA activo" }
+        permisos:
+          type: array
+          items: { type: string, example: "pedidos:ver" }
+
+    Sesion:
+      type: object
+      required: [id, canal, ip, user_agent, creada_en, ultimo_uso_en, expira_en, actual]
+      properties:
+        id: { type: integer, format: int64 }
+        canal: { $ref: "#/components/schemas/Canal" }
+        ip: { type: [string, "null"] }
+        user_agent: { type: string }
+        creada_en: { type: string, format: date-time }
+        ultimo_uso_en: { type: string, format: date-time }
+        expira_en: { type: string, format: date-time }
+        actual: { type: boolean, description: "Es la sesión de esta petición" }
+
+    Configurar2FAResponse:
+      type: object
+      required: [secreto, otpauth_url]
+      properties:
+        secreto: { type: string, description: "Base32, para ingresarlo a mano en la app" }
+        otpauth_url: { type: string, description: "Para mostrar como código QR" }
+
+    Cantidad:
+      type: object
+      required: [cerradas]
+      properties:
+        cerradas: { type: integer, format: int64 }
 
     Error:
       type: object
@@ -62,6 +334,17 @@ components:
   responses:
     Error:
       description: Error con el formato único de la API
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    Bloqueado:
+      description: Demasiados intentos fallidos
+      headers:
+        Retry-After:
+          description: Segundos que hay que esperar
+          schema: { type: integer }
       content:
         application/json:
           schema:

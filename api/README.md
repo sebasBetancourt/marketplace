@@ -8,6 +8,7 @@ Backend en Go. Toda la lógica de negocio y la autenticación viven aquí. La ti
 ```
 api/
 ├── cmd/api/                 Punto de entrada: lee la configuración, conecta la base de datos y arranca el servidor.
+├── cmd/admin/               Tareas fuera de la API (crear el primer superadmin).
 ├── db/
 │   ├── migrations/          Migraciones de goose. Nunca se edita una ya aplicada; se crea una nueva.
 │   └── queries/             SQL de sqlc, un archivo por módulo (productos.sql, pedidos.sql...).
@@ -18,8 +19,10 @@ api/
 │   ├── platform/            Piezas técnicas sin reglas de negocio:
 │   │   ├── database/        Pool de pgx y helper de transacciones.
 │   │   ├── httpx/           Respuestas JSON, errores HTTP y lectura de bodies.
+│   │   ├── cifrado/         AES-256-GCM para secretos guardados en la base de datos.
 │   │   └── telefono/        Normalización a E.164 (+573001234567).
-│   ├── auth/                Login (email o celular), sesiones y middleware de roles.
+│   ├── auth/                Login, 2FA, sesiones, permisos por rol y middleware. Ver docs/auth.md.
+│   ├── auditoria/           Registro de solo inserción de accesos y acciones.
 │   ├── usuarios/            Cuentas y roles.
 │   ├── proveedores/         Distribuidoras y su configuración (visibilidad de precios).
 │   ├── clientes/            Ferreterías.
@@ -61,9 +64,10 @@ api/
 ## Correr en local
 
 ```bash
-cp .env.example .env   # una sola vez
+cp .env.example .env   # una sola vez; completa AUTH_ENCRYPTION_KEY con: openssl rand -base64 32
 make db-up             # Postgres en Docker/Podman
 make migrate-up        # aplica las migraciones
+go run ./cmd/admin crear-superadmin -nombre "Tu nombre" -email tu@email.com   # una sola vez
 make run               # API en http://localhost:8080
 ```
 

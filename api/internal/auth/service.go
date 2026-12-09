@@ -1,0 +1,729 @@
+// Package auth maneja el acceso: login con email o celular, 2FA con TOTP,
+// sesiones ("tarjetas") con expiración por rol, revocación y permisos.
+// El diseño está en docs/auth.md.
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
+	"github.com/sebasBetancourt/marketplace/api/internal/db"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/telefono"
+)
+
+// Bloqueo por intentos fallidos: como máximo 5 fallos por cuenta y 20 por IP
+// en una ventana móvil de 15 minutos. Los códigos 2FA errados también cuentan.
+const (
+	ventanaIntentos = 15 * time.Minute
+	maxFallosCuenta = 5
+	maxFallosIP     = 20
+)
+
+var (
+	ErrCredencialesInvalidas = errors.New("credenciales inválidas")
+	ErrCuentaInactiva        = errors.New("cuenta desactivada")
+	ErrCanalNoPermitido      = errors.New("esta cuenta no puede ingresar por este canal")
+	ErrSesionInvalida        = errors.New("sesión inválida o vencida")
+	ErrCodigoInvalido        = errors.New("código inválido")
+	Err2FAYaActivo           = errors.New("la verificación en dos pasos ya está activa")
+	Err2FANoConfigurado      = errors.New("primero hay que configurar la verificación en dos pasos")
+	Err2FANoActivo           = errors.New("la verificación en dos pasos no está activa")
+	ErrNoEncontrado          = errors.New("no encontrado")
+)
+
+// BloqueadoError indica que hay que esperar antes de volver a intentar.
+type BloqueadoError struct {
+	Hasta time.Time
+}
+
+func (e *BloqueadoError) Error() string {
+	return "demasiados intentos fallidos"
+}
+
+// Meta son los datos de la petición que van a la sesión y a la auditoría.
+type Meta struct {
+	IP        *netip.Addr
+	UserAgent string
+}
+
+type Service struct {
+	q        *db.Queries
+	audit    *auditoria.Registrador
+	cifrador cifrado.Cifrador
+	tel      telefono.Normalizador
+	ahora    func() time.Time
+}
+
+func NuevoService(q *db.Queries, audit *auditoria.Registrador, c cifrado.Cifrador, tel telefono.Normalizador) *Service {
+	return &Service{q: q, audit: audit, cifrador: c, tel: tel, ahora: time.Now}
+}
+
+// ---------------------------------------------------------------------------
+// Login
+// ---------------------------------------------------------------------------
+
+type LoginInput struct {
+	Identificador string // email o celular, como lo escribió la persona
+	Password      string
+	Canal         db.CanalSesion
+}
+
+type ResultadoLogin struct {
+	Token       string
+	Expira      time.Time
+	Requiere2FA bool
+	Usuario     db.ObtenerUsuarioRow
+}
+
+func (s *Service) Login(ctx context.Context, in LoginInput, m Meta) (ResultadoLogin, error) {
+	if !in.Canal.Valid() {
+		return ResultadoLogin{}, ErrCanalNoPermitido
+	}
+
+	identificador, usuario, encontrado, err := s.buscarUsuario(ctx, in.Identificador)
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+
+	// La cuenta se bloquea por usuario (no por lo que se escribió), así da
+	// igual si el atacante alterna entre email y celular.
+	clave := claveIntentos(identificador, usuario, encontrado)
+
+	if err := s.verificarBloqueo(ctx, clave, m.IP); err != nil {
+		s.audit.Registrar(ctx, auditoria.Evento{
+			UsuarioID: idSi(encontrado, usuario.ID), Accion: auditoria.LoginBloqueado,
+			Identificador: identificador, IP: m.IP, UserAgent: m.UserAgent,
+		})
+		return ResultadoLogin{}, err
+	}
+
+	// Si el usuario no existe se compara contra un hash falso, para que la
+	// respuesta tarde lo mismo y no revele qué cuentas existen.
+	hash := hashFalso
+	if encontrado {
+		hash = usuario.PasswordHash
+	}
+	ok, err := VerificarPassword(in.Password, hash)
+	if err != nil {
+		return ResultadoLogin{}, fmt.Errorf("verificando password: %w", err)
+	}
+
+	if !encontrado || !ok {
+		s.registrarFallo(ctx, clave, m)
+		s.audit.Registrar(ctx, auditoria.Evento{
+			UsuarioID: idSi(encontrado, usuario.ID), Accion: auditoria.LoginFallido,
+			Identificador: identificador, IP: m.IP, UserAgent: m.UserAgent,
+		})
+		return ResultadoLogin{}, ErrCredencialesInvalidas
+	}
+
+	// Desde aquí la contraseña es correcta: ya se puede decir por qué no entra.
+	if !usuario.Activo {
+		return ResultadoLogin{}, ErrCuentaInactiva
+	}
+	if !slices.Contains(rolesPorCanal[in.Canal], usuario.Rol) {
+		return ResultadoLogin{}, ErrCanalNoPermitido
+	}
+
+	if usuario.TotpActivadoEn.Valid {
+		// Falta el código: se entrega una pre-tarjeta que solo sirve para /auth/2fa.
+		// No se registra el intento como exitoso hasta que el código sea correcto.
+		token, expira, err := s.crearSesion(ctx, usuario.ID, in.Canal, true, duracionPendiente2FA, m)
+		if err != nil {
+			return ResultadoLogin{}, err
+		}
+		return ResultadoLogin{Token: token, Expira: expira, Requiere2FA: true}, nil
+	}
+
+	return s.completarLogin(ctx, usuario, in.Canal, identificador, m, false)
+}
+
+func (s *Service) completarLogin(ctx context.Context, u db.ObtenerUsuarioRow, canal db.CanalSesion, identificador string, m Meta, con2FA bool) (ResultadoLogin, error) {
+	token, expira, err := s.crearSesion(ctx, u.ID, canal, false, duracionPorRol[u.Rol].maxima, m)
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+	s.registrarExito(ctx, claveUsuario(u.ID), m)
+	if err := s.q.RegistrarUltimoAcceso(ctx, u.ID); err != nil {
+		return ResultadoLogin{}, err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &u.ID, ProveedorID: ptrInt8(u.ProveedorID), Accion: auditoria.Login,
+		Identificador: identificador, IP: m.IP, UserAgent: m.UserAgent,
+		Datos: map[string]any{"canal": canal, "2fa": con2FA},
+	})
+	return ResultadoLogin{Token: token, Expira: expira, Usuario: u}, nil
+}
+
+// Verificar2FA cambia la pre-tarjeta por una tarjeta completa si el código es correcto.
+func (s *Service) Verificar2FA(ctx context.Context, token, codigo string, m Meta) (ResultadoLogin, error) {
+	fila, err := s.q.BuscarSesionPorToken(ctx, hashToken(token))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ResultadoLogin{}, ErrSesionInvalida
+	}
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+	if !fila.Pendiente2fa || fila.RevocadaEn.Valid || !fila.ExpiraEn.Time.After(s.ahora()) {
+		return ResultadoLogin{}, ErrSesionInvalida
+	}
+
+	clave := claveUsuario(fila.UsuarioID)
+	if err := s.verificarBloqueo(ctx, clave, m.IP); err != nil {
+		return ResultadoLogin{}, err
+	}
+
+	if err := s.comprobarCodigo(ctx, fila.UsuarioID, codigo); err != nil {
+		if !errors.Is(err, ErrCodigoInvalido) {
+			return ResultadoLogin{}, err
+		}
+		s.registrarFallo(ctx, clave, m)
+		s.audit.Registrar(ctx, auditoria.Evento{
+			UsuarioID: &fila.UsuarioID, Accion: auditoria.Login2FAFallido, IP: m.IP, UserAgent: m.UserAgent,
+		})
+		return ResultadoLogin{}, ErrCodigoInvalido
+	}
+
+	u, err := s.q.ObtenerUsuario(ctx, fila.UsuarioID)
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+	if !u.Activo {
+		return ResultadoLogin{}, ErrCuentaInactiva
+	}
+
+	// Rotación: la pre-tarjeta se recodifica con un token nuevo.
+	nuevo, hash, err := nuevoToken()
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+	expira := s.ahora().Add(duracionPorRol[u.Rol].maxima)
+	filas, err := s.q.CompletarSesion2FA(ctx, db.CompletarSesion2FAParams{
+		ID: fila.ID, TokenHash: hash, ExpiraEn: ts(expira),
+	})
+	if err != nil {
+		return ResultadoLogin{}, err
+	}
+	if filas == 0 {
+		return ResultadoLogin{}, ErrSesionInvalida
+	}
+
+	s.registrarExito(ctx, clave, m)
+	if err := s.q.RegistrarUltimoAcceso(ctx, u.ID); err != nil {
+		return ResultadoLogin{}, err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &u.ID, ProveedorID: ptrInt8(u.ProveedorID), Accion: auditoria.Login,
+		IP: m.IP, UserAgent: m.UserAgent, Datos: map[string]any{"canal": fila.Canal, "2fa": true},
+	})
+	return ResultadoLogin{Token: nuevo, Expira: expira, Usuario: u}, nil
+}
+
+// ---------------------------------------------------------------------------
+// Validación de la tarjeta en cada petición
+// ---------------------------------------------------------------------------
+
+// ValidarToken devuelve la sesión si la tarjeta sigue abriendo: no revocada,
+// no vencida, sin exceder la inactividad del rol y con el usuario activo.
+// pendiente2FA es true si solo sirve para completar el 2FA.
+func (s *Service) ValidarToken(ctx context.Context, token string) (sesion Sesion, pendiente2FA bool, err error) {
+	fila, err := s.q.BuscarSesionPorToken(ctx, hashToken(token))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Sesion{}, false, ErrSesionInvalida
+	}
+	if err != nil {
+		return Sesion{}, false, err
+	}
+
+	ahora := s.ahora()
+	if fila.RevocadaEn.Valid || !fila.ExpiraEn.Time.After(ahora) || !fila.Activo {
+		return Sesion{}, false, ErrSesionInvalida
+	}
+
+	sesion = Sesion{
+		ID:          fila.ID,
+		UsuarioID:   fila.UsuarioID,
+		Nombre:      fila.Nombre,
+		Rol:         fila.Rol,
+		ProveedorID: ptrInt8(fila.ProveedorID),
+		ClienteID:   ptrInt8(fila.ClienteID),
+		Canal:       fila.Canal,
+	}
+	if fila.Pendiente2fa {
+		return sesion, true, nil
+	}
+
+	inactiva := ahora.Sub(fila.UltimoUsoEn.Time)
+	if inactiva > duracionPorRol[fila.Rol].inactividad {
+		// Se anula para que deje de aparecer en "sesiones activas".
+		_, _ = s.q.RevocarSesion(ctx, db.RevocarSesionParams{
+			ID: fila.ID, UsuarioID: fila.UsuarioID, Motivo: texto("inactividad"),
+		})
+		return Sesion{}, false, ErrSesionInvalida
+	}
+	if inactiva > intervaloTocarSesion {
+		if err := s.q.TocarSesion(ctx, fila.ID); err != nil {
+			return Sesion{}, false, err
+		}
+	}
+	return sesion, false, nil
+}
+
+// ---------------------------------------------------------------------------
+// Sesiones activas
+// ---------------------------------------------------------------------------
+
+type SesionActiva struct {
+	ID        int64
+	Canal     db.CanalSesion
+	IP        *netip.Addr
+	UserAgent string
+	CreadaEn  time.Time
+	UltimoUso time.Time
+	ExpiraEn  time.Time
+	Actual    bool
+}
+
+func (s *Service) ListarSesiones(ctx context.Context, actual Sesion) ([]SesionActiva, error) {
+	filas, err := s.q.ListarSesionesVigentes(ctx, actual.UsuarioID)
+	if err != nil {
+		return nil, err
+	}
+	limite := s.ahora().Add(-duracionPorRol[actual.Rol].inactividad)
+	res := make([]SesionActiva, 0, len(filas))
+	for _, f := range filas {
+		if f.UltimoUsoEn.Time.Before(limite) {
+			continue // vencida por inactividad aunque todavía no se haya anulado
+		}
+		res = append(res, SesionActiva{
+			ID: f.ID, Canal: f.Canal, IP: f.Ip, UserAgent: f.UserAgent.String,
+			CreadaEn: f.CreadoEn.Time, UltimoUso: f.UltimoUsoEn.Time, ExpiraEn: f.ExpiraEn.Time,
+			Actual: f.ID == actual.ID,
+		})
+	}
+	return res, nil
+}
+
+func (s *Service) Logout(ctx context.Context, actual Sesion, m Meta) error {
+	return s.revocar(ctx, actual, actual.ID, "logout", auditoria.Logout, m)
+}
+
+// RevocarSesion cierra una sesión propia (por ejemplo, otro dispositivo).
+func (s *Service) RevocarSesion(ctx context.Context, actual Sesion, id int64, m Meta) error {
+	return s.revocar(ctx, actual, id, "revocada por el usuario", auditoria.SesionRevocada, m)
+}
+
+func (s *Service) revocar(ctx context.Context, actual Sesion, id int64, motivo, accion string, m Meta) error {
+	filas, err := s.q.RevocarSesion(ctx, db.RevocarSesionParams{
+		ID: id, UsuarioID: actual.UsuarioID, RevocadaPor: pgInt8(&actual.UsuarioID), Motivo: texto(motivo),
+	})
+	if err != nil {
+		return err
+	}
+	if filas == 0 {
+		return ErrNoEncontrado
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &actual.UsuarioID, ProveedorID: actual.ProveedorID, Accion: accion,
+		Entidad: "sesion", EntidadID: &id, IP: m.IP, UserAgent: m.UserAgent,
+	})
+	return nil
+}
+
+// CerrarOtrasSesiones deja abierta solo la sesión actual.
+func (s *Service) CerrarOtrasSesiones(ctx context.Context, actual Sesion, m Meta) (int64, error) {
+	n, err := s.q.RevocarSesionesUsuario(ctx, db.RevocarSesionesUsuarioParams{
+		UsuarioID: actual.UsuarioID, RevocadaPor: pgInt8(&actual.UsuarioID),
+		Motivo: texto("cerrar otras sesiones"), ExceptoID: pgInt8(&actual.ID),
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &actual.UsuarioID, ProveedorID: actual.ProveedorID, Accion: auditoria.SesionesRevocadas,
+		Entidad: "usuario", EntidadID: &actual.UsuarioID, IP: m.IP, UserAgent: m.UserAgent,
+		Datos: map[string]any{"cantidad": n, "motivo": "cerrar otras sesiones"},
+	})
+	return n, nil
+}
+
+// RevocarSesionesDeUsuario es la recepción anulando todas las tarjetas de alguien.
+// Requiere el permiso usuarios:administrar (lo valida el handler).
+func (s *Service) RevocarSesionesDeUsuario(ctx context.Context, admin Sesion, usuarioID int64, m Meta) (int64, error) {
+	n, err := s.q.RevocarSesionesUsuario(ctx, db.RevocarSesionesUsuarioParams{
+		UsuarioID: usuarioID, RevocadaPor: pgInt8(&admin.UsuarioID), Motivo: texto("revocada por administrador"),
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &admin.UsuarioID, Accion: auditoria.SesionesRevocadas,
+		Entidad: "usuario", EntidadID: &usuarioID, IP: m.IP, UserAgent: m.UserAgent,
+		Datos: map[string]any{"cantidad": n, "motivo": "revocada por administrador"},
+	})
+	return n, nil
+}
+
+// ---------------------------------------------------------------------------
+// 2FA (TOTP)
+// ---------------------------------------------------------------------------
+
+// ConfigurarTOTP genera un secreto nuevo (sin activarlo) y devuelve la URL
+// otpauth:// para mostrar como QR. Se activa con ActivarTOTP.
+func (s *Service) ConfigurarTOTP(ctx context.Context, actual Sesion) (secretoBase32, url string, err error) {
+	u, err := s.q.ObtenerUsuario(ctx, actual.UsuarioID)
+	if err != nil {
+		return "", "", err
+	}
+	if u.TotpActivadoEn.Valid {
+		return "", "", Err2FAYaActivo
+	}
+
+	secreto, err := nuevoSecretoTOTP()
+	if err != nil {
+		return "", "", err
+	}
+	secretoCifrado, err := s.cifrador.Cifrar(secreto, contextoTOTP(u.ID))
+	if err != nil {
+		return "", "", err
+	}
+	filas, err := s.q.GuardarSecretoTOTP(ctx, db.GuardarSecretoTOTPParams{ID: u.ID, SecretoCifrado: secretoCifrado})
+	if err != nil {
+		return "", "", err
+	}
+	if filas == 0 {
+		return "", "", Err2FAYaActivo
+	}
+
+	return base32SinRelleno.EncodeToString(secreto), urlTOTP(secreto, etiquetaCuenta(u)), nil
+}
+
+// ActivarTOTP confirma que la app quedó bien configurada y enciende el 2FA.
+// Cierra las demás sesiones, que se abrieron sin segundo factor.
+func (s *Service) ActivarTOTP(ctx context.Context, actual Sesion, codigo string, m Meta) error {
+	t, err := s.q.ObtenerTOTP(ctx, actual.UsuarioID)
+	if err != nil {
+		return err
+	}
+	if t.TotpActivadoEn.Valid {
+		return Err2FAYaActivo
+	}
+	if t.TotpSecretoCifrado == nil {
+		return Err2FANoConfigurado
+	}
+
+	secreto, err := s.cifrador.Descifrar(t.TotpSecretoCifrado, contextoTOTP(actual.UsuarioID))
+	if err != nil {
+		return err
+	}
+	paso, ok := verificarTOTP(secreto, codigo, s.ahora())
+	if !ok {
+		return ErrCodigoInvalido
+	}
+
+	filas, err := s.q.ActivarTOTP(ctx, db.ActivarTOTPParams{ID: actual.UsuarioID, Paso: pgInt8(&paso)})
+	if err != nil {
+		return err
+	}
+	if filas == 0 {
+		return Err2FAYaActivo
+	}
+
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &actual.UsuarioID, ProveedorID: actual.ProveedorID, Accion: auditoria.TOTPActivado,
+		Entidad: "usuario", EntidadID: &actual.UsuarioID, IP: m.IP, UserAgent: m.UserAgent,
+	})
+	_, err = s.CerrarOtrasSesiones(ctx, actual, m)
+	return err
+}
+
+// DesactivarTOTP lo apaga el propio usuario: pide contraseña y código.
+func (s *Service) DesactivarTOTP(ctx context.Context, actual Sesion, password, codigo string, m Meta) error {
+	u, err := s.q.ObtenerUsuario(ctx, actual.UsuarioID)
+	if err != nil {
+		return err
+	}
+	if !u.TotpActivadoEn.Valid {
+		return Err2FANoActivo
+	}
+	ok, err := VerificarPassword(password, u.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrCredencialesInvalidas
+	}
+	if err := s.comprobarCodigo(ctx, u.ID, codigo); err != nil {
+		return err
+	}
+	if err := s.q.DesactivarTOTP(ctx, u.ID); err != nil {
+		return err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &u.ID, ProveedorID: actual.ProveedorID, Accion: auditoria.TOTPDesactivado,
+		Entidad: "usuario", EntidadID: &u.ID, IP: m.IP, UserAgent: m.UserAgent,
+	})
+	return nil
+}
+
+// DesactivarTOTPDeUsuario es el camino cuando alguien pierde el celular: el
+// superadmin le apaga el 2FA y le cierra todas las sesiones.
+func (s *Service) DesactivarTOTPDeUsuario(ctx context.Context, admin Sesion, usuarioID int64, m Meta) error {
+	if _, err := s.q.ObtenerUsuario(ctx, usuarioID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNoEncontrado
+	} else if err != nil {
+		return err
+	}
+	if err := s.q.DesactivarTOTP(ctx, usuarioID); err != nil {
+		return err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: &admin.UsuarioID, Accion: auditoria.TOTPDesactivado,
+		Entidad: "usuario", EntidadID: &usuarioID, IP: m.IP, UserAgent: m.UserAgent,
+		Datos: map[string]any{"por_administrador": true},
+	})
+	_, err := s.RevocarSesionesDeUsuario(ctx, admin, usuarioID, m)
+	return err
+}
+
+// comprobarCodigo valida el código y lo marca como usado (no se puede repetir).
+func (s *Service) comprobarCodigo(ctx context.Context, usuarioID int64, codigo string) error {
+	t, err := s.q.ObtenerTOTP(ctx, usuarioID)
+	if err != nil {
+		return err
+	}
+	if !t.TotpActivadoEn.Valid || t.TotpSecretoCifrado == nil {
+		return Err2FANoActivo
+	}
+	secreto, err := s.cifrador.Descifrar(t.TotpSecretoCifrado, contextoTOTP(usuarioID))
+	if err != nil {
+		return err
+	}
+	paso, ok := verificarTOTP(secreto, codigo, s.ahora())
+	if !ok {
+		return ErrCodigoInvalido
+	}
+	filas, err := s.q.AvanzarPasoTOTP(ctx, db.AvanzarPasoTOTPParams{ID: usuarioID, Paso: pgInt8(&paso)})
+	if err != nil {
+		return err
+	}
+	if filas == 0 {
+		return ErrCodigoInvalido // ese código ya se usó
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios
+// ---------------------------------------------------------------------------
+
+type NuevoUsuario struct {
+	Nombre      string
+	Email       string
+	Telefono    string
+	Password    string
+	Rol         db.RolUsuario
+	ProveedorID *int64
+	ClienteID   *int64
+}
+
+// CrearUsuario normaliza el contacto, valida y guarda la contraseña con Argon2id.
+func (s *Service) CrearUsuario(ctx context.Context, in NuevoUsuario, creadoPor *int64) (int64, error) {
+	if strings.TrimSpace(in.Nombre) == "" {
+		return 0, errors.New("el nombre es obligatorio")
+	}
+	if !in.Rol.Valid() {
+		return 0, errors.New("rol inválido")
+	}
+	if err := ValidarPassword(in.Password); err != nil {
+		return 0, err
+	}
+
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	var tel string
+	if strings.TrimSpace(in.Telefono) != "" {
+		var err error
+		if tel, err = s.tel.Normalizar(in.Telefono); err != nil {
+			return 0, err
+		}
+	}
+	if email == "" && tel == "" {
+		return 0, errors.New("se necesita email o celular")
+	}
+
+	hash, err := HashPassword(in.Password)
+	if err != nil {
+		return 0, err
+	}
+	id, err := s.q.CrearUsuario(ctx, db.CrearUsuarioParams{
+		Nombre:       strings.TrimSpace(in.Nombre),
+		Email:        texto(email),
+		Telefono:     texto(tel),
+		PasswordHash: hash,
+		Rol:          in.Rol,
+		ProveedorID:  pgInt8(in.ProveedorID),
+		ClienteID:    pgInt8(in.ClienteID),
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.audit.Registrar(ctx, auditoria.Evento{
+		UsuarioID: creadoPor, ProveedorID: in.ProveedorID, Accion: auditoria.UsuarioCreado,
+		Entidad: "usuario", EntidadID: &id, Datos: map[string]any{"rol": in.Rol},
+	})
+	return id, nil
+}
+
+// ---------------------------------------------------------------------------
+// Ayudas
+// ---------------------------------------------------------------------------
+
+// buscarUsuario decide si lo escrito es email o celular y lo normaliza.
+func (s *Service) buscarUsuario(ctx context.Context, entrada string) (identificador string, u db.ObtenerUsuarioRow, encontrado bool, err error) {
+	entrada = strings.TrimSpace(entrada)
+
+	var fila db.ObtenerUsuarioRow
+	if strings.Contains(entrada, "@") {
+		identificador = strings.ToLower(entrada)
+		r, e := s.q.BuscarUsuarioPorEmail(ctx, identificador)
+		fila, err = db.ObtenerUsuarioRow(r), e
+	} else {
+		tel, e := s.tel.Normalizar(entrada)
+		if e != nil {
+			// No es un celular válido: no existe, pero el intento cuenta igual.
+			return strings.ToLower(entrada), u, false, nil
+		}
+		identificador = tel
+		r, e := s.q.BuscarUsuarioPorTelefono(ctx, pgtype.Text{String: tel, Valid: true})
+		fila, err = db.ObtenerUsuarioRow(r), e
+	}
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return identificador, u, false, nil
+	}
+	if err != nil {
+		return identificador, u, false, err
+	}
+	return identificador, fila, true, nil
+}
+
+func (s *Service) crearSesion(ctx context.Context, usuarioID int64, canal db.CanalSesion, pendiente bool, dur time.Duration, m Meta) (string, time.Time, error) {
+	token, hash, err := nuevoToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	expira := s.ahora().Add(dur)
+	_, err = s.q.CrearSesion(ctx, db.CrearSesionParams{
+		UsuarioID:    usuarioID,
+		TokenHash:    hash,
+		Canal:        canal,
+		Pendiente2fa: pendiente,
+		Ip:           m.IP,
+		UserAgent:    texto(m.UserAgent),
+		ExpiraEn:     ts(expira),
+	})
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return token, expira, nil
+}
+
+func (s *Service) verificarBloqueo(ctx context.Context, clave string, ip *netip.Addr) error {
+	desde := ts(s.ahora().Add(-ventanaIntentos))
+
+	fallos, err := s.q.FallosRecientesPorIdentificador(ctx, db.FallosRecientesPorIdentificadorParams{
+		Identificador: clave, Desde: desde, Limite: maxFallosCuenta,
+	})
+	if err != nil {
+		return err
+	}
+	if len(fallos) >= maxFallosCuenta {
+		// Ventana móvil: se libera cuando el fallo más viejo sale de los 15 minutos.
+		return &BloqueadoError{Hasta: fallos[len(fallos)-1].Time.Add(ventanaIntentos)}
+	}
+
+	if ip != nil {
+		fallosIP, err := s.q.FallosRecientesPorIP(ctx, db.FallosRecientesPorIPParams{
+			Ip: ip, Desde: desde, Limite: maxFallosIP,
+		})
+		if err != nil {
+			return err
+		}
+		if len(fallosIP) >= maxFallosIP {
+			return &BloqueadoError{Hasta: fallosIP[len(fallosIP)-1].Time.Add(ventanaIntentos)}
+		}
+	}
+	return nil
+}
+
+func (s *Service) registrarFallo(ctx context.Context, clave string, m Meta) {
+	_ = s.q.RegistrarIntentoLogin(ctx, db.RegistrarIntentoLoginParams{Identificador: clave, Ip: m.IP, Exitoso: false})
+}
+
+func (s *Service) registrarExito(ctx context.Context, clave string, m Meta) {
+	_ = s.q.RegistrarIntentoLogin(ctx, db.RegistrarIntentoLoginParams{Identificador: clave, Ip: m.IP, Exitoso: true})
+}
+
+func claveIntentos(identificador string, u db.ObtenerUsuarioRow, encontrado bool) string {
+	if encontrado {
+		return claveUsuario(u.ID)
+	}
+	return identificador
+}
+
+func claveUsuario(id int64) string {
+	return fmt.Sprintf("usuario:%d", id)
+}
+
+func contextoTOTP(usuarioID int64) []byte {
+	return fmt.Appendf(nil, "totp:%d", usuarioID)
+}
+
+func etiquetaCuenta(u db.ObtenerUsuarioRow) string {
+	if u.Email.Valid {
+		return u.Email.String
+	}
+	if u.Telefono.Valid {
+		return u.Telefono.String
+	}
+	return u.Nombre
+}
+
+func idSi(cond bool, id int64) *int64 {
+	if !cond {
+		return nil
+	}
+	return &id
+}
+
+func ts(t time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: t, Valid: true}
+}
+
+func texto(s string) pgtype.Text {
+	return pgtype.Text{String: s, Valid: s != ""}
+}
+
+func pgInt8(v *int64) pgtype.Int8 {
+	if v == nil {
+		return pgtype.Int8{}
+	}
+	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
+func ptrInt8(v pgtype.Int8) *int64 {
+	if !v.Valid {
+		return nil
+	}
+	return &v.Int64
+}

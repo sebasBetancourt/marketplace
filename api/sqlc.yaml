@@ -11,3 +11,12 @@ sql:
         emit_json_tags: false # las respuestas HTTP usan sus propios structs, no los de la base de datos
         emit_empty_slices: true
         emit_enum_valid_method: true
+        # sqlc singulariza en inglés; estos nombres corrigen el español.
+        rename:
+          auditorium: "Auditoria"
+          sesione: "Sesion"
+          proveedore: "Proveedor"
+          producto_imagene: "ProductoImagen"
+          intentos_login: "IntentoLogin"
+          movimientos_stock: "MovimientoStock"
+          pedidos_proveedor: "PedidoProveedor"

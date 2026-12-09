@@ -1,0 +1,109 @@
+# Auth
+
+Cómo funciona el acceso. Decidido el 9 de diciembre de 2026.
+
+La idea es una **tarjeta de hotel**: abre ciertas habitaciones (rol + distribuidora), sirve por un tiempo, la
+recepción la puede anular en cualquier momento y se recodifica al completar el segundo factor.
+
+## Decisiones
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Tipo de sesión | **Token opaco en la base de datos**, no JWT | Un JWT no se puede anular antes de que venza. Aquí la revocación es inmediata. |
+| Dónde viaja | Cookie `sesion`: `HttpOnly`, `Secure` (en producción), `SameSite=Lax` | JavaScript no la lee (un XSS no la roba) y no viaja en POST desde otros sitios (CSRF). |
+| Qué se guarda | Solo el **SHA-256** del token | Si se filtra la base de datos, no hay tarjetas utilizables. |
+| Contraseñas | **Argon2id** (19 MiB, 2 iteraciones), mínimo 10 caracteres | Recomendación de OWASP. Los parámetros van dentro del hash. |
+| Login | Email **o** celular + contraseña, siempre | El celular se normaliza a E.164 antes de buscar. |
+| 2FA | **TOTP** (Google Authenticator, Authy), opcional por usuario | Si el perfil lo tiene activo, el login lo exige. |
+| Permisos | **Por rol**, definidos en código ([`permisos.go`](../api/internal/auth/permisos.go)) | Simple. La distribuidora sale siempre de la sesión, nunca de la URL. |
+| OAuth, Google, recuperación de contraseña, accesos temporales, horarios | **No** por ahora | Ver "Fuera de alcance". |
+
+## Tiempos de la tarjeta
+
+| Rol | Canal | Vida máxima | Se cierra tras inactividad |
+|---|---|---|---|
+| `superadmin` | dashboard | 12 h | 30 min |
+| `proveedor` | dashboard | 12 h | 2 h |
+| `operador_pedidos` | dashboard | 10 h | 1 h |
+| `cliente` | tienda | 30 días | 7 días |
+| (pendiente de 2FA) | — | 5 min | — |
+
+Un rol solo entra por su canal: un cliente no entra al dashboard y un superadmin no entra a la tienda.
+
+## Flujo de login
+
+```
+POST /auth/login {identificador, password, canal}
+  ├─ ¿bloqueado? (5 fallos de la cuenta o 20 de la IP en 15 min) ──► 429 + Retry-After
+  ├─ usuario no existe / contraseña mala ──► 401 credenciales_invalidas (misma respuesta y mismo tiempo)
+  ├─ cuenta inactiva / canal equivocado ──► 403
+  ├─ sin 2FA ──► cookie con tarjeta completa
+  └─ con 2FA ──► cookie con pre-tarjeta (5 min, solo sirve para /auth/2fa)
+                    └─ POST /auth/2fa {codigo}
+                         ├─ código malo o ya usado ──► 401 (cuenta como intento fallido)
+                         └─ código bueno ──► se cambia el token (rotación) y queda la tarjeta completa
+```
+
+Cada petición pasa por el middleware `Autenticar`: busca el hash del token, revisa que no esté revocada, vencida ni
+inactiva, y que el usuario siga activo. Si la tarjeta lleva inactiva más del límite del rol, se anula.
+
+## 2FA
+
+1. `POST /auth/2fa/configurar` genera un secreto y devuelve `otpauth_url` (el dashboard la muestra como QR).
+2. `POST /auth/2fa/activar {codigo}` confirma que la app quedó bien y lo enciende. **Cierra las demás sesiones**.
+3. `POST /auth/2fa/desactivar {password, codigo}` lo apaga el propio usuario.
+
+- El secreto se guarda **cifrado con AES-256-GCM** usando `AUTH_ENCRYPTION_KEY`. El cifrado está ligado al id del
+  usuario: un secreto copiado a otra fila no descifra.
+- Un código **no se puede usar dos veces** (se guarda el último paso aceptado).
+- Se tolera un paso de desfase (±30 s) por diferencias de reloj.
+- **Si alguien pierde el celular**: un superadmin llama a `POST /auth/usuarios/{id}/2fa/desactivar`, que además le
+  cierra todas las sesiones. Es el único camino de recuperación por ahora.
+
+## Sesiones activas
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /auth/sesiones` | Mis sesiones: canal, IP, navegador, último uso y cuál es la actual |
+| `DELETE /auth/sesiones/{id}` | Cierra una sesión mía (por ejemplo, un computador olvidado) |
+| `POST /auth/sesiones/cerrar-otras` | Cierra todas menos la actual |
+| `POST /auth/usuarios/{id}/revocar-sesiones` | **Recepción**: un superadmin anula todas las tarjetas de alguien |
+
+## Auditoría
+
+Tabla `auditoria`, **de solo inserción**: un trigger de Postgres rechaza cualquier `UPDATE` o `DELETE`, incluso
+desde la aplicación. Se registra `login`, `login_fallido`, `login_bloqueado`, `login_2fa_fallido`, `logout`,
+`sesion_revocada`, `sesiones_revocadas`, `2fa_activado`, `2fa_desactivado` y `usuario_creado`, con usuario,
+IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`) se agregan en
+[`auditoria.go`](../api/internal/auditoria/auditoria.go).
+
+## Proveedores y productos
+
+- Un proveedor nuevo queda `verificado` por defecto: publica sin aprobación previa.
+- El superadmin puede **bloquear cualquier producto** en cualquier momento (`productos.bloqueado_en`, `bloqueado_por`,
+  `motivo_bloqueo`). El proveedor no puede quitar el bloqueo.
+- Un producto se ve en la tienda solo si está `activo`, no está bloqueado y su proveedor no está `suspendido`.
+
+## Crear el primer superadmin
+
+No hay registro de superadmins por la API. Se crea desde la terminal:
+
+```bash
+go run ./cmd/admin crear-superadmin -nombre "Sebastián" -email tu@email.com -telefono 3001234567
+```
+
+La contraseña se pide por la terminal, nunca como flag (quedaría en el historial del shell).
+
+## Fuera de alcance (por ahora)
+
+- OAuth / "Ingresar con Google".
+- Recuperación de contraseña por email o WhatsApp.
+- Permisos por usuario, accesos temporales y restricción por horario.
+- Una persona en varias distribuidoras.
+
+## Pendientes conocidos
+
+- **Cambio de contraseña**: todavía no hay endpoint. Cuando exista, debe cerrar las demás sesiones.
+- **Purga de `intentos_login`**: crece con cada intento. Un trabajo periódico (River, v1) debe borrar lo de más de 30 días.
+  La auditoría no se purga.
+- **Bloqueo por IP**: depende de que la API esté detrás de un proxy que ponga `X-Forwarded-For`. Expuesta directo, la IP se puede falsear.

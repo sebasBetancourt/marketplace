@@ -2,11 +2,11 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
 	"strconv"
-	"time"
 )
 
 const (
@@ -18,8 +18,10 @@ type Config struct {
 	Port               string
 	Env                string
 	DatabaseURL        string
-	SessionTTL         time.Duration
 	DefaultCountryCode string // código de país sin "+", para normalizar teléfonos
+	// Llave de 32 bytes para cifrar secretos guardados en la base de datos
+	// (secretos TOTP). Si se pierde, los usuarios con 2FA deben reconfigurarlo.
+	AuthEncryptionKey []byte
 }
 
 // Load lee la configuración y devuelve todos los errores juntos, para no
@@ -46,14 +48,10 @@ func Load() (Config, error) {
 		errs = append(errs, errors.New("DATABASE_URL es obligatoria"))
 	}
 
-	ttl, err := time.ParseDuration(getenv("SESSION_TTL", "720h"))
-	switch {
-	case err != nil:
-		errs = append(errs, fmt.Errorf("SESSION_TTL inválida: %w", err))
-	case ttl <= 0:
-		errs = append(errs, errors.New("SESSION_TTL debe ser mayor que cero"))
-	default:
-		cfg.SessionTTL = ttl
+	if llave, err := base64.StdEncoding.DecodeString(os.Getenv("AUTH_ENCRYPTION_KEY")); err != nil || len(llave) != 32 {
+		errs = append(errs, errors.New("AUTH_ENCRYPTION_KEY debe ser 32 bytes en base64 (generar con: openssl rand -base64 32)"))
+	} else {
+		cfg.AuthEncryptionKey = llave
 	}
 
 	if !esCodigoPais(cfg.DefaultCountryCode) {
