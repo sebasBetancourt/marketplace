@@ -1,41 +1,107 @@
 import { useQuery } from '@tanstack/react-query'
+import { CircleCheck, CircleDashed, House, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
-import { Alerta } from '@/components/ui/Alerta'
+import { Tarjeta } from '@/components/Tarjeta'
 import { useUsuario } from '@/features/auth/contexto'
 import { api } from '@/lib/api/client'
+import { llamar } from '@/lib/api/errores'
+
+type Paso = {
+  titulo: string
+  descripcion: string
+  hecho: boolean
+  enlace?: { texto: string; a: string }
+}
 
 export function DashboardPage() {
   const usuario = useUsuario()
   const estado = useQuery({
     queryKey: ['health', 'ready'],
-    queryFn: async () => {
-      const { data, error } = await api.GET('/health/ready')
-      if (error) throw new Error(error.error.message)
-      return data
-    },
+    queryFn: () => llamar(api.GET('/health/ready')),
   })
+
+  // Guía de primeros pasos. Solo se marcan como hechos los pasos que se pueden comprobar.
+  const pasos: Paso[] = [
+    {
+      titulo: 'Protege tu cuenta con verificación en dos pasos',
+      descripcion: 'Además de la contraseña, te pediremos un código de tu celular al ingresar.',
+      hecho: usuario.dos_pasos,
+      enlace: usuario.dos_pasos ? undefined : { texto: 'Activar', a: '/seguridad' },
+    },
+  ]
+  if (usuario.rol !== 'operador_pedidos') {
+    pasos.push(
+      {
+        titulo: 'Sube tu catálogo de productos',
+        descripcion: 'Con precios e IVA, para que las ferreterías puedan pedir desde la tienda.',
+        hecho: false,
+      },
+      {
+        titulo: 'Invita a tu equipo',
+        descripcion: 'Crea cuentas para quienes te ayudan con los pedidos.',
+        hecho: false,
+      },
+    )
+  }
+  const hechos = pasos.filter((p) => p.hecho).length
 
   return (
     <>
-      <PageHeader titulo={`Hola, ${usuario.nombre.split(' ')[0]}`} />
-      {usuario.rol === 'superadmin' && !usuario.dos_pasos && (
-        <div className="mb-6 max-w-2xl">
-          <Alerta tipo="aviso">
-            Tu cuenta ve toda la plataforma y solo la protege una contraseña.{' '}
-            <Link to="/seguridad" className="font-medium underline">
-              Activa la verificación en dos pasos
-            </Link>
-            .
-          </Alerta>
+      <PageHeader titulo="Inicio" icono={House} />
+      <h2 className="mb-4 text-xl font-semibold">Hola, {usuario.nombre.split(' ')[0]}</h2>
+
+      <Tarjeta>
+        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+          <div>
+            <h3 className="text-sm font-semibold">Primeros pasos</h3>
+            <p className="text-sm text-zinc-500">Deja todo listo para recibir pedidos.</p>
+          </div>
+          <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
+            {hechos} de {pasos.length} listos
+          </span>
         </div>
-      )}
-      <p className="text-sm">
-        API:{' '}
-        {estado.isPending && <span className="text-zinc-500">consultando…</span>}
-        {estado.isSuccess && <span className="text-green-700">en línea</span>}
-        {estado.isError && <span className="text-red-700">sin conexión ({estado.error.message})</span>}
+        <ul className="divide-y divide-zinc-100">
+          {pasos.map((paso) => (
+            <PasoGuia key={paso.titulo} paso={paso} icono={paso.hecho ? CircleCheck : CircleDashed} />
+          ))}
+        </ul>
+      </Tarjeta>
+
+      <p className="mt-4 flex items-center gap-2 text-xs text-zinc-500" role="status">
+        <span
+          className={`size-2 rounded-full ${estado.isSuccess ? 'bg-green-600' : estado.isError ? 'bg-red-600' : 'bg-zinc-400'}`}
+          aria-hidden="true"
+        />
+        {estado.isPending && 'Comprobando la conexión con el servidor…'}
+        {estado.isSuccess && 'Conectado al servidor'}
+        {estado.isError && 'Sin conexión con el servidor. Algunos datos pueden no estar al día.'}
       </p>
     </>
+  )
+}
+
+function PasoGuia({ paso, icono: Icono }: { paso: Paso; icono: LucideIcon }) {
+  return (
+    <li className="flex items-start gap-3 px-5 py-4">
+      <Icono
+        className={`mt-0.5 size-5 shrink-0 ${paso.hecho ? 'text-green-600' : 'text-zinc-400'}`}
+        aria-label={paso.hecho ? 'Listo' : 'Pendiente'}
+      />
+      <div className="flex-1">
+        <p className={`text-sm font-medium ${paso.hecho ? 'text-zinc-500 line-through' : ''}`}>{paso.titulo}</p>
+        <p className="text-sm text-zinc-500">{paso.descripcion}</p>
+      </div>
+      {paso.enlace ? (
+        <Link
+          to={paso.enlace.a}
+          className="shrink-0 rounded-lg bg-tinta px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+        >
+          {paso.enlace.texto}
+        </Link>
+      ) : (
+        !paso.hecho && <span className="shrink-0 text-xs text-zinc-400">Disponible pronto</span>
+      )}
+    </li>
   )
 }

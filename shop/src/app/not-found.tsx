@@ -1,12 +1,16 @@
-import Link from "next/link";
+import { MapPinOff } from "lucide-react";
+import { EstadoVacio } from "@/components/EstadoVacio";
+import { Seccion } from "@/components/Seccion";
 
 export default function NotFound() {
   return (
-    <section className="py-12">
-      <h1 className="text-2xl font-semibold">No encontramos esta página</h1>
-      <Link href="/productos" className="mt-4 inline-block text-sm text-marca underline">
-        Volver al catálogo
-      </Link>
-    </section>
+    <Seccion>
+      <EstadoVacio
+        icono={MapPinOff}
+        titulo="No encontramos esta página"
+        descripcion="El enlace puede estar mal escrito o la página ya no existe."
+        accion={{ href: "/productos", texto: "Ir al catálogo" }}
+      />
+    </Seccion>
   );
 }

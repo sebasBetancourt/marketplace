@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Oswald } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import "./globals.css";
@@ -9,20 +9,33 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// Next descarga la fuente en el build y la sirve desde el propio dominio:
+// no hace falta abrir la CSP a Google Fonts.
+const oswald = Oswald({
+  variable: "--font-oswald",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+});
+
 export const metadata: Metadata = {
   title: {
-    default: "Marketplace ferretero",
-    template: "%s · Marketplace ferretero",
+    default: "S.T.A.R · Todo para tu ferretería",
+    template: "%s · S.T.A.R",
   },
   description: "Todos los proveedores de ferretería en un solo lugar. Busca, compara y pide al por mayor.",
 };
 
+// Color de la barra del navegador en celulares.
+export const viewport: Viewport = { themeColor: "#0a0a0a" };
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
+    <html lang="es" className={`${geistSans.variable} ${oswald.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Header />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+        <main className="w-full flex-1 bg-zinc-100">
+          <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>
+        </main>
         <Footer />
       </body>
     </html>

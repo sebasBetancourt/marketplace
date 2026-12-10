@@ -1,10 +1,22 @@
 @import "tailwindcss";
 
-/* Tokens de la tienda. Los componentes usan estas variables, nunca colores sueltos. */
+/* Identidad S.T.A.R. Los componentes usan estos tokens, nunca colores sueltos.
+ *
+ * Reglas de contraste (WCAG AA):
+ *  - El amarillo es para FONDOS y para texto SOBRE NEGRO (11,6:1).
+ *  - Sobre fondo claro el amarillo como texto no se lee (1,7:1): para
+ *    enlaces y texto de marca sobre blanco se usa marca-texto (5,4:1).
+ *  - Sobre amarillo, el texto va siempre en negro (marca-contraste).
+ */
 @theme inline {
-  --color-marca: oklch(0.55 0.15 45);
-  --color-marca-contraste: oklch(0.98 0 0);
+  --color-marca: #f9bd03; /* amarillo S.T.A.R, medido del catálogo */
+  --color-marca-hover: #e5ad00;
+  --color-marca-contraste: #0a0a0a;
+  --color-marca-texto: #8a6300;
+  --color-tinta: #0a0a0a;
   --font-sans: var(--font-geist-sans);
+  /* Títulos en mayúsculas condensadas, como en el catálogo. */
+  --font-titulo: var(--font-oswald);
 }
 
 body {

@@ -6,6 +6,10 @@ import type { NextConfig } from "next";
 const apiUrl = process.env.API_URL ?? "http://localhost:8080";
 const esDev = process.env.NODE_ENV === "development";
 
+// sha256 de "color:transparent". Verificar con:
+//   printf 'color:transparent' | openssl dgst -sha256 -binary | base64
+const hashColorTransparente = "sha256-zlqnbDt84zf1iSefLU/ImC54isoprH/MRiVZGskwexk=";
+
 // Cabeceras de seguridad de todas las páginas. Ver docs/seguridad.md.
 const csp = [
   "default-src 'self'",
@@ -13,8 +17,10 @@ const csp = [
   // La alternativa son nonces, que obligan a renderizar cada página en cada
   // visita y apagan el prerenderizado parcial (ver docs/seguridad.md).
   `script-src 'self' 'unsafe-inline'${esDev ? " 'unsafe-eval'" : ""}`,
-  // En desarrollo Next inyecta estilos inline (overlay de errores, HMR).
-  `style-src 'self'${esDev ? " 'unsafe-inline'" : ""}`,
+  // next/image pone style="color:transparent" en cada <img>: se permite solo
+  // ese estilo exacto por su hash, no cualquier estilo inline.
+  // En desarrollo Next además inyecta estilos inline (overlay de errores, HMR).
+  `style-src 'self' 'unsafe-hashes' '${hashColorTransparente}'${esDev ? " 'unsafe-inline'" : ""}`,
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self'",

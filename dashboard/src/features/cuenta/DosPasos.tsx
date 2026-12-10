@@ -14,10 +14,10 @@ export function DosPasos() {
   const [exito, setExito] = useState<string | null>(null)
 
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-6">
+    <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Verificación en dos pasos</h2>
+          <h2 className="text-sm font-semibold">Verificación en dos pasos</h2>
           <p className="mt-1 max-w-xl text-sm text-zinc-600">
             Además de la contraseña, pide un código de 6 dígitos de una app como Google Authenticator o Authy. Si alguien
             consigue tu contraseña, igual no puede entrar sin tu celular.
