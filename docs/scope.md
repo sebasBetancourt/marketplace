@@ -69,7 +69,10 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - Precio estándar e IVA por producto (sin IVA, 5 % o 19 %).
 - Stock con ajustes manuales e historial.
 - Configuración del proveedor: visibilidad de precios.
-- Bandeja de pedidos: ver, cambiar estado, poner el precio acordado y ver el aviso de stock.
+- ✅ Bandeja de pedidos: pestañas por estado con contadores, búsqueda por ferretería; detalle con precio acordado
+  editable, aviso de stock, datos de la ferretería (WhatsApp y llamada), historial y acciones. Transiciones:
+  nuevo → en negociación | confirmado | rechazado (con motivo); en negociación → confirmado | rechazado;
+  confirmado → entregado. Para confirmar todo debe tener precio; lo que no se negoció queda al precio estándar.
 
 **Tienda (Next.js)**
 - ✅ API pública del catálogo (`/catalogo/*`): lista con búsqueda (tolera errores de tipeo), filtro por categoría
@@ -82,9 +85,12 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - Catálogo por categorías, búsqueda y página de producto, con o sin precio según el proveedor.
 - ✅ Carrito en la base de datos para clientes registrados y en localStorage para anónimos (se suma al iniciar sesión).
   Admite varias distribuidoras, agrupa por distribuidora, marca los productos que dejaron de estar a la venta y
-  muestra un total estimado solo con los precios visibles. Falta el envío del pedido.
-- Envío del pedido, solo con sesión iniciada. Si es anónimo, se le pide crear la cuenta.
-- "Mis pedidos" con el estado.
+  muestra un total estimado solo con los precios visibles.
+- ✅ Envío del pedido, solo con sesión iniciada (si es anónimo, se le pide crear la cuenta): dirección precargada y
+  editable, notas, un subpedido por distribuidora. Un doble envío no duplica el pedido.
+- ✅ "Mis pedidos": lista y detalle por distribuidora, con estado, historial, cancelación (antes de confirmar) y
+  enlace a WhatsApp de la distribuidora. Nunca muestra el precio estándar de una distribuidora que oculta sus
+  precios: solo el acordado.
 
 **Avisos**
 - Al proveedor le llega un aviso de pedido nuevo. En el piloto es por email o Telegram, porque la API oficial

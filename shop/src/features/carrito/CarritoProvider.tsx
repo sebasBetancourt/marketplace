@@ -108,6 +108,8 @@ type ValorCarrito = {
   guardar: (producto: ProductoCatalogo, cantidad: number) => Promise<string | null>;
   quitar: (productoId: number) => Promise<string | null>;
   vaciar: () => Promise<string | null>;
+  // Vuelve a pedir el carrito de la cuenta (por ejemplo, después de enviar un pedido).
+  recargar: () => Promise<void>;
 };
 
 const Contexto = createContext<ValorCarrito | null>(null);
@@ -285,6 +287,17 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
     );
   }, [modo, cambiarCuenta]);
 
+  const recargar = useCallback(async () => {
+    if (usuarioId === null) return;
+    const seq = ++version.current;
+    try {
+      const c = await llamar(api.GET("/carrito"));
+      if (seq === version.current) setCuenta({ usuarioId, items: c.items, error: null });
+    } catch (e) {
+      console.warn("No se pudo recargar el carrito", e);
+    }
+  }, [usuarioId]);
+
   const valor = useMemo<ValorCarrito>(() => {
     let lineas: Linea[] = [];
     let items: ItemCarrito[] | null = null;
@@ -311,8 +324,9 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
       guardar,
       quitar,
       vaciar,
+      recargar,
     };
-  }, [modo, lineasLocales, conocidos, cuentaActual, cargarDetalle, quitadosPorNoDisponibles, guardar, quitar, vaciar]);
+  }, [modo, lineasLocales, conocidos, cuentaActual, cargarDetalle, quitadosPorNoDisponibles, guardar, quitar, vaciar, recargar]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

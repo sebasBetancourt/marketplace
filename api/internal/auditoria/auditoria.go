@@ -42,6 +42,10 @@ const (
 	UsuarioRol           = "usuario_rol_cambiado"
 	UsuarioActivado      = "usuario_activado"
 	UsuarioDesactivado   = "usuario_desactivado"
+	PedidoCreado         = "pedido_creado"
+	PedidoEstado         = "pedido_estado_cambiado"
+	PedidoPrecios        = "pedido_precios_editados"
+	PedidoCancelado      = "pedido_cancelado"
 )
 
 type Evento struct {

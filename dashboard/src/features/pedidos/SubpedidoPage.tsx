@@ -1,0 +1,406 @@
+import { useState } from 'react'
+import { ArrowLeft, Inbox, MessageCircle, Phone, TriangleAlert } from 'lucide-react'
+import { Link, useParams } from 'react-router'
+import { EstadoVacio } from '@/components/EstadoVacio'
+import { PageHeader } from '@/components/PageHeader'
+import { Tarjeta } from '@/components/Tarjeta'
+import { Alerta } from '@/components/ui/Alerta'
+import { AreaTexto } from '@/components/ui/AreaTexto'
+import { Boton } from '@/components/ui/Boton'
+import { useUsuario } from '@/features/auth/contexto'
+import {
+  useCambiarEstado,
+  useEditarPrecios,
+  useSubpedido,
+  type EstadoPedido,
+  type SubpedidoPanel,
+} from '@/features/pedidos/api'
+import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
+import { estados } from '@/features/pedidos/estados'
+import { esErrorApi } from '@/lib/api/errores'
+import { formatoFechaHora } from '@/lib/fecha'
+import { formatoCOP, formatoMiles } from '@/lib/formato'
+
+export function SubpedidoPage() {
+  const { id } = useParams()
+  const numero = Number(id)
+  const consulta = useSubpedido(numero)
+  // Vive aquí y no en Detalle: Detalle se vuelve a montar cada vez que el pedido cambia.
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  if (consulta.isError) {
+    return (
+      <>
+        <Volver />
+        {esErrorApi(consulta.error, 404) ? (
+          <EstadoVacio
+            icono={Inbox}
+            titulo="No encontramos este pedido"
+            descripcion="Puede que el enlace esté incompleto o que el pedido sea de otra distribuidora."
+          />
+        ) : (
+          <Alerta tipo="error">No pudimos cargar el pedido. {consulta.error.message}</Alerta>
+        )}
+      </>
+    )
+  }
+  if (!consulta.data) {
+    return (
+      <>
+        <Volver />
+        <div className="h-64 animate-pulse rounded-xl bg-white" aria-label="Cargando pedido" />
+      </>
+    )
+  }
+  // key: al cambiar el pedido (estado o precios) el formulario arranca de los datos nuevos.
+  return (
+    <Detalle
+      key={`${consulta.data.id}-${consulta.data.actualizado_en}`}
+      sub={consulta.data}
+      aviso={aviso}
+      setAviso={setAviso}
+    />
+  )
+}
+
+function Volver() {
+  return (
+    <Link to="/pedidos" className="mb-2 inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
+      <ArrowLeft className="size-4" aria-hidden="true" /> Pedidos
+    </Link>
+  )
+}
+
+// Precio que vale para el total: el acordado si existe; si no, el estándar.
+function vigente(acordado: string, estandar: number | null) {
+  return acordado !== '' ? Number(acordado) : estandar
+}
+
+function Detalle({
+  sub,
+  aviso,
+  setAviso,
+}: {
+  sub: SubpedidoPanel
+  aviso: string | null
+  setAviso: (a: string | null) => void
+}) {
+  const usuario = useUsuario()
+  const editarPrecios = useEditarPrecios(sub.id)
+  // Precios acordados como texto (solo dígitos) mientras se editan.
+  const inicial = Object.fromEntries(sub.items.map((i) => [i.id, i.precio_acordado?.toString() ?? '']))
+  const [precios, setPrecios] = useState<Record<number, string>>(inicial)
+  const [errorPrecios, setErrorPrecios] = useState<string | null>(null)
+
+  const cambiados = sub.items.filter((i) => precios[i.id] !== inicial[i.id])
+  let subtotal = 0
+  let iva = 0
+  let sinPrecio = 0
+  for (const it of sub.items) {
+    const p = vigente(precios[it.id], it.precio_estandar)
+    if (p === null) {
+      sinPrecio++
+      continue
+    }
+    subtotal += p * it.cantidad
+    iva += Math.round((p * it.iva_pct) / 100) * it.cantidad
+  }
+  const stockBajo = sub.items.filter((i) => i.stock_insuficiente).length
+
+  function guardarPrecios() {
+    setErrorPrecios(null)
+    editarPrecios.mutate(
+      cambiados.map((i) => ({ detalle_id: i.id, precio_acordado: precios[i.id] === '' ? null : Number(precios[i.id]) })),
+      {
+        onSuccess: () => setAviso('Precios guardados. La ferretería ya los ve.'),
+        onError: (e) => setErrorPrecios(e.message),
+      },
+    )
+  }
+
+  return (
+    <>
+      <Volver />
+      <PageHeader
+        titulo={`Pedido #${sub.pedido_id} · ${sub.cliente.razon_social}`}
+        icono={Inbox}
+        acciones={<EstadoPedidoInsignia estado={sub.estado} />}
+      />
+
+      <div className="mb-4 flex flex-col gap-2 empty:hidden">
+        {aviso && cambiados.length === 0 && <Alerta tipo="info">{aviso}</Alerta>}
+        {stockBajo > 0 && sub.precios_editables && (
+          <Alerta tipo="aviso">
+            {stockBajo === 1 ? 'Un producto pide' : `${stockBajo} productos piden`} más unidades de las que tienes en stock.
+            Puedes confirmar igual; revisa si alcanzas a despachar.
+          </Alerta>
+        )}
+        {sub.motivo_estado && (sub.estado === 'rechazado' || sub.estado === 'cancelado') && (
+          <Alerta tipo="info">
+            {sub.estado === 'cancelado' ? 'La ferretería lo canceló' : 'Lo rechazaste'}: {sub.motivo_estado}
+          </Alerta>
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
+        {/* min-w-0: sin esto, la tabla ancha estira la columna en celular. */}
+        <div className="flex min-w-0 flex-col gap-4">
+          <Tarjeta className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
+              <h2 className="text-sm font-semibold">Productos</h2>
+              {sub.precios_editables && (
+                <Boton onClick={guardarPrecios} cargando={editarPrecios.isPending} disabled={cambiados.length === 0}>
+                  Guardar precios
+                </Boton>
+              )}
+            </div>
+            {errorPrecios && (
+              <div className="px-4 pt-3">
+                <Alerta tipo="error">{errorPrecios}</Alerta>
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-zinc-50 text-xs text-zinc-600">
+                  <tr>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Producto</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Cantidad</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Precio estándar</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Precio acordado</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {sub.items.map((it) => {
+                    const p = vigente(precios[it.id], it.precio_estandar)
+                    return (
+                      <tr key={it.id}>
+                        <td className="px-4 py-3">
+                          <Link to={`/productos/${it.producto_id}`} className="font-medium text-zinc-900 hover:underline">
+                            {it.nombre}
+                          </Link>
+                          <p className="text-xs text-zinc-500">
+                            {it.sku} · IVA {it.iva_pct} %
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+                          {formatoMiles(it.cantidad)} <span className="text-xs text-zinc-500">{it.unidad_venta}</span>
+                          {it.stock_insuficiente && (
+                            <span className="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-red-700">
+                              <TriangleAlert className="size-3.5" aria-hidden="true" /> Stock: {formatoMiles(it.stock)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums text-zinc-600">
+                          {it.precio_estandar === null ? 'Se negocia' : formatoCOP(it.precio_estandar)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {sub.precios_editables ? (
+                            <label className="ml-auto flex w-32 items-center rounded-md border border-zinc-300 bg-white px-2 focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50">
+                              <span className="text-zinc-500">$</span>
+                              <input
+                                inputMode="numeric"
+                                value={precios[it.id] === '' ? '' : formatoMiles(Number(precios[it.id]))}
+                                onChange={(e) => {
+                                  setAviso(null)
+                                  setPrecios({ ...precios, [it.id]: e.target.value.replace(/\D/g, '').slice(0, 10) })
+                                }}
+                                placeholder={it.precio_estandar === null ? 'Precio' : formatoMiles(it.precio_estandar)}
+                                aria-label={`Precio acordado de ${it.nombre}, sin IVA`}
+                                className="w-full bg-transparent py-1.5 pl-1 text-right tabular-nums outline-none"
+                              />
+                            </label>
+                          ) : (
+                            <span className="tabular-nums">
+                              {it.precio_acordado === null ? '—' : formatoCOP(it.precio_acordado)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums font-medium">
+                          {p === null ? <span className="font-normal text-zinc-500">Sin precio</span> : formatoCOP(p * it.cantidad)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <dl className="flex flex-col items-end gap-1 border-t border-zinc-200 px-4 py-3 text-sm">
+              <div className="flex gap-6">
+                <dt className="text-zinc-600">Subtotal</dt>
+                <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal)}</dd>
+              </div>
+              <div className="flex gap-6">
+                <dt className="text-zinc-600">IVA</dt>
+                <dd className="w-28 text-right tabular-nums">{formatoCOP(iva)}</dd>
+              </div>
+              <div className="flex gap-6 font-semibold">
+                <dt>Total</dt>
+                <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal + iva)}</dd>
+              </div>
+              {sinPrecio > 0 && (
+                <p className="text-xs text-zinc-500">
+                  {sinPrecio === 1 ? '1 producto sin precio' : `${sinPrecio} productos sin precio`}: ponle el precio acordado
+                  para poder confirmar.
+                </p>
+              )}
+              {sub.precios_editables && (
+                <p className="text-xs text-zinc-500">
+                  Los precios son sin IVA. Si dejas el acordado vacío, al confirmar queda el precio estándar.
+                </p>
+              )}
+            </dl>
+          </Tarjeta>
+
+          <Tarjeta className="p-4">
+            <h2 className="mb-3 text-sm font-semibold">Historial</h2>
+            <ol className="flex flex-col gap-3 border-l-2 border-zinc-200 pl-4 text-sm">
+              {sub.eventos.map((e, i) => (
+                <li key={i}>
+                  <p>
+                    <span className="font-medium">{estados[e.estado_nuevo].texto}</span>
+                    {e.usuario && <span className="text-zinc-600"> · {e.usuario}</span>}
+                  </p>
+                  <p className="text-xs text-zinc-500">{formatoFechaHora(e.creado_en)}</p>
+                  {e.nota && <p className="mt-0.5 text-zinc-700">{e.nota}</p>}
+                </li>
+              ))}
+            </ol>
+          </Tarjeta>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
+          <Tarjeta className="p-4 text-sm">
+            <h2 className="mb-2 font-semibold">Ferretería</h2>
+            <p className="font-medium">{sub.cliente.razon_social}</p>
+            {sub.cliente.nit && <p className="text-zinc-600">NIT {sub.cliente.nit}</p>}
+            <p className="text-zinc-600">{sub.cliente.ciudad}</p>
+            {sub.cliente.email && <p className="truncate text-zinc-600">{sub.cliente.email}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a
+                href={`https://wa.me/${sub.cliente.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(
+                  `Hola, te escribo de ${sub.proveedor.nombre} por tu pedido #${sub.pedido_id} en S.T.A.R.`,
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 font-medium shadow-xs hover:bg-zinc-50"
+              >
+                <MessageCircle className="size-4" aria-hidden="true" /> WhatsApp
+              </a>
+              <a
+                href={`tel:${sub.cliente.telefono}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 font-medium shadow-xs hover:bg-zinc-50"
+              >
+                <Phone className="size-4" aria-hidden="true" /> {sub.cliente.telefono}
+              </a>
+            </div>
+          </Tarjeta>
+          <Tarjeta className="p-4 text-sm">
+            <h2 className="mb-2 font-semibold">Entrega</h2>
+            <p>{sub.direccion_entrega}</p>
+            {sub.notas && <p className="mt-2 whitespace-pre-line text-zinc-700">{sub.notas}</p>}
+            <dl className="mt-3 flex flex-col gap-1 border-t border-zinc-100 pt-3 text-xs text-zinc-600">
+              <div>Recibido el {formatoFechaHora(sub.creado_en)}</div>
+              {sub.operador && <div>Lo gestiona {sub.operador.nombre}</div>}
+              {usuario.proveedor_id === null && <div>Distribuidora: {sub.proveedor.nombre}</div>}
+            </dl>
+          </Tarjeta>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Acciones({
+  sub,
+  preciosSinGuardar,
+  setAviso,
+}: {
+  sub: SubpedidoPanel
+  preciosSinGuardar: boolean
+  setAviso: (a: string | null) => void
+}) {
+  const cambiar = useCambiarEstado(sub.id)
+  const [rechazando, setRechazando] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState<{ mensaje: string; campo?: string } | null>(null)
+
+  if (sub.transiciones.length === 0) return null
+
+  function ir(estado: EstadoPedido, conMotivo?: string) {
+    setError(null)
+    setAviso(null)
+    cambiar.mutate(
+      { estado, motivo: conMotivo },
+      {
+        onSuccess: () => setAviso(`Pedido ${estados[estado].texto.toLowerCase()}. La ferretería ya ve el cambio.`),
+        onError: (e) => setError({ mensaje: e.message, campo: esErrorApi(e) ? e.campo : undefined }),
+      },
+    )
+  }
+
+  const principales = sub.transiciones.filter((t) => t !== 'rechazado')
+  const puedeRechazar = sub.transiciones.includes('rechazado')
+
+  return (
+    <Tarjeta className="p-4">
+      <h2 className="mb-3 text-sm font-semibold">¿Qué sigue?</h2>
+      {error && !error.campo && (
+        <div className="mb-3">
+          <Alerta tipo="error">{error.mensaje}</Alerta>
+        </div>
+      )}
+      {preciosSinGuardar && (
+        <p className="mb-3 text-xs text-zinc-600">Guarda los precios antes de cambiar el estado.</p>
+      )}
+      {!rechazando ? (
+        <div className="flex flex-col gap-2">
+          {principales.map((t) => (
+            <Boton
+              key={t}
+              variante={t === 'en_negociacion' ? 'secundario' : 'primario'}
+              onClick={() => ir(t)}
+              disabled={preciosSinGuardar || cambiar.isPending}
+              className="w-full"
+            >
+              {estados[t].accion}
+            </Boton>
+          ))}
+          {puedeRechazar && (
+            <button
+              onClick={() => setRechazando(true)}
+              className="mt-1 text-sm font-medium text-red-700 hover:underline"
+            >
+              Rechazar pedido
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <AreaTexto
+            etiqueta="¿Por qué lo rechazas?"
+            ayuda="La ferretería verá este motivo."
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            maxLength={500}
+            rows={3}
+            error={error?.campo === 'motivo' ? error.mensaje : undefined}
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => ir('rechazado', motivo)}
+              disabled={cambiar.isPending}
+              className="rounded-lg bg-red-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+            >
+              {cambiar.isPending ? 'Un momento…' : 'Rechazar pedido'}
+            </button>
+            <Boton variante="texto" onClick={() => setRechazando(false)}>
+              Cancelar
+            </Boton>
+          </div>
+        </div>
+      )}
+    </Tarjeta>
+  )
+}

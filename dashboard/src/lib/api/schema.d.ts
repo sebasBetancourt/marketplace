@@ -746,6 +746,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pedidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bandeja de subpedidos (dashboard; permiso pedidos:ver)
+         * @description Una distribuidora ve solo los suyos; el superadmin y el operador sin distribuidora ven todos.
+         */
+        get: operations["bandejaPedidos"];
+        put?: never;
+        /**
+         * Enviar el carrito como pedido (ferretería; permiso pedidos:crear)
+         * @description Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy y vacía el carrito,
+         *     todo en una transacción. 409 productos_no_disponibles trae los ids que hay que quitar del carrito.
+         */
+        post: operations["crearPedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/mios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos de la ferretería de la sesión */
+        get: operations["listarMisPedidos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/mios/entrega": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datos de la ferretería para precargar la entrega */
+        get: operations["datosEntrega"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/mios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de un pedido de la ferretería */
+        get: operations["obtenerMiPedido"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/mios/subpedidos/{id}/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar un subpedido (solo pendiente o en negociación) */
+        post: operations["cancelarMiSubpedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de un subpedido en el dashboard (permiso pedidos:ver) */
+        get: operations["obtenerSubpedido"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambiar el estado de un subpedido (permiso pedidos:gestionar)
+         * @description pendiente → en_negociacion | confirmado | rechazado; en_negociacion → confirmado | rechazado; confirmado → entregado.
+         *     Rechazar exige motivo. Confirmar exige que todo tenga precio y fija el estándar como acordado donde no se negoció.
+         */
+        post: operations["cambiarEstadoSubpedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/precios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Poner el precio acordado (sin IVA) de los productos (solo pendiente o en negociación) */
+        put: operations["editarPreciosSubpedido"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -930,6 +1088,164 @@ export interface components {
         };
         Carrito: {
             items: components["schemas"]["ItemCarrito"][];
+        };
+        /** @enum {string} */
+        EstadoPedido: "pendiente" | "en_negociacion" | "confirmado" | "entregado" | "cancelado" | "rechazado" | "fallido";
+        EventoPedido: {
+            estado_anterior: null | components["schemas"]["EstadoPedido"];
+            estado_nuevo: components["schemas"]["EstadoPedido"];
+            nota: string | null;
+            usuario: string | null;
+            /** Format: date-time */
+            creado_en: string;
+        };
+        ProveedorPedido: {
+            slug: string;
+            nombre: string;
+            ciudad: string;
+            whatsapp: string | null;
+        };
+        SubpedidoResumen: {
+            /** Format: int64 */
+            id: number;
+            proveedor: components["schemas"]["ProveedorPedido"];
+            estado: components["schemas"]["EstadoPedido"];
+            /** Format: int64 */
+            productos: number;
+            /** Format: int64 */
+            unidades: number;
+        };
+        PedidoResumen: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            creado_en: string;
+            subpedidos: components["schemas"]["SubpedidoResumen"][];
+        };
+        ItemPedidoCliente: {
+            /** Format: int64 */
+            producto_id: number;
+            sku: string;
+            nombre: string;
+            unidad_venta: string;
+            cantidad: number;
+            /**
+             * Format: int64
+             * @description Unitario sin IVA. null = a convenir
+             */
+            precio: number | null;
+            /** @description true si es el precio acordado con la distribuidora */
+            acordado: boolean;
+            iva_pct: number;
+        };
+        SubpedidoCliente: components["schemas"]["SubpedidoResumen"] & {
+            motivo_estado: string | null;
+            /** Format: date-time */
+            actualizado_en: string;
+            puede_cancelar: boolean;
+            items: components["schemas"]["ItemPedidoCliente"][];
+            eventos: components["schemas"]["EventoPedido"][];
+        };
+        PedidoCliente: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            creado_en: string;
+            direccion_entrega: string;
+            notas: string | null;
+            subpedidos: components["schemas"]["SubpedidoCliente"][];
+        };
+        ReferenciaId: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+        };
+        FilaBandeja: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            pedido_id: number;
+            estado: components["schemas"]["EstadoPedido"];
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date-time */
+            actualizado_en: string;
+            proveedor: components["schemas"]["ReferenciaId"];
+            cliente: {
+                /** Format: int64 */
+                id: number;
+                razon_social: string;
+                ciudad: string;
+            };
+            /** Format: int64 */
+            productos: number;
+            /**
+             * Format: int64
+             * @description Con el precio acordado o, si no hay, el estándar
+             */
+            total_sin_iva: number;
+            /**
+             * Format: int64
+             * @description Productos sin ningún precio todavía
+             */
+            sin_precio: number;
+        };
+        Bandeja: {
+            items: components["schemas"]["FilaBandeja"][];
+            /** Format: int64 */
+            total: number;
+            pagina: number;
+            por_pagina: number;
+            /** @description Cantidad por estado (para las pestañas) */
+            por_estado: {
+                [key: string]: number;
+            };
+        };
+        ItemPedidoPanel: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            producto_id: number;
+            sku: string;
+            nombre: string;
+            unidad_venta: string;
+            cantidad: number;
+            /** Format: int64 */
+            precio_estandar: number | null;
+            /** Format: int64 */
+            precio_acordado: number | null;
+            iva_pct: number;
+            stock: number;
+            stock_insuficiente: boolean;
+        };
+        SubpedidoPanel: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            pedido_id: number;
+            estado: components["schemas"]["EstadoPedido"];
+            motivo_estado: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date-time */
+            actualizado_en: string;
+            direccion_entrega: string;
+            notas: string | null;
+            proveedor: components["schemas"]["ReferenciaId"];
+            operador: null | components["schemas"]["ReferenciaId"];
+            cliente: {
+                /** Format: int64 */
+                id: number;
+                razon_social: string;
+                nit: string | null;
+                ciudad: string;
+                telefono: string;
+                email: string | null;
+            };
+            items: components["schemas"]["ItemPedidoPanel"][];
+            eventos: components["schemas"]["EventoPedido"][];
+            transiciones: components["schemas"]["EstadoPedido"][];
+            precios_editables: boolean;
         };
         Categoria: {
             /** Format: int64 */
@@ -2253,6 +2569,262 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Carrito"];
+            422: components["responses"]["Error"];
+        };
+    };
+    bandejaPedidos: {
+        parameters: {
+            query?: {
+                estado?: components["schemas"]["EstadoPedido"];
+                /** @description Razón social de la ferretería */
+                q?: string;
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bandeja"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    crearPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    direccion_entrega: string;
+                    notas?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoCliente"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarMisPedidos: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PedidoResumen"][];
+                        /** Format: int64 */
+                        total: number;
+                        pagina: number;
+                        por_pagina: number;
+                    };
+                };
+            };
+        };
+    };
+    datosEntrega: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        razon_social: string;
+                        ciudad: string;
+                        direccion: string;
+                    };
+                };
+            };
+        };
+    };
+    obtenerMiPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoCliente"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    cancelarMiSubpedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    motivo?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cancelado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    obtenerSubpedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubpedidoPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    cambiarEstadoSubpedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    estado: components["schemas"]["EstadoPedido"];
+                    motivo?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description El subpedido actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubpedidoPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    editarPreciosSubpedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: int64 */
+                        detalle_id: number;
+                        /**
+                         * Format: int64
+                         * @description null = vuelve al precio estándar
+                         */
+                        precio_acordado: number | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description El subpedido actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubpedidoPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };

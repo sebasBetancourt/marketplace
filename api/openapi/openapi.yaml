@@ -805,6 +805,206 @@ paths:
         "200": { $ref: "#/components/responses/Carrito" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /pedidos:
+    post:
+      tags: [pedidos]
+      summary: Enviar el carrito como pedido (ferretería; permiso pedidos:crear)
+      description: |
+        Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy y vacía el carrito,
+        todo en una transacción. 409 productos_no_disponibles trae los ids que hay que quitar del carrito.
+      operationId: crearPedido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direccion_entrega]
+              properties:
+                direccion_entrega: { type: string, maxLength: 300 }
+                notas: { type: string, maxLength: 1000 }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoCliente" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    get:
+      tags: [pedidos]
+      summary: Bandeja de subpedidos (dashboard; permiso pedidos:ver)
+      description: Una distribuidora ve solo los suyos; el superadmin y el operador sin distribuidora ven todos.
+      operationId: bandejaPedidos
+      parameters:
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoPedido" } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social de la ferretería" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bandeja" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /pedidos/mios:
+    get:
+      tags: [pedidos]
+      summary: Pedidos de la ferretería de la sesión
+      operationId: listarMisPedidos
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, pagina, por_pagina]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PedidoResumen" } }
+                  total: { type: integer, format: int64 }
+                  pagina: { type: integer }
+                  por_pagina: { type: integer }
+
+  /pedidos/mios/entrega:
+    get:
+      tags: [pedidos]
+      summary: Datos de la ferretería para precargar la entrega
+      operationId: datosEntrega
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [razon_social, ciudad, direccion]
+                properties:
+                  razon_social: { type: string }
+                  ciudad: { type: string }
+                  direccion: { type: string }
+
+  /pedidos/mios/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [pedidos]
+      summary: Detalle de un pedido de la ferretería
+      operationId: obtenerMiPedido
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoCliente" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /pedidos/mios/subpedidos/{id}/cancelar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [pedidos]
+      summary: Cancelar un subpedido (solo pendiente o en negociación)
+      operationId: cancelarMiSubpedido
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        "204": { description: Cancelado }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [pedidos]
+      summary: Detalle de un subpedido en el dashboard (permiso pedidos:ver)
+      operationId: obtenerSubpedido
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubpedidoPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}/estado:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [pedidos]
+      summary: Cambiar el estado de un subpedido (permiso pedidos:gestionar)
+      description: |
+        pendiente → en_negociacion | confirmado | rechazado; en_negociacion → confirmado | rechazado; confirmado → entregado.
+        Rechazar exige motivo. Confirmar exige que todo tenga precio y fija el estándar como acordado donde no se negoció.
+      operationId: cambiarEstadoSubpedido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { $ref: "#/components/schemas/EstadoPedido" }
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: El subpedido actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubpedidoPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}/precios:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [pedidos]
+      summary: Poner el precio acordado (sin IVA) de los productos (solo pendiente o en negociación)
+      operationId: editarPreciosSubpedido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [detalle_id, precio_acordado]
+                    properties:
+                      detalle_id: { type: integer, format: int64 }
+                      precio_acordado: { type: [integer, "null"], format: int64, minimum: 0, description: "null = vuelve al precio estándar" }
+      responses:
+        "200":
+          description: El subpedido actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubpedidoPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -1039,6 +1239,174 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/ItemCarrito" }
+
+    EstadoPedido:
+      type: string
+      enum: [pendiente, en_negociacion, confirmado, entregado, cancelado, rechazado, fallido]
+
+    EventoPedido:
+      type: object
+      required: [estado_anterior, estado_nuevo, nota, usuario, creado_en]
+      properties:
+        estado_anterior:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/EstadoPedido"
+        estado_nuevo: { $ref: "#/components/schemas/EstadoPedido" }
+        nota: { type: [string, "null"] }
+        usuario: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+
+    ProveedorPedido:
+      type: object
+      required: [slug, nombre, ciudad, whatsapp]
+      properties:
+        slug: { type: string }
+        nombre: { type: string }
+        ciudad: { type: string }
+        whatsapp: { type: [string, "null"] }
+
+    SubpedidoResumen:
+      type: object
+      required: [id, proveedor, estado, productos, unidades]
+      properties:
+        id: { type: integer, format: int64 }
+        proveedor: { $ref: "#/components/schemas/ProveedorPedido" }
+        estado: { $ref: "#/components/schemas/EstadoPedido" }
+        productos: { type: integer, format: int64 }
+        unidades: { type: integer, format: int64 }
+
+    PedidoResumen:
+      type: object
+      required: [id, creado_en, subpedidos]
+      properties:
+        id: { type: integer, format: int64 }
+        creado_en: { type: string, format: date-time }
+        subpedidos: { type: array, items: { $ref: "#/components/schemas/SubpedidoResumen" } }
+
+    ItemPedidoCliente:
+      type: object
+      required: [producto_id, sku, nombre, unidad_venta, cantidad, precio, acordado, iva_pct]
+      properties:
+        producto_id: { type: integer, format: int64 }
+        sku: { type: string }
+        nombre: { type: string }
+        unidad_venta: { type: string }
+        cantidad: { type: integer }
+        precio: { type: [integer, "null"], format: int64, description: "Unitario sin IVA. null = a convenir" }
+        acordado: { type: boolean, description: "true si es el precio acordado con la distribuidora" }
+        iva_pct: { type: integer }
+
+    SubpedidoCliente:
+      allOf:
+        - { $ref: "#/components/schemas/SubpedidoResumen" }
+        - type: object
+          required: [motivo_estado, actualizado_en, puede_cancelar, items, eventos]
+          properties:
+            motivo_estado: { type: [string, "null"] }
+            actualizado_en: { type: string, format: date-time }
+            puede_cancelar: { type: boolean }
+            items: { type: array, items: { $ref: "#/components/schemas/ItemPedidoCliente" } }
+            eventos: { type: array, items: { $ref: "#/components/schemas/EventoPedido" } }
+
+    PedidoCliente:
+      type: object
+      required: [id, creado_en, direccion_entrega, notas, subpedidos]
+      properties:
+        id: { type: integer, format: int64 }
+        creado_en: { type: string, format: date-time }
+        direccion_entrega: { type: string }
+        notas: { type: [string, "null"] }
+        subpedidos: { type: array, items: { $ref: "#/components/schemas/SubpedidoCliente" } }
+
+    ReferenciaId:
+      type: object
+      required: [id, nombre]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+
+    FilaBandeja:
+      type: object
+      required: [id, pedido_id, estado, creado_en, actualizado_en, proveedor, cliente, productos, total_sin_iva, sin_precio]
+      properties:
+        id: { type: integer, format: int64 }
+        pedido_id: { type: integer, format: int64 }
+        estado: { $ref: "#/components/schemas/EstadoPedido" }
+        creado_en: { type: string, format: date-time }
+        actualizado_en: { type: string, format: date-time }
+        proveedor: { $ref: "#/components/schemas/ReferenciaId" }
+        cliente:
+          type: object
+          required: [id, razon_social, ciudad]
+          properties:
+            id: { type: integer, format: int64 }
+            razon_social: { type: string }
+            ciudad: { type: string }
+        productos: { type: integer, format: int64 }
+        total_sin_iva: { type: integer, format: int64, description: "Con el precio acordado o, si no hay, el estándar" }
+        sin_precio: { type: integer, format: int64, description: "Productos sin ningún precio todavía" }
+
+    Bandeja:
+      type: object
+      required: [items, total, pagina, por_pagina, por_estado]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FilaBandeja" } }
+        total: { type: integer, format: int64 }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
+        por_estado:
+          type: object
+          description: Cantidad por estado (para las pestañas)
+          additionalProperties: { type: integer, format: int64 }
+
+    ItemPedidoPanel:
+      type: object
+      required: [id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, precio_acordado, iva_pct, stock, stock_insuficiente]
+      properties:
+        id: { type: integer, format: int64 }
+        producto_id: { type: integer, format: int64 }
+        sku: { type: string }
+        nombre: { type: string }
+        unidad_venta: { type: string }
+        cantidad: { type: integer }
+        precio_estandar: { type: [integer, "null"], format: int64 }
+        precio_acordado: { type: [integer, "null"], format: int64 }
+        iva_pct: { type: integer }
+        stock: { type: integer }
+        stock_insuficiente: { type: boolean }
+
+    SubpedidoPanel:
+      type: object
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, operador, cliente, items, eventos, transiciones, precios_editables]
+      properties:
+        id: { type: integer, format: int64 }
+        pedido_id: { type: integer, format: int64 }
+        estado: { $ref: "#/components/schemas/EstadoPedido" }
+        motivo_estado: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        actualizado_en: { type: string, format: date-time }
+        direccion_entrega: { type: string }
+        notas: { type: [string, "null"] }
+        proveedor: { $ref: "#/components/schemas/ReferenciaId" }
+        operador:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReferenciaId"
+        cliente:
+          type: object
+          required: [id, razon_social, nit, ciudad, telefono, email]
+          properties:
+            id: { type: integer, format: int64 }
+            razon_social: { type: string }
+            nit: { type: [string, "null"] }
+            ciudad: { type: string }
+            telefono: { type: string }
+            email: { type: [string, "null"] }
+        items: { type: array, items: { $ref: "#/components/schemas/ItemPedidoPanel" } }
+        eventos: { type: array, items: { $ref: "#/components/schemas/EventoPedido" } }
+        transiciones: { type: array, items: { $ref: "#/components/schemas/EstadoPedido" } }
+        precios_editables: { type: boolean }
 
     Categoria:
       type: object

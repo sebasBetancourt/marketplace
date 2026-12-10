@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { Boton } from '@/components/ui/Boton'
 import { PantallaCentrada } from '@/components/PantallaCentrada'
 import { UsuarioContexto } from '@/features/auth/contexto'
-import { useSesion } from '@/features/auth/sesion'
+import { useLogout, useSesion } from '@/features/auth/sesion'
 
 // Protege las rutas del dashboard. Es solo experiencia de usuario: quien
 // realmente decide el acceso es la API en cada petición.
@@ -29,6 +29,11 @@ export function RequiereSesion() {
   if (!sesion.data) {
     return <Navigate to="/login" replace state={{ desde: location.pathname + location.search }} />
   }
+  // Una cuenta de ferretería compra en la tienda y no entra al dashboard (la API
+  // ya le niega todo). Pasa si las dos apps comparten cookies, como en local.
+  if (sesion.data.rol === 'cliente') {
+    return <CuentaDeTienda />
+  }
   if (sesion.data.debe_cambiar_password) {
     return <Navigate to="/cambiar-password" replace />
   }
@@ -36,5 +41,19 @@ export function RequiereSesion() {
     <UsuarioContexto.Provider value={sesion.data}>
       <Outlet />
     </UsuarioContexto.Provider>
+  )
+}
+
+function CuentaDeTienda() {
+  const logout = useLogout()
+  return (
+    <PantallaCentrada
+      titulo="Esta cuenta es de una ferretería"
+      subtitulo="Las ferreterías compran en la tienda. El dashboard es para las distribuidoras y su equipo."
+    >
+      <Boton onClick={() => logout.mutate()} cargando={logout.isPending} className="w-full">
+        Ingresar con otra cuenta
+      </Boton>
+    </PantallaCentrada>
   )
 }

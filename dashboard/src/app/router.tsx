@@ -8,6 +8,7 @@ import { ClientesPage } from '@/features/clientes/ClientesPage'
 import { SeguridadPage } from '@/features/cuenta/SeguridadPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { PedidosPage } from '@/features/pedidos/PedidosPage'
+import { SubpedidoPage } from '@/features/pedidos/SubpedidoPage'
 import { ProductoPage } from '@/features/productos/ProductoPage'
 import { ProductosPage } from '@/features/productos/ProductosPage'
 import { ProveedoresPage } from '@/features/proveedores/ProveedoresPage'
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'pedidos', element: <PedidosPage /> },
+          { path: 'pedidos/:id', element: <SubpedidoPage /> },
           { path: 'productos', element: <ProductosPage /> },
           { path: 'productos/:id', element: <ProductoPage /> },
           { path: 'stock', element: <StockPage /> },

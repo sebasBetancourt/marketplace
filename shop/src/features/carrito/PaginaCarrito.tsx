@@ -150,14 +150,17 @@ export function PaginaCarrito() {
                   <Alerta tipo="aviso">Quita los productos que ya no están disponibles para enviar tu pedido.</Alerta>
                 </div>
               )}
-              <button
-                type="button"
-                disabled
-                className="w-full cursor-not-allowed rounded-lg bg-marca px-5 py-3 text-sm font-bold text-marca-contraste opacity-60"
-              >
-                Enviar pedido
-              </button>
-              <p className="mt-2 text-center text-xs text-zinc-600">El envío del pedido estará disponible pronto.</p>
+              {noDisponibles === 0 && (
+                <Link
+                  href="/carrito/enviar"
+                  className="block rounded-lg bg-marca px-5 py-3 text-center text-sm font-bold text-marca-contraste hover:bg-marca-hover"
+                >
+                  Continuar con el pedido
+                </Link>
+              )}
+              <p className="mt-2 text-center text-xs text-zinc-600">
+                Cada proveedor recibe su parte y acuerda contigo el precio final.
+              </p>
             </>
           )}
         </div>

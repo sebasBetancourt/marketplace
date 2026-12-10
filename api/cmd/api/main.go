@@ -21,6 +21,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
 	"github.com/sebasBetancourt/marketplace/api/internal/config"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
+	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/telefono"
@@ -66,6 +67,7 @@ func run() error {
 	categoriasHandler := categorias.NuevoHandler(categorias.NuevoService(pool, audit), authHandler)
 	catalogoHandler := catalogo.NuevoHandler(catalogo.NuevoService(pool), authHandler)
 	carritoHandler := carrito.NuevoHandler(carrito.NuevoService(pool), authHandler)
+	pedidosHandler := pedidos.NuevoHandler(pedidos.NuevoService(pool, audit), authHandler)
 
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
@@ -74,6 +76,7 @@ func run() error {
 			Logger: logger, DB: pool, Auth: authHandler, Usuarios: usuariosHandler, Productos: productosHandler, Categorias: categoriasHandler,
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
+			Pedidos:  pedidosHandler,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
