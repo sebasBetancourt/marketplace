@@ -635,6 +635,82 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /catalogo/productos:
+    get:
+      tags: [catalogo]
+      summary: Catálogo público de la tienda (sin sesión)
+      description: |
+        Productos activos, no bloqueados y de distribuidoras no suspendidas. Nunca incluye el stock.
+        La respuesta es la misma para todos (se puede cachear): el precio solo viene cuando la distribuidora
+        lo hace público. Para los precios que dependen de la sesión, usar /catalogo/precios.
+      operationId: listarCatalogo
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Busca en nombre, marca y SKU; tolera errores de tipeo en el nombre" }
+        - { name: categoria, in: query, schema: { type: string }, description: "Slug. Una categoría principal incluye sus subcategorías. Un slug inexistente devuelve una lista vacía" }
+        - { name: proveedor, in: query, schema: { type: string }, description: "Slug de la distribuidora" }
+        - { name: orden, in: query, schema: { type: string, enum: [relevancia, recientes, nombre] }, description: "Por defecto: relevancia si hay q, si no recientes. No se ordena por precio (filtraría precios ocultos)" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 60, default: 24 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaCatalogo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /catalogo/productos/{proveedor}/{producto}:
+    get:
+      tags: [catalogo]
+      summary: Ficha pública de un producto (sin sesión, cacheable)
+      operationId: obtenerProductoCatalogo
+      parameters:
+        - { name: proveedor, in: path, required: true, schema: { type: string } }
+        - { name: producto, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FichaCatalogo" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /catalogo/proveedores/{slug}:
+    get:
+      tags: [catalogo]
+      summary: Datos públicos de una distribuidora verificada
+      operationId: obtenerProveedorCatalogo
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProveedorCatalogo" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /catalogo/precios:
+    get:
+      tags: [catalogo]
+      summary: Precios según la sesión de quien pregunta (no cachear)
+      description: |
+        Con sesión se ven también los precios de las distribuidoras que los muestran "solo a registrados".
+        Los ids que no existen o no están visibles se omiten. Respeta el orden pedido.
+      operationId: preciosCatalogo
+      parameters:
+        - { name: ids, in: query, required: true, schema: { type: string, example: "1,2,3" }, description: "Hasta 100 ids separados por coma" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PrecioItemCatalogo" }
+        "400": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -784,6 +860,75 @@ components:
       type: string
       enum: [activo, inactivo, bloqueado]
       description: "activo: visible en la tienda; inactivo: lo apagó la distribuidora; bloqueado: lo bloqueó el superadmin"
+
+    PrecioCatalogo:
+      type: object
+      required: [estado, valor, iva_pct, valor_con_iva]
+      properties:
+        estado:
+          type: string
+          enum: [visible, requiere_sesion, a_negociar]
+          description: "visible: hay valor; requiere_sesion: inicia sesión para verlo; a_negociar: la distribuidora no publica precio o se negocia"
+        valor: { type: [integer, "null"], format: int64, description: "COP sin IVA" }
+        iva_pct: { type: integer, enum: [0, 5, 19] }
+        valor_con_iva: { type: [integer, "null"], format: int64, description: "COP con IVA, redondeado al peso" }
+
+    PrecioItemCatalogo:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+        - { $ref: "#/components/schemas/PrecioCatalogo" }
+
+    ProveedorCatalogo:
+      type: object
+      required: [slug, nombre, ciudad]
+      properties:
+        slug: { type: string }
+        nombre: { type: string }
+        ciudad: { type: string }
+
+    ProductoCatalogo:
+      type: object
+      required: [id, slug, nombre, sku, marca, unidad_venta, categoria, proveedor, precio]
+      properties:
+        id: { type: integer, format: int64 }
+        slug: { type: string }
+        nombre: { type: string }
+        sku: { type: string }
+        marca: { type: [string, "null"] }
+        unidad_venta: { type: string }
+        categoria:
+          description: "null si no tiene o si su categoría está inactiva"
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [slug, nombre]
+              properties:
+                slug: { type: string }
+                nombre: { type: string }
+        proveedor: { $ref: "#/components/schemas/ProveedorCatalogo" }
+        precio: { $ref: "#/components/schemas/PrecioCatalogo" }
+
+    FichaCatalogo:
+      allOf:
+        - { $ref: "#/components/schemas/ProductoCatalogo" }
+        - type: object
+          required: [descripcion]
+          properties:
+            descripcion: { type: [string, "null"] }
+
+    PaginaCatalogo:
+      type: object
+      required: [items, total, pagina, por_pagina]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ProductoCatalogo" }
+        total: { type: integer, format: int64 }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
 
     Categoria:
       type: object

@@ -28,7 +28,7 @@ api/
 │   ├── clientes/            Ferreterías.
 │   ├── productos/           Catálogo de cada proveedor (crear, editar, bloquear).
 │   ├── categorias/          Categorías globales en dos niveles (las administra el superadmin).
-│   ├── catalogo/            Vista pública del catálogo para la tienda (pendiente).
+│   ├── catalogo/            Vista pública del catálogo para la tienda (sin stock; precio según la visibilidad).
 │   ├── carrito/             Carrito de clientes registrados.
 │   ├── pedidos/             Pedidos, subpedidos por proveedor, estados y eventos.
 │   ├── stock/               Movimientos de stock y avisos (solo para el panel).

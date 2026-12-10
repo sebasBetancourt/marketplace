@@ -587,6 +587,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalogo/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo público de la tienda (sin sesión)
+         * @description Productos activos, no bloqueados y de distribuidoras no suspendidas. Nunca incluye el stock.
+         *     La respuesta es la misma para todos (se puede cachear): el precio solo viene cuando la distribuidora
+         *     lo hace público. Para los precios que dependen de la sesión, usar /catalogo/precios.
+         */
+        get: operations["listarCatalogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalogo/productos/{proveedor}/{producto}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ficha pública de un producto (sin sesión, cacheable) */
+        get: operations["obtenerProductoCatalogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalogo/proveedores/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datos públicos de una distribuidora verificada */
+        get: operations["obtenerProveedorCatalogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalogo/precios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Precios según la sesión de quien pregunta (no cachear)
+         * @description Con sesión se ven también los precios de las distribuidoras que los muestran "solo a registrados".
+         *     Los ids que no existen o no están visibles se omiten. Respeta el orden pedido.
+         */
+        get: operations["preciosCatalogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -709,6 +786,60 @@ export interface components {
          * @enum {string}
          */
         EstadoProducto: "activo" | "inactivo" | "bloqueado";
+        PrecioCatalogo: {
+            /**
+             * @description visible: hay valor; requiere_sesion: inicia sesión para verlo; a_negociar: la distribuidora no publica precio o se negocia
+             * @enum {string}
+             */
+            estado: "visible" | "requiere_sesion" | "a_negociar";
+            /**
+             * Format: int64
+             * @description COP sin IVA
+             */
+            valor: number | null;
+            /** @enum {integer} */
+            iva_pct: 0 | 5 | 19;
+            /**
+             * Format: int64
+             * @description COP con IVA, redondeado al peso
+             */
+            valor_con_iva: number | null;
+        };
+        PrecioItemCatalogo: {
+            /** Format: int64 */
+            id: number;
+        } & components["schemas"]["PrecioCatalogo"];
+        ProveedorCatalogo: {
+            slug: string;
+            nombre: string;
+            ciudad: string;
+        };
+        ProductoCatalogo: {
+            /** Format: int64 */
+            id: number;
+            slug: string;
+            nombre: string;
+            sku: string;
+            marca: string | null;
+            unidad_venta: string;
+            /** @description null si no tiene o si su categoría está inactiva */
+            categoria: null | {
+                slug: string;
+                nombre: string;
+            };
+            proveedor: components["schemas"]["ProveedorCatalogo"];
+            precio: components["schemas"]["PrecioCatalogo"];
+        };
+        FichaCatalogo: components["schemas"]["ProductoCatalogo"] & {
+            descripcion: string | null;
+        };
+        PaginaCatalogo: {
+            items: components["schemas"]["ProductoCatalogo"][];
+            /** Format: int64 */
+            total: number;
+            pagina: number;
+            por_pagina: number;
+        };
         Categoria: {
             /** Format: int64 */
             id: number;
@@ -1807,6 +1938,110 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listarCatalogo: {
+        parameters: {
+            query?: {
+                /** @description Busca en nombre, marca y SKU; tolera errores de tipeo en el nombre */
+                q?: string;
+                /** @description Slug. Una categoría principal incluye sus subcategorías. Un slug inexistente devuelve una lista vacía */
+                categoria?: string;
+                /** @description Slug de la distribuidora */
+                proveedor?: string;
+                /** @description Por defecto: relevancia si hay q, si no recientes. No se ordena por precio (filtraría precios ocultos) */
+                orden?: "relevancia" | "recientes" | "nombre";
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCatalogo"];
+                };
+            };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerProductoCatalogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proveedor: string;
+                producto: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FichaCatalogo"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    obtenerProveedorCatalogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProveedorCatalogo"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    preciosCatalogo: {
+        parameters: {
+            query: {
+                /** @description Hasta 100 ids separados por coma */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioItemCatalogo"][];
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
 }

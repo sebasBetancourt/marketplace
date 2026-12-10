@@ -72,6 +72,10 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - Bandeja de pedidos: ver, cambiar estado, poner el precio acordado y ver el aviso de stock.
 
 **Tienda (Next.js)**
+- ✅ API pública del catálogo (`/catalogo/*`): lista con búsqueda (tolera errores de tipeo), filtro por categoría
+  (incluye subcategorías) y por distribuidora, ficha y datos de la distribuidora. Nunca devuelve el stock. La lista y
+  la ficha son iguales para todos y se pueden cachear; los precios "solo registrados" se piden aparte en
+  `/catalogo/precios`, que depende de la sesión. Falta conectarla en la tienda.
 - Catálogo por categorías, búsqueda y página de producto, con o sin precio según el proveedor.
 - Carrito en la base de datos para clientes registrados y en localStorage para anónimos (se une al iniciar sesión).
 - Envío del pedido, solo con sesión iniciada. Si es anónimo, se le pide crear la cuenta.
