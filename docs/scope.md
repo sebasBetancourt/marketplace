@@ -75,7 +75,11 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - ✅ API pública del catálogo (`/catalogo/*`): lista con búsqueda (tolera errores de tipeo), filtro por categoría
   (incluye subcategorías) y por distribuidora, ficha y datos de la distribuidora. Nunca devuelve el stock. La lista y
   la ficha son iguales para todos y se pueden cachear; los precios "solo registrados" se piden aparte en
-  `/catalogo/precios`, que depende de la sesión. Falta conectarla en la tienda.
+  `/catalogo/precios`, que depende de la sesión.
+- ✅ Tienda conectada al catálogo: portada (lo más nuevo), catálogo, categorías, búsqueda y página de cada proveedor
+  con tarjetas y paginación; ficha de producto con caja de compra y características. El precio se ve según la
+  visibilidad de la distribuidora ("Ingresa para ver el precio" o "Precio a convenir"). Pendientes: fotos y carrito
+  (el botón dice "disponible pronto").
 - Catálogo por categorías, búsqueda y página de producto, con o sin precio según el proveedor.
 - Carrito en la base de datos para clientes registrados y en localStorage para anónimos (se une al iniciar sesión).
 - Envío del pedido, solo con sesión iniciada. Si es anónimo, se le pide crear la cuenta.

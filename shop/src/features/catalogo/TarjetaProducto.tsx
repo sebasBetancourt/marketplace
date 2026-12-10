@@ -1,0 +1,28 @@
+import { Package } from "lucide-react";
+import Link from "next/link";
+import { Precio } from "@/features/catalogo/Precio";
+import { urlProducto, type ProductoCatalogo } from "@/lib/catalogo";
+
+// Tarjeta de producto (docs/diseno.md): imagen, nombre en dos líneas,
+// proveedor y precio según la visibilidad.
+export function TarjetaProducto({ producto: p }: { producto: ProductoCatalogo }) {
+  const url = urlProducto(p);
+  return (
+    <article className="flex h-full flex-col rounded-lg border border-zinc-200 bg-white p-3 transition hover:shadow-md">
+      <Link href={url} className="group flex flex-1 flex-col">
+        {/* Las fotos llegan cuando haya almacenamiento de imágenes. */}
+        <div className="mb-3 flex aspect-square items-center justify-center rounded-md bg-zinc-50" aria-hidden="true">
+          <Package className="size-12 text-zinc-300" strokeWidth={1.25} />
+        </div>
+        <h3 className="line-clamp-2 text-sm font-semibold text-zinc-900 group-hover:underline">{p.nombre}</h3>
+        <p className="mt-1 truncate text-xs text-zinc-600">
+          {p.marca ? `${p.marca} · ` : ""}
+          {p.proveedor.nombre}
+        </p>
+      </Link>
+      <div className="mt-3">
+        <Precio id={p.id} precio={p.precio} desde={url} />
+      </div>
+    </article>
+  );
+}

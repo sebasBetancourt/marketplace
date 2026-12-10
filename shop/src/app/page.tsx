@@ -4,6 +4,8 @@ import { EstadoVacio } from "@/components/EstadoVacio";
 import { PildorasCategorias } from "@/components/PildorasCategorias";
 import { Seccion } from "@/components/Seccion";
 import { SegunSesion } from "@/components/SegunSesion";
+import { GrillaProductos } from "@/features/catalogo/GrillaProductos";
+import { listarCatalogo, type ProductoCatalogo } from "@/lib/catalogo";
 import { obtenerCategorias } from "@/lib/categorias";
 
 // Beneficios tomados del catálogo de S.T.A.R.
@@ -15,6 +17,7 @@ const beneficios: { icono: LucideIcon; titulo: string; texto: string }[] = [
 
 export default async function InicioPage() {
   const hayCategorias = (await obtenerCategorias()).length > 0;
+  const recientes = await productosRecientes();
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,25 +67,31 @@ export default async function InicioPage() {
         </Seccion>
       )}
 
-      <Seccion titulo="Productos destacados">
-        <SegunSesion
-          sinSesion={
-            <EstadoVacio
-              icono={PackageSearch}
-              titulo="Muy pronto verás aquí los productos"
-              descripcion="Los proveedores están cargando sus catálogos. Crea tu cuenta para pedir apenas estén publicados."
-              accion={{ href: "/registro", texto: "Crear mi cuenta" }}
-            />
-          }
-          conSesion={
-            <EstadoVacio
-              icono={PackageSearch}
-              titulo="Muy pronto verás aquí los productos"
-              descripcion="Los proveedores están cargando sus catálogos. Ya tienes tu cuenta lista: podrás pedir apenas estén publicados."
-            />
-          }
-        />
-      </Seccion>
+      {recientes.length > 0 ? (
+        <Seccion titulo="Lo más nuevo del catálogo" verMas={{ href: "/productos", texto: "Ver todo" }}>
+          <GrillaProductos productos={recientes} fila />
+        </Seccion>
+      ) : (
+        <Seccion titulo="Productos destacados">
+          <SegunSesion
+            sinSesion={
+              <EstadoVacio
+                icono={PackageSearch}
+                titulo="Muy pronto verás aquí los productos"
+                descripcion="Los proveedores están cargando sus catálogos. Crea tu cuenta para pedir apenas estén publicados."
+                accion={{ href: "/registro", texto: "Crear mi cuenta" }}
+              />
+            }
+            conSesion={
+              <EstadoVacio
+                icono={PackageSearch}
+                titulo="Muy pronto verás aquí los productos"
+                descripcion="Los proveedores están cargando sus catálogos. Ya tienes tu cuenta lista: podrás pedir apenas estén publicados."
+              />
+            }
+          />
+        </Seccion>
+      )}
 
       <section className="grid gap-4 rounded-xl bg-marca p-6 text-marca-contraste sm:grid-cols-3">
         {beneficios.map(({ icono: Icono, titulo, texto }) => (
@@ -97,4 +106,14 @@ export default async function InicioPage() {
       </section>
     </div>
   );
+}
+
+// En la portada, si la API no responde, se muestra el estado vacío en lugar de un error.
+async function productosRecientes(): Promise<ProductoCatalogo[]> {
+  try {
+    return (await listarCatalogo({ orden: "recientes", porPagina: 12 })).items;
+  } catch (e) {
+    console.error("No se pudieron cargar los productos de la portada", e);
+    return [];
+  }
 }

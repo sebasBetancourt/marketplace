@@ -8,6 +8,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { Pildora } from "@/components/Pildora";
 import { PildorasCategorias } from "@/components/PildorasCategorias";
 import { Seccion } from "@/components/Seccion";
+import { CargandoProductos } from "@/features/catalogo/CargandoProductos";
+import { ResultadosCatalogo } from "@/features/catalogo/ResultadosCatalogo";
+import { paginaDesde } from "@/lib/catalogo";
 import { obtenerCategorias, subcategorias, type Categoria } from "@/lib/categorias";
 
 type Ruta = PageProps<"/categorias/[slug]">;
@@ -33,15 +36,15 @@ export async function generateMetadata({ params }: Ruta): Promise<Metadata> {
   };
 }
 
-export default function CategoriaPage({ params }: Ruta) {
+export default function CategoriaPage({ params, searchParams }: Ruta) {
   return (
     <Suspense fallback={<PageHeader titulo="Cargando categoría…" />}>
-      <ContenidoCategoria params={params} />
+      <ContenidoCategoria params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ContenidoCategoria({ params }: Pick<Ruta, "params">) {
+async function ContenidoCategoria({ params, searchParams }: Ruta) {
   const { slug } = await params;
   const encontrada = await buscar(slug);
   // Una categoría inexistente o desactivada responde "no encontrada".
@@ -74,13 +77,31 @@ async function ContenidoCategoria({ params }: Pick<Ruta, "params">) {
             ))}
           </div>
         )}
+        <div className="mt-4">
+          {/* Una categoría principal incluye los productos de sus subcategorías. */}
+          <Suspense fallback={<CargandoProductos />}>
+            <ListaCategoria slug={categoria.slug} nombre={categoria.nombre} searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </Seccion>
+    </>
+  );
+}
+
+async function ListaCategoria({ slug, nombre, searchParams }: { slug: string; nombre: string } & Pick<Ruta, "searchParams">) {
+  const { pagina } = await searchParams;
+  return (
+    <ResultadosCatalogo
+      filtro={{ categoria: slug, pagina: paginaDesde(pagina) }}
+      ruta={`/categorias/${slug}`}
+      vacio={
         <EstadoVacio
           icono={PackageSearch}
-          titulo={`Aún no hay productos en ${categoria.nombre}`}
+          titulo={`Aún no hay productos en ${nombre}`}
           descripcion="Los proveedores están cargando sus catálogos. Mientras tanto, revisa otras categorías."
           accion={{ href: "/productos", texto: "Ver todo el catálogo" }}
         />
-      </Seccion>
-    </>
+      }
+    />
   );
 }
