@@ -1,0 +1,81 @@
+-- Filtros opcionales: un NULL no filtra. El proveedor siempre filtra por su
+-- proveedor_id (lo fuerza el servicio, no el cliente).
+-- estado: 'activo' (visible si el proveedor no está suspendido), 'inactivo'
+-- (lo apagó el proveedor) o 'bloqueado' (lo bloqueó el superadmin).
+-- name: ListarProductos :many
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
+       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
+       p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id
+LEFT JOIN categorias c ON c.id = p.categoria_id
+WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id'))
+  AND (sqlc.narg('estado')::text IS NULL
+       OR (sqlc.narg('estado') = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
+       OR (sqlc.narg('estado') = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
+       OR (sqlc.narg('estado') = 'bloqueado' AND p.bloqueado_en IS NOT NULL))
+  AND (sqlc.narg('busqueda')::text IS NULL
+       OR p.nombre ILIKE '%' || sqlc.narg('busqueda') || '%'
+       OR p.sku ILIKE '%' || sqlc.narg('busqueda') || '%'
+       OR p.marca ILIKE '%' || sqlc.narg('busqueda') || '%')
+ORDER BY p.actualizado_en DESC, p.id DESC
+LIMIT @limite OFFSET @desplazamiento;
+
+-- name: ContarProductos :one
+SELECT count(*)
+FROM productos p
+WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id'))
+  AND (sqlc.narg('estado')::text IS NULL
+       OR (sqlc.narg('estado') = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
+       OR (sqlc.narg('estado') = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
+       OR (sqlc.narg('estado') = 'bloqueado' AND p.bloqueado_en IS NOT NULL))
+  AND (sqlc.narg('busqueda')::text IS NULL
+       OR p.nombre ILIKE '%' || sqlc.narg('busqueda') || '%'
+       OR p.sku ILIKE '%' || sqlc.narg('busqueda') || '%'
+       OR p.marca ILIKE '%' || sqlc.narg('busqueda') || '%');
+
+-- name: ObtenerProducto :one
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
+       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
+       p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id
+LEFT JOIN categorias c ON c.id = p.categoria_id
+WHERE p.id = @id;
+
+-- name: CrearProducto :one
+INSERT INTO productos (proveedor_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
+VALUES (@proveedor_id, @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @precio, @iva_pct, @stock, @activo)
+RETURNING id;
+
+-- El slug no cambia al editar: es la URL pública y la que usan las pautas.
+-- name: ActualizarProducto :exec
+UPDATE productos
+SET categoria_id = @categoria_id, sku = @sku, nombre = @nombre, descripcion = @descripcion, marca = @marca,
+    unidad_venta = @unidad_venta, precio = @precio, iva_pct = @iva_pct, activo = @activo, actualizado_en = now()
+WHERE id = @id;
+
+-- name: BloquearProducto :exec
+UPDATE productos
+SET bloqueado_en = now(), bloqueado_por = @bloqueado_por, motivo_bloqueo = @motivo, actualizado_en = now()
+WHERE id = @id;
+
+-- name: DesbloquearProducto :exec
+UPDATE productos
+SET bloqueado_en = NULL, bloqueado_por = NULL, motivo_bloqueo = NULL, actualizado_en = now()
+WHERE id = @id;
+
+-- name: ExisteSlugProducto :one
+SELECT EXISTS (SELECT 1 FROM productos WHERE proveedor_id = @proveedor_id AND slug = @slug);
+
+-- name: RegistrarMovimientoStock :exec
+INSERT INTO movimientos_stock (producto_id, cantidad, motivo, pedido_proveedor_id, usuario_id, nota)
+VALUES (@producto_id, @cantidad, @motivo, @pedido_proveedor_id, @usuario_id, @nota);
+
+-- name: ListarCategorias :many
+SELECT id, nombre, slug, padre_id
+FROM categorias
+WHERE activa
+ORDER BY orden, nombre;

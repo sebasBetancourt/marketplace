@@ -1,6 +1,9 @@
-import { ChevronDown, CircleUserRound, Search, ShoppingCart } from "lucide-react";
+import { ChevronDown, Search, ShoppingCart } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
+import { CuentaHeader, EnlaceIngresar } from "@/components/CuentaHeader";
 import { Logo } from "@/components/Logo";
+import { SegunSesion } from "@/components/SegunSesion";
 
 // Encabezado de la tienda: franja de aviso, barra principal con buscador
 // grande y fila de navegación en píldoras.
@@ -9,9 +12,13 @@ export function Header() {
     <header className="bg-tinta text-white">
       <p className="border-b border-white/10 px-4 py-1.5 text-center text-xs text-zinc-300">
         <strong className="text-white">Catálogo mayorista para ferreterías</strong> de Pasto y Nariño.{" "}
-        <Link href="/registro" className="font-semibold text-marca hover:underline">
-          Crea tu cuenta
-        </Link>
+        <SegunSesion
+          sinSesion={
+            <Link href="/registro" className="font-semibold text-marca hover:underline">
+              Crea tu cuenta
+            </Link>
+          }
+        />
       </p>
 
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:gap-6">
@@ -42,13 +49,9 @@ export function Header() {
         </form>
 
         <nav className="flex shrink-0 items-center gap-4 sm:gap-6" aria-label="Cuenta">
-          <Link href="/ingresar" className="flex items-center gap-2 hover:text-marca">
-            <CircleUserRound className="size-6" aria-hidden="true" />
-            <span className="hidden text-sm leading-tight lg:block">
-              <span className="block text-zinc-300">Mi cuenta</span>
-              <span className="font-semibold">Ingresar</span>
-            </span>
-          </Link>
+          <Suspense fallback={<EnlaceIngresar />}>
+            <CuentaHeader />
+          </Suspense>
           <Link href="/carrito" className="hover:text-marca" aria-label="Carrito">
             <ShoppingCart className="size-6" />
           </Link>

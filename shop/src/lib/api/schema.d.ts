@@ -97,6 +97,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/registro-proveedor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una distribuidora (proveedor) desde la tienda
+         * @description Crea la distribuidora y su primer usuario (rol proveedor) en una sola transacción. Publica sin
+         *     aprobación previa; el superadmin la puede suspender. NO inicia sesión: el proveedor ingresa
+         *     después por el dashboard. Exige autorizar el tratamiento de datos (Ley 1581).
+         */
+        post: operations["registroProveedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -432,6 +454,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categorías activas (pública, sin sesión). Es la navegación de la tienda. */
+        get: operations["listarCategorias"];
+        put?: never;
+        /** Crear una categoría o subcategoría (permiso categorias:administrar) */
+        post: operations["crearCategoria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/todas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todas las categorías, también inactivas, con su número de productos (permiso categorias:administrar) */
+        get: operations["listarCategoriasAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar nombre, categoría principal y si está activa. El slug no cambia. */
+        put: operations["editarCategoria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar productos (proveedor solo los suyos; superadmin todos) */
+        get: operations["listarProductos"];
+        put?: never;
+        /**
+         * Crear un producto en el catálogo de la distribuidora de la sesión
+         * @description Solo el rol proveedor. El stock inicial queda registrado como movimiento de ingreso.
+         */
+        post: operations["crearProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/productos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Ver un producto (404 si no es de tu distribuidora) */
+        get: operations["obtenerProducto"];
+        /** Editar un producto (solo su distribuidora). El slug no cambia. */
+        put: operations["editarProducto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/productos/{id}/bloquear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bloquear un producto (permiso productos:bloquear). La distribuidora no puede quitarlo. */
+        post: operations["bloquearProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/productos/{id}/desbloquear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quitar el bloqueo (permiso productos:bloquear) */
+        post: operations["desbloquearProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -530,6 +685,115 @@ export interface components {
             password: string;
             /** @description Autorización de tratamiento de datos (Ley 1581) */
             acepta_datos: boolean;
+        };
+        RegistroProveedorRequest: {
+            /** @description Nombre comercial de la distribuidora */
+            nombre: string;
+            nit?: string;
+            ciudad: string;
+            direccion?: string;
+            /** @description Si se omite, se usa el celular */
+            whatsapp?: string;
+            /** @description Quien administra la cuenta */
+            persona: string;
+            /** @description Email o celular: al menos uno */
+            email?: string;
+            celular?: string;
+            /** Format: password */
+            password: string;
+            /** @description Autorización de tratamiento de datos (Ley 1581) */
+            acepta_datos: boolean;
+        };
+        /**
+         * @description activo: visible en la tienda; inactivo: lo apagó la distribuidora; bloqueado: lo bloqueó el superadmin
+         * @enum {string}
+         */
+        EstadoProducto: "activo" | "inactivo" | "bloqueado";
+        Categoria: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            slug: string;
+            /**
+             * Format: int64
+             * @description null = categoría principal
+             */
+            padre_id: number | null;
+            activa: boolean;
+            /**
+             * Format: int64
+             * @description Solo se calcula en /categorias/todas; en la lista pública es 0
+             */
+            productos: number;
+        };
+        DatosCategoria: {
+            nombre: string;
+            /**
+             * Format: int64
+             * @description Para subcategorías. Solo dos niveles.
+             */
+            padre_id?: number | null;
+            /** @description Al crear se ignora: nace activa */
+            activa?: boolean;
+        };
+        DatosProducto: {
+            nombre: string;
+            /** @description Código interno o referencia del fabricante. Único por distribuidora. */
+            sku: string;
+            descripcion?: string;
+            marca?: string;
+            /** @description unidad, caja, paquete, metro… Por defecto: unidad */
+            unidad_venta?: string;
+            /** Format: int64 */
+            categoria_id?: number | null;
+            /**
+             * Format: int64
+             * @description COP sin IVA. null = sin precio (se negocia)
+             */
+            precio?: number | null;
+            /** @enum {integer} */
+            iva_pct: 0 | 5 | 19;
+            activo: boolean;
+        };
+        CrearProductoRequest: components["schemas"]["DatosProducto"] & {
+            /** @default 0 */
+            stock_inicial: number;
+        };
+        Producto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            proveedor_id: number;
+            proveedor_nombre: string;
+            /** Format: int64 */
+            categoria_id: number | null;
+            categoria_nombre: string | null;
+            sku: string;
+            nombre: string;
+            slug?: string;
+            descripcion: string | null;
+            marca: string | null;
+            unidad_venta: string;
+            /** Format: int64 */
+            precio: number | null;
+            iva_pct: number;
+            stock: number;
+            activo: boolean;
+            estado: components["schemas"]["EstadoProducto"];
+            /** Format: date-time */
+            bloqueado_en: string | null;
+            motivo_bloqueo: string | null;
+            /** Format: date-time */
+            creado_en?: string;
+            /** Format: date-time */
+            actualizado_en: string;
+        };
+        PaginaProductos: {
+            items: components["schemas"]["Producto"][];
+            /** Format: int64 */
+            total: number;
+            pagina: number;
+            por_pagina: number;
         };
         RolInfo: {
             rol: components["schemas"]["Rol"];
@@ -764,6 +1028,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Bloqueado"];
+        };
+    };
+    registroProveedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistroProveedorRequest"];
+            };
+        };
+        responses: {
+            /** @description Distribuidora registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        usuario: components["schemas"]["Usuario"];
+                    };
                 };
             };
             400: components["responses"]["Error"];
@@ -1251,6 +1544,268 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Error"];
+        };
+    };
+    listarCategorias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"][];
+                };
+            };
+        };
+    };
+    crearCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosCategoria"];
+            };
+        };
+        responses: {
+            /** @description Creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarCategoriasAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"][];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    editarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosCategoria"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarProductos: {
+        parameters: {
+            query?: {
+                /** @description Busca en nombre, SKU y marca */
+                q?: string;
+                estado?: components["schemas"]["EstadoProducto"];
+                categoria_id?: number;
+                /** @description Solo superadmin */
+                proveedor_id?: number;
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaProductos"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    crearProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearProductoRequest"];
+            };
+        };
+        responses: {
+            /** @description Creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    editarProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosProducto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    bloquearProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    desbloquearProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Producto"];
+                };
+            };
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

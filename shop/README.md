@@ -39,6 +39,28 @@ Las carpetas entre paréntesis son *route groups*: organizan el código pero no 
   nuevo (imágenes, analítica) se agrega a la CSP. Ver `docs/seguridad.md`.
 - Los tipos de la API no se escriben a mano: `pnpm gen:api` cuando cambie `api/openapi/openapi.yaml`.
 
+## Categorías
+
+- Vienen de la API (`GET /categorias`, pública) con `obtenerCategorias()` en `src/lib/categorias.ts`.
+- Se piden **desde el servidor de Next y se cachean** con `'use cache'` + `cacheLife("minutes")`: como mucho una
+  consulta por minuto a la API. Una categoría nueva o desactivada en el dashboard se refleja en la tienda en ~1 minuto.
+  Tienen el tag `categorias` por si más adelante se quiere invalidar al instante (`revalidateTag`).
+- Si la API no responde, la navegación por categorías no se muestra y el resto de la tienda sigue funcionando.
+- `/categorias/<slug>` muestra la categoría con sus subcategorías en píldoras; una inexistente o inactiva responde
+  "no encontrada". El título de la página es el nombre real (SEO).
+
+## Sesión
+
+- **Ingreso** (`/ingresar`) con email o celular, canal `tienda`, y segundo paso con código si la cuenta tiene 2FA.
+  **Registro** (`/registro`) de la ferretería y su usuario. Los dos son componentes de cliente en `src/features/auth/`.
+- **La sesión se consulta desde el navegador** (`SesionProvider` en `src/lib/sesion.tsx`, que pide `/api/auth/me`),
+  **no desde el servidor de Next**. Si se consultara desde el servidor, la API vería todas las peticiones con la IP de
+  Next y los límites por IP bloquearían a todas las ferreterías juntas.
+- `useSesion()` da el usuario; `SegunSesion` muestra una cosa a visitantes y otra a quien tiene sesión (por ejemplo,
+  "Registrar mi ferretería" solo a visitantes).
+- Después de ingresar se vuelve a `?desde=`, validado con `destinoSeguro` (`src/lib/destino.ts`): solo rutas
+  internas, para que nadie arme un enlace de login que lleve a un sitio falso.
+
 ## Correr en local
 
 ```bash

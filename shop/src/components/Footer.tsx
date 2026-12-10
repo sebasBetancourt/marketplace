@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { SegunSesion } from "@/components/SegunSesion";
+import { urlLoginDashboard } from "@/lib/urls";
 
 export function Footer() {
   return (
     <footer className="bg-tinta text-zinc-400">
       <div className="h-1 bg-marca" aria-hidden="true" />
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm sm:grid-cols-3">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <div className="flex items-center gap-2.5 text-white">
             <Logo tamano={36} />
@@ -21,9 +23,20 @@ export function Footer() {
         </nav>
         <nav aria-label="Cuenta" className="flex flex-col gap-2">
           <p className="font-semibold text-white">Tu cuenta</p>
-          <Link href="/ingresar" className="hover:text-white">Ingresar</Link>
-          <Link href="/registro" className="hover:text-white">Registrar mi ferretería</Link>
+          <SegunSesion
+            sinSesion={
+              <>
+                <Link href="/ingresar" className="hover:text-white">Ingresar</Link>
+                <Link href="/registro" className="hover:text-white">Crear una cuenta</Link>
+              </>
+            }
+          />
           <Link href="/mis-pedidos" className="hover:text-white">Mis pedidos</Link>
+        </nav>
+        <nav aria-label="Proveedores" className="flex flex-col gap-2">
+          <p className="font-semibold text-white">¿Eres proveedor?</p>
+          <Link href="/registro?tipo=vender" className="hover:text-white">Vende en S.T.A.R</Link>
+          <a href={urlLoginDashboard} className="hover:text-white">Panel de proveedores</a>
         </nav>
       </div>
       <p className="border-t border-white/10 py-4 text-center font-titulo text-xs tracking-widest text-zinc-300 uppercase">

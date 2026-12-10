@@ -1,9 +1,10 @@
 import { BadgeCheck, Headset, PackageSearch, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { EstadoVacio } from "@/components/EstadoVacio";
-import { Pildora } from "@/components/Pildora";
+import { PildorasCategorias } from "@/components/PildorasCategorias";
 import { Seccion } from "@/components/Seccion";
-import { categoriasProvisionales } from "@/lib/categorias";
+import { SegunSesion } from "@/components/SegunSesion";
+import { obtenerCategorias } from "@/lib/categorias";
 
 // Beneficios tomados del catálogo de S.T.A.R.
 const beneficios: { icono: LucideIcon; titulo: string; texto: string }[] = [
@@ -12,7 +13,9 @@ const beneficios: { icono: LucideIcon; titulo: string; texto: string }[] = [
   { icono: Headset, titulo: "Asesoría", texto: "Te ayudamos a encontrar lo que necesitas." },
 ];
 
-export default function InicioPage() {
+export default async function InicioPage() {
+  const hayCategorias = (await obtenerCategorias()).length > 0;
+
   return (
     <div className="flex flex-col gap-6">
       <section className="relative overflow-hidden rounded-xl bg-tinta px-6 py-12 text-white sm:px-10">
@@ -34,29 +37,50 @@ export default function InicioPage() {
           >
             Ver catálogo
           </Link>
-          <Link
-            href="/registro"
-            className="rounded-lg border border-white/50 px-5 py-2.5 text-sm font-semibold hover:border-white hover:bg-white/10"
-          >
-            Registrar mi ferretería
-          </Link>
+          <SegunSesion
+            sinSesion={
+              <Link
+                href="/registro?tipo=comprar"
+                className="rounded-lg border border-white/50 px-5 py-2.5 text-sm font-semibold hover:border-white hover:bg-white/10"
+              >
+                Registrar mi ferretería
+              </Link>
+            }
+            conSesion={
+              <Link
+                href="/mis-pedidos"
+                className="rounded-lg border border-white/50 px-5 py-2.5 text-sm font-semibold hover:border-white hover:bg-white/10"
+              >
+                Mis pedidos
+              </Link>
+            }
+          />
         </div>
       </section>
 
-      <Seccion titulo="Compra por categoría" verMas={{ href: "/productos", texto: "Ver todo" }}>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {categoriasProvisionales.map((c) => (
-            <Pildora key={c.slug} href={`/categorias/${c.slug}`} texto={c.nombre} />
-          ))}
-        </div>
-      </Seccion>
+      {hayCategorias && (
+        <Seccion titulo="Compra por categoría" verMas={{ href: "/productos", texto: "Ver todo" }}>
+          <PildorasCategorias />
+        </Seccion>
+      )}
 
       <Seccion titulo="Productos destacados">
-        <EstadoVacio
-          icono={PackageSearch}
-          titulo="Muy pronto verás aquí los productos"
-          descripcion="Los proveedores están cargando sus catálogos. Crea tu cuenta para pedir apenas estén publicados."
-          accion={{ href: "/registro", texto: "Crear mi cuenta" }}
+        <SegunSesion
+          sinSesion={
+            <EstadoVacio
+              icono={PackageSearch}
+              titulo="Muy pronto verás aquí los productos"
+              descripcion="Los proveedores están cargando sus catálogos. Crea tu cuenta para pedir apenas estén publicados."
+              accion={{ href: "/registro", texto: "Crear mi cuenta" }}
+            />
+          }
+          conSesion={
+            <EstadoVacio
+              icono={PackageSearch}
+              titulo="Muy pronto verás aquí los productos"
+              descripcion="Los proveedores están cargando sus catálogos. Ya tienes tu cuenta lista: podrás pedir apenas estén publicados."
+            />
+          }
         />
       </Seccion>
 

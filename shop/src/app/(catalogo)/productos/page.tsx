@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { EstadoVacio } from "@/components/EstadoVacio";
 import { Migas } from "@/components/Migas";
 import { PageHeader } from "@/components/PageHeader";
-import { Pildora } from "@/components/Pildora";
+import { PildorasCategorias } from "@/components/PildorasCategorias";
 import { Seccion } from "@/components/Seccion";
-import { categoriasProvisionales } from "@/lib/categorias";
+import { SegunSesion } from "@/components/SegunSesion";
 
 export const metadata: Metadata = { title: "Catálogo" };
 
@@ -15,17 +15,25 @@ export default function ProductosPage() {
       <Migas items={[{ texto: "Catálogo" }]} />
       <PageHeader titulo="Catálogo" descripcion="Productos de todos los proveedores, por categoría." />
       <Seccion>
-        <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
-          <Pildora href="/productos" texto="Todo" activa />
-          {categoriasProvisionales.map((c) => (
-            <Pildora key={c.slug} href={`/categorias/${c.slug}`} texto={c.nombre} />
-          ))}
+        <div className="mb-2">
+          <PildorasCategorias conTodo />
         </div>
-        <EstadoVacio
-          icono={PackageSearch}
-          titulo="Todavía no hay productos publicados"
-          descripcion="Los proveedores están cargando sus catálogos. Vuelve pronto o crea tu cuenta para pedir apenas estén listos."
-          accion={{ href: "/registro", texto: "Crear mi cuenta" }}
+        <SegunSesion
+          sinSesion={
+            <EstadoVacio
+              icono={PackageSearch}
+              titulo="Todavía no hay productos publicados"
+              descripcion="Los proveedores están cargando sus catálogos. Vuelve pronto o crea tu cuenta para pedir apenas estén listos."
+              accion={{ href: "/registro", texto: "Crear mi cuenta" }}
+            />
+          }
+          conSesion={
+            <EstadoVacio
+              icono={PackageSearch}
+              titulo="Todavía no hay productos publicados"
+              descripcion="Los proveedores están cargando sus catálogos. Vuelve pronto: podrás pedir apenas estén listos."
+            />
+          }
         />
       </Seccion>
     </>

@@ -22,7 +22,7 @@ export function Campo({ etiqueta, ayuda, error, id, ...props }: Props) {
         id={idCampo}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || ayuda ? idDetalle : undefined}
-        className={`rounded-md border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-marca/50 ${
+        className={`rounded-md border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-marca/50 disabled:bg-zinc-50 disabled:text-zinc-500 ${
           error ? 'border-red-500' : 'border-zinc-300 focus:border-marca-texto'
         }`}
       />

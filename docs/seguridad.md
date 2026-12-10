@@ -30,6 +30,12 @@ así que la API solo confía en los saltos de proxy configurados en `TRUSTED_PRO
 | Railway, Render o un Nginx propio | `1` |
 | Cloudflare delante de Railway | `2` |
 
+**El dashboard y la tienda llegan a la API por un rewrite** (`/api/*`), que agrega su propio salto. Probado con
+Next.js: el rewrite **pasa a la API la cabecera `X-Forwarded-For` tal como la recibe**. En producción (Vercel →
+Railway) se espera `X-Forwarded-For: <ip ferretería>, <ip de Vercel>`, es decir `TRUSTED_PROXIES=2`. **Hay que
+verificarlo al desplegar**: ingresa desde un celular con datos móviles y revisa en la tabla `auditoria` que la IP del
+`login` sea la del celular y no la de Vercel.
+
 **Un valor mayor que el real permite falsear la IP y saltarse todos los límites.** Ante la duda, usa un valor menor:
 en el peor caso, todos los clientes parecen venir de la IP del proxy y se limitan juntos, lo que se nota enseguida.
 

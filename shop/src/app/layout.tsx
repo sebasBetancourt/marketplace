@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Oswald } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { SesionProvider } from "@/lib/sesion";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,11 +33,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${geistSans.variable} ${oswald.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <Header />
-        <main className="w-full flex-1 bg-zinc-100">
-          <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>
-        </main>
-        <Footer />
+        <SesionProvider>
+          <Header />
+          <main className="w-full flex-1 bg-zinc-100">
+            <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>
+          </main>
+          <Footer />
+        </SesionProvider>
       </body>
     </html>
   );

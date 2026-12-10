@@ -26,7 +26,9 @@ api/
 │   ├── usuarios/            Cuentas y roles.
 │   ├── proveedores/         Distribuidoras y su configuración (visibilidad de precios).
 │   ├── clientes/            Ferreterías.
-│   ├── catalogo/            Productos, categorías, imágenes y búsqueda.
+│   ├── productos/           Catálogo de cada proveedor (crear, editar, bloquear).
+│   ├── categorias/          Categorías globales en dos niveles (las administra el superadmin).
+│   ├── catalogo/            Vista pública del catálogo para la tienda (pendiente).
 │   ├── carrito/             Carrito de clientes registrados.
 │   ├── pedidos/             Pedidos, subpedidos por proveedor, estados y eventos.
 │   ├── stock/               Movimientos de stock y avisos (solo para el panel).
@@ -67,8 +69,8 @@ api/
 cp .env.example .env   # una sola vez; completa AUTH_ENCRYPTION_KEY con: openssl rand -base64 32
 make db-up             # Postgres en Docker/Podman
 make migrate-up        # aplica las migraciones
-go run ./cmd/admin crear-superadmin -nombre "Tu nombre" -email tu@email.com   # una sola vez
-make run               # API en http://localhost:8080
+make superadmin NOMBRE="Tu nombre" EMAIL=tu@email.com   # una sola vez; pide la contraseña
+make dev               # API en http://localhost:8080; se reinicia sola al guardar (air)
 ```
 
 | Endpoint | Para qué |

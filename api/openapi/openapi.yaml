@@ -103,6 +103,34 @@ paths:
         "422": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Bloqueado" }
 
+  /auth/registro-proveedor:
+    post:
+      tags: [auth]
+      summary: Registrar una distribuidora (proveedor) desde la tienda
+      description: |
+        Crea la distribuidora y su primer usuario (rol proveedor) en una sola transacción. Publica sin
+        aprobación previa; el superadmin la puede suspender. NO inicia sesión: el proveedor ingresa
+        después por el dashboard. Exige autorizar el tratamiento de datos (Ley 1581).
+      operationId: registroProveedor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistroProveedorRequest" }
+      responses:
+        "201":
+          description: Distribuidora registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [usuario]
+                properties:
+                  usuario: { $ref: "#/components/schemas/Usuario" }
+        "400": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
+
   /auth/logout:
     post:
       tags: [auth]
@@ -422,6 +450,191 @@ paths:
         "204": { description: 2FA desactivado }
         "404": { $ref: "#/components/responses/Error" }
 
+  /categorias:
+    get:
+      tags: [categorias]
+      summary: Categorías activas (pública, sin sesión). Es la navegación de la tienda.
+      operationId: listarCategorias
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Categoria" }
+    post:
+      tags: [categorias]
+      summary: Crear una categoría o subcategoría (permiso categorias:administrar)
+      operationId: crearCategoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosCategoria" }
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Categoria" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /categorias/todas:
+    get:
+      tags: [categorias]
+      summary: Todas las categorías, también inactivas, con su número de productos (permiso categorias:administrar)
+      operationId: listarCategoriasAdmin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Categoria" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /categorias/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [categorias]
+      summary: Editar nombre, categoría principal y si está activa. El slug no cambia.
+      operationId: editarCategoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosCategoria" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Categoria" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /productos:
+    get:
+      tags: [productos]
+      summary: Listar productos (proveedor solo los suyos; superadmin todos)
+      operationId: listarProductos
+      parameters:
+        - { name: q, in: query, description: "Busca en nombre, SKU y marca", schema: { type: string } }
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoProducto" } }
+        - { name: categoria_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: proveedor_id, in: query, description: "Solo superadmin", schema: { type: integer, format: int64 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaProductos" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [productos]
+      summary: Crear un producto en el catálogo de la distribuidora de la sesión
+      description: Solo el rol proveedor. El stock inicial queda registrado como movimiento de ingreso.
+      operationId: crearProducto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CrearProductoRequest" }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /productos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [productos]
+      summary: Ver un producto (404 si no es de tu distribuidora)
+      operationId: obtenerProducto
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [productos]
+      summary: Editar un producto (solo su distribuidora). El slug no cambia.
+      operationId: editarProducto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosProducto" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /productos/{id}/bloquear:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [productos]
+      summary: Bloquear un producto (permiso productos:bloquear). La distribuidora no puede quitarlo.
+      operationId: bloquearProducto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              additionalProperties: false
+              properties:
+                motivo: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /productos/{id}/desbloquear:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [productos]
+      summary: Quitar el bloqueo (permiso productos:bloquear)
+      operationId: desbloquearProducto
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -550,6 +763,103 @@ components:
         celular: { type: string }
         password: { type: string, format: password, minLength: 10 }
         acepta_datos: { type: boolean, description: "Autorización de tratamiento de datos (Ley 1581)" }
+
+    RegistroProveedorRequest:
+      type: object
+      required: [nombre, ciudad, persona, password, acepta_datos]
+      additionalProperties: false
+      properties:
+        nombre: { type: string, description: "Nombre comercial de la distribuidora" }
+        nit: { type: string }
+        ciudad: { type: string }
+        direccion: { type: string }
+        whatsapp: { type: string, description: "Si se omite, se usa el celular" }
+        persona: { type: string, description: "Quien administra la cuenta" }
+        email: { type: string, description: "Email o celular: al menos uno" }
+        celular: { type: string }
+        password: { type: string, format: password, minLength: 10 }
+        acepta_datos: { type: boolean, description: "Autorización de tratamiento de datos (Ley 1581)" }
+
+    EstadoProducto:
+      type: string
+      enum: [activo, inactivo, bloqueado]
+      description: "activo: visible en la tienda; inactivo: lo apagó la distribuidora; bloqueado: lo bloqueó el superadmin"
+
+    Categoria:
+      type: object
+      required: [id, nombre, slug, padre_id, activa, productos]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        slug: { type: string }
+        padre_id: { type: [integer, "null"], format: int64, description: "null = categoría principal" }
+        activa: { type: boolean }
+        productos: { type: integer, format: int64, description: "Solo se calcula en /categorias/todas; en la lista pública es 0" }
+
+    DatosCategoria:
+      type: object
+      required: [nombre]
+      additionalProperties: false
+      properties:
+        nombre: { type: string, maxLength: 100 }
+        padre_id: { type: [integer, "null"], format: int64, description: "Para subcategorías. Solo dos niveles." }
+        activa: { type: boolean, description: "Al crear se ignora: nace activa" }
+
+    DatosProducto:
+      type: object
+      required: [nombre, sku, iva_pct, activo]
+      additionalProperties: false
+      properties:
+        nombre: { type: string, maxLength: 200 }
+        sku: { type: string, maxLength: 60, description: "Código interno o referencia del fabricante. Único por distribuidora." }
+        descripcion: { type: string, maxLength: 5000 }
+        marca: { type: string, maxLength: 100 }
+        unidad_venta: { type: string, maxLength: 30, description: "unidad, caja, paquete, metro… Por defecto: unidad" }
+        categoria_id: { type: [integer, "null"], format: int64 }
+        precio: { type: [integer, "null"], format: int64, minimum: 0, description: "COP sin IVA. null = sin precio (se negocia)" }
+        iva_pct: { type: integer, enum: [0, 5, 19] }
+        activo: { type: boolean }
+
+    CrearProductoRequest:
+      allOf:
+        - $ref: "#/components/schemas/DatosProducto"
+        - type: object
+          properties:
+            stock_inicial: { type: integer, minimum: 0, default: 0 }
+
+    Producto:
+      type: object
+      required: [id, proveedor_id, proveedor_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        proveedor_id: { type: integer, format: int64 }
+        proveedor_nombre: { type: string }
+        categoria_id: { type: [integer, "null"], format: int64 }
+        categoria_nombre: { type: [string, "null"] }
+        sku: { type: string }
+        nombre: { type: string }
+        slug: { type: string }
+        descripcion: { type: [string, "null"] }
+        marca: { type: [string, "null"] }
+        unidad_venta: { type: string }
+        precio: { type: [integer, "null"], format: int64 }
+        iva_pct: { type: integer }
+        stock: { type: integer }
+        activo: { type: boolean }
+        estado: { $ref: "#/components/schemas/EstadoProducto" }
+        bloqueado_en: { type: [string, "null"], format: date-time }
+        motivo_bloqueo: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        actualizado_en: { type: string, format: date-time }
+
+    PaginaProductos:
+      type: object
+      required: [items, total, pagina, por_pagina]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Producto" } }
+        total: { type: integer, format: int64 }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
 
     RolInfo:
       type: object

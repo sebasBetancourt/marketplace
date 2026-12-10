@@ -20,6 +20,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/slug"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/telefono"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
@@ -737,6 +738,8 @@ func ErrorDeGuardado(err error) error {
 			return validacion.Nuevo("telefono", "Ya existe una cuenta con ese celular")
 		case "clientes_nit_key":
 			return validacion.Nuevo("nit", "Ya hay una ferretería registrada con ese NIT")
+		case "proveedores_nit_key":
+			return validacion.Nuevo("nit", "Ya hay una distribuidora registrada con ese NIT")
 		}
 	}
 	if r, ok := database.ViolacionForanea(err); ok {
@@ -773,7 +776,7 @@ type RegistroCliente struct {
 // RegistrarCliente crea la ferretería y su usuario en una sola transacción, la
 // deja activa de inmediato e inicia la sesión en la tienda.
 func (s *Service) RegistrarCliente(ctx context.Context, in RegistroCliente, m Meta) (ResultadoLogin, error) {
-	if err := s.limiteRegistros(ctx, m); err != nil {
+	if err := s.limiteRegistros(ctx, m, auditoria.ClienteRegistrado); err != nil {
 		return ResultadoLogin{}, err
 	}
 	if !in.AceptaDatos {
@@ -887,14 +890,144 @@ func (s *Service) buscarUsuario(ctx context.Context, entrada string) (identifica
 	return identificador, fila, true, nil
 }
 
+// ---------------------------------------------------------------------------
+// Registro de proveedores (tienda → panel)
+// ---------------------------------------------------------------------------
+
+type RegistroProveedor struct {
+	Nombre      string // nombre comercial de la distribuidora
+	NIT         string
+	Ciudad      string
+	Direccion   string
+	WhatsApp    string // si viene vacío se usa el celular de la persona
+	Persona     string // quien administra la cuenta
+	Email       string
+	Celular     string
+	Password    string
+	AceptaDatos bool
+}
+
+// RegistrarProveedor crea la distribuidora y su primer usuario (rol proveedor)
+// en una sola transacción. La distribuidora publica sin aprobación previa
+// (estado verificado por defecto) y el superadmin la puede suspender.
+//
+// No inicia sesión: un proveedor entra por el dashboard, que es otro sitio,
+// y la cookie de la tienda no le sirve allá.
+func (s *Service) RegistrarProveedor(ctx context.Context, in RegistroProveedor, m Meta) (db.ObtenerUsuarioRow, error) {
+	var vacio db.ObtenerUsuarioRow
+	if err := s.limiteRegistros(ctx, m, auditoria.ProveedorRegistrado); err != nil {
+		return vacio, err
+	}
+	if !in.AceptaDatos {
+		return vacio, validacion.Nuevo("acepta_datos", "Debes autorizar el tratamiento de tus datos para registrarte")
+	}
+
+	var err error
+	campos := []struct {
+		nombre      string
+		valor       *string
+		maximo      int
+		obligatorio bool
+	}{
+		{"nombre", &in.Nombre, maxRazonSocial, true},
+		{"nit", &in.NIT, maxNIT, false},
+		{"ciudad", &in.Ciudad, maxCiudad, true},
+		{"direccion", &in.Direccion, maxDireccion, false},
+		{"whatsapp", &in.WhatsApp, maxTelefono, false},
+		// La persona se valida aquí con su propio campo: "nombre" es el de la distribuidora.
+		{"persona", &in.Persona, maxNombre, true},
+	}
+	for _, c := range campos {
+		if *c.valor, err = validacion.Texto(c.nombre, *c.valor, c.maximo, c.obligatorio); err != nil {
+			return vacio, err
+		}
+	}
+
+	whatsapp := in.WhatsApp
+	if whatsapp == "" {
+		whatsapp = in.Celular
+	}
+	if whatsapp != "" {
+		if whatsapp, err = s.tel.Normalizar(whatsapp); err != nil {
+			return vacio, validacion.Nuevo("whatsapp", "Número de WhatsApp inválido")
+		}
+	}
+	email, err := validacion.Texto("email", in.Email, maxEmail, false)
+	if err != nil {
+		return vacio, err
+	}
+
+	slugLibre, err := s.slugProveedorLibre(ctx, in.Nombre)
+	if err != nil {
+		return vacio, err
+	}
+
+	var usuarioID int64
+	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
+		proveedorID, err := q.CrearProveedor(ctx, db.CrearProveedorParams{
+			Nombre:    in.Nombre,
+			Slug:      slugLibre,
+			Nit:       texto(in.NIT),
+			Ciudad:    in.Ciudad,
+			Direccion: texto(in.Direccion),
+			Whatsapp:  texto(whatsapp),
+			Email:     texto(strings.ToLower(email)),
+		})
+		if err != nil {
+			return ErrorDeGuardado(err)
+		}
+		usuarioID, err = s.CrearUsuarioCon(ctx, q, NuevoUsuario{
+			Nombre: in.Persona, Email: in.Email, Telefono: in.Celular, Password: in.Password,
+			Rol: db.RolUsuarioProveedor, ProveedorID: &proveedorID,
+		}, nil, m)
+		if err != nil {
+			return err
+		}
+		s.audit.RegistrarCon(ctx, q, auditoria.Evento{
+			UsuarioID: &usuarioID, ProveedorID: &proveedorID, Accion: auditoria.ProveedorRegistrado,
+			Entidad: "proveedor", EntidadID: &proveedorID, IP: m.IP, UserAgent: m.UserAgent,
+			Datos: map[string]any{"slug": slugLibre},
+		})
+		return nil
+	})
+	if err != nil {
+		return vacio, err
+	}
+	return s.q.ObtenerUsuario(ctx, usuarioID)
+}
+
+// slugProveedorLibre arma el slug de la URL pública del proveedor y, si ya
+// existe, le agrega un número (-2, -3...). La restricción UNIQUE de la base
+// de datos sigue siendo la última barrera ante dos registros simultáneos.
+func (s *Service) slugProveedorLibre(ctx context.Context, nombre string) (string, error) {
+	base := slug.Desde(nombre)
+	if base == "" {
+		base = "distribuidora"
+	}
+	for i := 1; i <= 50; i++ {
+		candidato := base
+		if i > 1 {
+			candidato = fmt.Sprintf("%s-%d", base, i)
+		}
+		existe, err := s.q.ExisteSlugProveedor(ctx, candidato)
+		if err != nil {
+			return "", err
+		}
+		if !existe {
+			return candidato, nil
+		}
+	}
+	return "", validacion.Nuevo("nombre", "Ya hay muchas distribuidoras con ese nombre. Agrégale la ciudad o un apellido")
+}
+
 // limiteRegistros frena la creación masiva de cuentas desde una misma IP. Se
 // cuenta en la auditoría, así el límite sobrevive a reinicios de la API.
-func (s *Service) limiteRegistros(ctx context.Context, m Meta) error {
+func (s *Service) limiteRegistros(ctx context.Context, m Meta, accion string) error {
 	if m.IP == nil {
 		return nil
 	}
 	recientes, err := s.q.AccionesRecientesPorIP(ctx, db.AccionesRecientesPorIPParams{
-		Accion: auditoria.ClienteRegistrado, Ip: m.IP,
+		Accion: accion, Ip: m.IP,
 		Desde: ts(s.ahora().Add(-ventanaRegistros)), Limite: maxRegistrosIP,
 	})
 	if err != nil {

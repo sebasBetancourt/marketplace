@@ -17,10 +17,12 @@ const csp = [
   // La alternativa son nonces, que obligan a renderizar cada página en cada
   // visita y apagan el prerenderizado parcial (ver docs/seguridad.md).
   `script-src 'self' 'unsafe-inline'${esDev ? " 'unsafe-eval'" : ""}`,
-  // next/image pone style="color:transparent" en cada <img>: se permite solo
-  // ese estilo exacto por su hash, no cualquier estilo inline.
-  // En desarrollo Next además inyecta estilos inline (overlay de errores, HMR).
-  `style-src 'self' 'unsafe-hashes' '${hashColorTransparente}'${esDev ? " 'unsafe-inline'" : ""}`,
+  // Producción: next/image pone style="color:transparent" en cada <img>, y se
+  // permite solo ese estilo exacto por su hash.
+  // Desarrollo: Next inyecta estilos inline (indicador de dev tools, overlay de
+  // errores, HMR). OJO: si style-src tiene un hash, el navegador IGNORA
+  // 'unsafe-inline', por eso en desarrollo va solo 'unsafe-inline' sin el hash.
+  esDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'unsafe-hashes' '${hashColorTransparente}'`,
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self'",

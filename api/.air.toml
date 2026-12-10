@@ -1,0 +1,25 @@
+# Recarga automática de la API en desarrollo: `make dev`.
+# Al guardar un .go, air recompila y reinicia el servidor.
+# Si cambias una consulta en db/queries/*.sql, corre `make sqlc`: air detecta
+# el código generado nuevo y reinicia solo.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/api ./cmd/api"
+  entrypoint = ["./tmp/api"]
+  include_ext = ["go"]
+  exclude_dir = ["tmp", "bin", "db", "openapi"]
+  exclude_regex = ["_test\\.go$"]
+  # Espera un momento tras el último guardado (por si se guardan varios archivos).
+  delay = 500
+  # Si la compilación falla, se mantiene la versión anterior corriendo.
+  stop_on_error = false
+  send_interrupt = true
+  kill_delay = "2s"
+
+[log]
+  time = true
+
+[misc]
+  clean_on_exit = true

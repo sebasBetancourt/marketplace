@@ -1,22 +1,17 @@
-import { CircleUserRound } from "lucide-react";
 import type { Metadata } from "next";
-import { EstadoVacio } from "@/components/EstadoVacio";
-import { Seccion } from "@/components/Seccion";
+import { Suspense } from "react";
+import { TarjetaCuenta } from "@/components/TarjetaCuenta";
+import { FormularioIngreso } from "@/features/auth/FormularioIngreso";
 
-export const metadata: Metadata = { title: "Ingresar" };
+export const metadata: Metadata = { title: "Ingresar", robots: { index: false } };
 
-// TODO: formulario de login con email o celular (la API ya tiene /auth/login con canal "tienda").
 export default function IngresarPage() {
   return (
-    <div className="mx-auto max-w-lg">
-      <Seccion>
-        <EstadoVacio
-          icono={CircleUserRound}
-          titulo="Muy pronto podrás ingresar aquí"
-          descripcion="Estamos terminando el ingreso para ferreterías. Podrás entrar con tu email o tu número de celular."
-          accion={{ href: "/productos", texto: "Ver catálogo" }}
-        />
-      </Seccion>
-    </div>
+    <TarjetaCuenta>
+      {/* useSearchParams (para ?desde=) necesita un Suspense alrededor. */}
+      <Suspense fallback={<p className="text-center text-sm text-zinc-500">Cargando…</p>}>
+        <FormularioIngreso />
+      </Suspense>
+    </TarjetaCuenta>
   );
 }

@@ -121,6 +121,20 @@ contraseña, la marca se quita.
 inmediato, y deja la sesión iniciada en la tienda. Exige `acepta_datos: true` (Ley 1581) y guarda la fecha de la
 autorización en `clientes.acepta_datos_en`.
 
+### Registro de proveedores
+
+`POST /auth/registro-proveedor` crea la distribuidora (`proveedores`, con su slug para la URL pública) y su primer
+usuario (`proveedor`) en una sola transacción. La distribuidora queda `verificada` y publica sin aprobación previa; el
+superadmin la puede suspender. Su visibilidad de precios arranca en `oculto`.
+
+**No inicia sesión**: el proveedor entra por el dashboard, que es otro sitio, y la cookie de la tienda no le sirve
+allá. La tienda le muestra "Ir a mi panel". Tiene el mismo límite que el registro de ferreterías (5 por IP por hora,
+contados aparte).
+
+En la tienda, `/registro` pregunta primero **"Quiero comprar"** o **"Quiero vender"** (`?tipo=comprar|vender`). Si una
+cuenta de proveedor intenta ingresar por la tienda, la API responde `canal_no_permitido` y la tienda le ofrece el
+enlace a su panel.
+
 ### Errores de validación
 
 Responden `422` con el campo a marcar en el formulario:

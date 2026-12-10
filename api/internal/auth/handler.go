@@ -43,6 +43,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.With(sensible).Post("/login", h.login)
 	r.With(sensible).Post("/2fa", h.verificar2FA)
 	r.With(sensible).Post("/registro", h.registro)
+	r.With(sensible).Post("/registro-proveedor", h.registroProveedor)
 
 	// Lo único que puede hacer quien debe cambiar la contraseña.
 	r.Group(func(r chi.Router) {
@@ -226,6 +227,38 @@ func (h *Handler) registro(w http.ResponseWriter, r *http.Request) {
 	h.cookies.poner(w, res.Token, res.Expira)
 	u := nuevoUsuarioResponse(res.Usuario)
 	httpx.WriteJSON(w, http.StatusCreated, loginResponse{Usuario: &u})
+}
+
+type registroProveedorRequest struct {
+	Nombre      string `json:"nombre"`
+	NIT         string `json:"nit"`
+	Ciudad      string `json:"ciudad"`
+	Direccion   string `json:"direccion"`
+	WhatsApp    string `json:"whatsapp"`
+	Persona     string `json:"persona"`
+	Email       string `json:"email"`
+	Celular     string `json:"celular"`
+	Password    string `json:"password"`
+	AceptaDatos bool   `json:"acepta_datos"`
+}
+
+type registroProveedorResponse struct {
+	Usuario usuarioResponse `json:"usuario"`
+}
+
+// registroProveedor crea la distribuidora. No deja sesión: el proveedor
+// ingresa después por el dashboard.
+func (h *Handler) registroProveedor(w http.ResponseWriter, r *http.Request) {
+	var req registroProveedorRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	u, err := h.svc.RegistrarProveedor(r.Context(), RegistroProveedor(req), meta(r))
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, registroProveedorResponse{Usuario: nuevoUsuarioResponse(u)})
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {

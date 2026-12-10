@@ -1,22 +1,19 @@
-import { Store } from "lucide-react";
 import type { Metadata } from "next";
-import { EstadoVacio } from "@/components/EstadoVacio";
-import { Seccion } from "@/components/Seccion";
+import { Suspense } from "react";
+import { TarjetaCuenta } from "@/components/TarjetaCuenta";
+import { Registro } from "@/features/auth/Registro";
 
-export const metadata: Metadata = { title: "Registrar mi ferretería" };
+export const metadata: Metadata = {
+  title: "Crear cuenta",
+  description: "Crea gratis tu cuenta: compra al por mayor para tu ferretería o vende tu catálogo a las ferreterías.",
+};
 
-// TODO: formulario de registro (la API ya tiene /auth/registro).
 export default function RegistroPage() {
   return (
-    <div className="mx-auto max-w-lg">
-      <Seccion>
-        <EstadoVacio
-          icono={Store}
-          titulo="Muy pronto podrás registrar tu ferretería"
-          descripcion="Con tu cuenta verás los precios de los proveedores, armarás tu carrito y enviarás pedidos desde aquí."
-          accion={{ href: "/productos", texto: "Ver catálogo" }}
-        />
-      </Seccion>
-    </div>
+    <TarjetaCuenta ancho="max-w-xl">
+      <Suspense fallback={<p className="text-center text-sm text-zinc-500">Cargando…</p>}>
+        <Registro />
+      </Suspense>
+    </TarjetaCuenta>
   );
 }

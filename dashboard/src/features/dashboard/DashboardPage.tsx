@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { useUsuario } from '@/features/auth/contexto'
+import { useProductos } from '@/features/productos/api'
 import { api } from '@/lib/api/client'
 import { llamar } from '@/lib/api/errores'
 
@@ -16,6 +17,10 @@ type Paso = {
 
 export function DashboardPage() {
   const usuario = useUsuario()
+  const esProveedor = usuario.rol === 'proveedor'
+  // Solo para saber si el catálogo ya tiene algo (paso "Sube tu catálogo").
+  const productos = useProductos({ pagina: 1 }, { habilitado: usuario.rol !== 'operador_pedidos' })
+  const conProductos = (productos.data?.total ?? 0) > 0
   const estado = useQuery({
     queryKey: ['health', 'ready'],
     queryFn: () => llamar(api.GET('/health/ready')),
@@ -33,9 +38,12 @@ export function DashboardPage() {
   if (usuario.rol !== 'operador_pedidos') {
     pasos.push(
       {
-        titulo: 'Sube tu catálogo de productos',
-        descripcion: 'Con precios e IVA, para que las ferreterías puedan pedir desde la tienda.',
-        hecho: false,
+        titulo: esProveedor ? 'Sube tu catálogo de productos' : 'Revisa los catálogos de las distribuidoras',
+        descripcion: esProveedor
+          ? 'Con precios e IVA, para que las ferreterías puedan pedir desde la tienda.'
+          : 'Bloquea lo que incumpla las reglas de la tienda.',
+        hecho: conProductos,
+        enlace: conProductos ? undefined : { texto: esProveedor ? 'Agregar' : 'Ver', a: esProveedor ? '/productos/nuevo' : '/productos' },
       },
       {
         titulo: 'Invita a tu equipo',

@@ -18,9 +18,10 @@ const cabecerasSeguridad = Object.fromEntries(
     .map((h) => [h.key, h.value]),
 )
 
+// API_URL permite apuntar a otra API local (por defecto, la de `make run`).
 const proxyApi = {
   '/api': {
-    target: 'http://localhost:8080',
+    target: process.env.API_URL ?? 'http://localhost:8080',
     rewrite: (path: string) => path.replace(/^\/api/, ''),
   },
 }

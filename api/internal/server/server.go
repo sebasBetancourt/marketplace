@@ -11,7 +11,9 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
+	"github.com/sebasBetancourt/marketplace/api/internal/productos"
 	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
 )
 
@@ -39,6 +41,8 @@ type Deps struct {
 	DB                Pinger
 	Auth              *auth.Handler
 	Usuarios          *usuarios.Handler
+	Productos         *productos.Handler
+	Categorias        *categorias.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -66,6 +70,8 @@ func New(d Deps) http.Handler {
 		r.Route("/auth", d.Auth.Routes)
 		r.Route("/roles", d.Usuarios.RoutesRoles)
 		r.Route("/usuarios", d.Usuarios.Routes)
+		r.Route("/productos", d.Productos.Routes)
+		r.Route("/categorias", d.Categorias.Routes)
 	})
 
 	return r
