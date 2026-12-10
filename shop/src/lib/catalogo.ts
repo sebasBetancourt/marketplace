@@ -80,10 +80,6 @@ export function paginaDesde(v: string | string[] | undefined) {
   return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : 1;
 }
 
-export function urlProducto(p: Pick<ProductoCatalogo, "slug" | "proveedor">) {
-  return `/productos/${p.proveedor.slug}/${p.slug}`;
-}
-
 // Ids de los productos cuyo precio depende de la sesión (los pide PreciosSesion).
 export function idsConSesion(productos: Pick<ProductoCatalogo, "id" | "precio">[]) {
   return productos.filter((p) => p.precio.estado === "requiere_sesion").map((p) => p.id);

@@ -78,10 +78,11 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   `/catalogo/precios`, que depende de la sesión.
 - ✅ Tienda conectada al catálogo: portada (lo más nuevo), catálogo, categorías, búsqueda y página de cada proveedor
   con tarjetas y paginación; ficha de producto con caja de compra y características. El precio se ve según la
-  visibilidad de la distribuidora ("Ingresa para ver el precio" o "Precio a convenir"). Pendientes: fotos y carrito
-  (el botón dice "disponible pronto").
+  visibilidad de la distribuidora ("Ingresa para ver el precio" o "Precio a convenir"). Pendiente: fotos.
 - Catálogo por categorías, búsqueda y página de producto, con o sin precio según el proveedor.
-- Carrito en la base de datos para clientes registrados y en localStorage para anónimos (se une al iniciar sesión).
+- ✅ Carrito en la base de datos para clientes registrados y en localStorage para anónimos (se suma al iniciar sesión).
+  Admite varias distribuidoras, agrupa por distribuidora, marca los productos que dejaron de estar a la venta y
+  muestra un total estimado solo con los precios visibles. Falta el envío del pedido.
 - Envío del pedido, solo con sesión iniciada. Si es anónimo, se le pide crear la cuenta.
 - "Mis pedidos" con el estado.
 

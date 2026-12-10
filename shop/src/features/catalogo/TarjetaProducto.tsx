@@ -1,10 +1,12 @@
 import { Package } from "lucide-react";
 import Link from "next/link";
+import { AgregarTarjeta } from "@/features/carrito/AgregarTarjeta";
 import { Precio } from "@/features/catalogo/Precio";
-import { urlProducto, type ProductoCatalogo } from "@/lib/catalogo";
+import type { ProductoCatalogo } from "@/lib/catalogo";
+import { urlProducto } from "@/lib/urls";
 
 // Tarjeta de producto (docs/diseno.md): imagen, nombre en dos líneas,
-// proveedor y precio según la visibilidad.
+// proveedor, precio según la visibilidad y "Agregar".
 export function TarjetaProducto({ producto: p }: { producto: ProductoCatalogo }) {
   const url = urlProducto(p);
   return (
@@ -23,6 +25,7 @@ export function TarjetaProducto({ producto: p }: { producto: ProductoCatalogo })
       <div className="mt-3">
         <Precio id={p.id} precio={p.precio} desde={url} />
       </div>
+      <AgregarTarjeta producto={p} />
     </article>
   );
 }

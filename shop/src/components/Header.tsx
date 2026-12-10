@@ -1,9 +1,10 @@
-import { ChevronDown, Search, ShoppingCart } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CuentaHeader, EnlaceIngresar } from "@/components/CuentaHeader";
 import { Logo } from "@/components/Logo";
 import { SegunSesion } from "@/components/SegunSesion";
+import { ContadorCarrito } from "@/features/carrito/ContadorCarrito";
 
 // Encabezado de la tienda: franja de aviso, barra principal con buscador
 // grande y fila de navegación en píldoras.
@@ -52,9 +53,7 @@ export function Header() {
           <Suspense fallback={<EnlaceIngresar />}>
             <CuentaHeader />
           </Suspense>
-          <Link href="/carrito" className="hover:text-marca" aria-label="Carrito">
-            <ShoppingCart className="size-6" />
-          </Link>
+          <ContadorCarrito />
         </nav>
       </div>
 

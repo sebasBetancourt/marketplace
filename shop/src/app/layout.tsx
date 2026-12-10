@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Oswald } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { CarritoProvider } from "@/features/carrito/CarritoProvider";
 import { SesionProvider } from "@/lib/sesion";
 import "./globals.css";
 
@@ -34,11 +35,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className={`${geistSans.variable} ${oswald.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <SesionProvider>
-          <Header />
-          <main className="w-full flex-1 bg-zinc-100">
-            <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>
-          </main>
-          <Footer />
+          <CarritoProvider>
+            <Header />
+            <main className="w-full flex-1 bg-zinc-100">
+              <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>
+            </main>
+            <Footer />
+          </CarritoProvider>
         </SesionProvider>
       </body>
     </html>

@@ -1,23 +1,15 @@
-import { ShoppingCart } from "lucide-react";
 import type { Metadata } from "next";
-import { EstadoVacio } from "@/components/EstadoVacio";
 import { PageHeader } from "@/components/PageHeader";
-import { Seccion } from "@/components/Seccion";
+import { PaginaCarrito } from "@/features/carrito/PaginaCarrito";
 
-export const metadata: Metadata = { title: "Carrito" };
+// El carrito es de cada persona: no se indexa.
+export const metadata: Metadata = { title: "Carrito", robots: { index: false } };
 
 export default function CarritoPage() {
   return (
     <>
       <PageHeader titulo="Carrito" />
-      <Seccion>
-        <EstadoVacio
-          icono={ShoppingCart}
-          titulo="Tu carrito está vacío"
-          descripcion="Agrega productos de uno o varios proveedores y envíalos en un solo pedido."
-          accion={{ href: "/productos", texto: "Ver catálogo" }}
-        />
-      </Seccion>
+      <PaginaCarrito />
     </>
   );
 }

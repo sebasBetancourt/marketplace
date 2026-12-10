@@ -6,9 +6,11 @@ import { Suspense } from "react";
 import { Migas } from "@/components/Migas";
 import { PageHeader } from "@/components/PageHeader";
 import { Seccion } from "@/components/Seccion";
+import { AgregarFicha } from "@/features/carrito/AgregarFicha";
 import { Precio } from "@/features/catalogo/Precio";
 import { PreciosSesion } from "@/features/catalogo/PreciosSesion";
-import { idsConSesion, obtenerProducto, urlProducto } from "@/lib/catalogo";
+import { idsConSesion, obtenerProducto } from "@/lib/catalogo";
+import { urlProducto } from "@/lib/urls";
 
 // Ficha de producto: /productos/<slug-proveedor>/<slug-producto>.
 // Es la página que indexa Google y a la que apuntan las pautas (docs/diseno.md).
@@ -89,14 +91,7 @@ async function Producto({ params }: Pick<Ruta, "params">) {
         <aside className="rounded-xl bg-white p-5 shadow-xs lg:sticky lg:top-4" aria-label="Precio y pedido">
           <Precio id={p.id} precio={p.precio} desde={url} tamano="ficha" />
           <p className="mt-1 text-xs text-zinc-600">Por {p.unidad_venta}</p>
-          <button
-            type="button"
-            disabled
-            className="mt-5 w-full cursor-not-allowed rounded-lg bg-marca px-5 py-3 text-sm font-bold text-marca-contraste opacity-60"
-          >
-            Agregar al carrito
-          </button>
-          <p className="mt-2 text-center text-xs text-zinc-600">El carrito estará disponible pronto.</p>
+          <AgregarFicha producto={p} />
         </aside>
       </div>
 
