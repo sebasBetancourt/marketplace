@@ -49,6 +49,70 @@ func (q *Queries) ContarCatalogo(ctx context.Context, arg ContarCatalogoParams) 
 	return count, err
 }
 
+const itemsCatalogo = `-- name: ItemsCatalogo :many
+SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
+       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
+       pr.visibilidad_precios,
+       c.slug AS categoria_slug, c.nombre AS categoria_nombre
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
+WHERE p.id = ANY($1::bigint[]) AND p.activo AND p.bloqueado_en IS NULL
+`
+
+type ItemsCatalogoRow struct {
+	ID                 int64
+	Slug               string
+	Sku                string
+	Nombre             string
+	Marca              pgtype.Text
+	UnidadVenta        string
+	Precio             pgtype.Int8
+	IvaPct             int16
+	ProveedorSlug      string
+	ProveedorNombre    string
+	ProveedorCiudad    string
+	VisibilidadPrecios VisibilidadPrecios
+	CategoriaSlug      pgtype.Text
+	CategoriaNombre    pgtype.Text
+}
+
+// Varios productos visibles por id (carrito del navegador, sin sesión en la API).
+func (q *Queries) ItemsCatalogo(ctx context.Context, ids []int64) ([]ItemsCatalogoRow, error) {
+	rows, err := q.db.Query(ctx, itemsCatalogo, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ItemsCatalogoRow{}
+	for rows.Next() {
+		var i ItemsCatalogoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Sku,
+			&i.Nombre,
+			&i.Marca,
+			&i.UnidadVenta,
+			&i.Precio,
+			&i.IvaPct,
+			&i.ProveedorSlug,
+			&i.ProveedorNombre,
+			&i.ProveedorCiudad,
+			&i.VisibilidadPrecios,
+			&i.CategoriaSlug,
+			&i.CategoriaNombre,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listarCatalogo = `-- name: ListarCatalogo :many
 
 SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,

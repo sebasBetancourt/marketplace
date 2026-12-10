@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
@@ -45,6 +46,7 @@ type Deps struct {
 	Productos         *productos.Handler
 	Categorias        *categorias.Handler
 	Catalogo          *catalogo.Handler
+	Carrito           *carrito.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -75,6 +77,7 @@ func New(d Deps) http.Handler {
 		r.Route("/productos", d.Productos.Routes)
 		r.Route("/categorias", d.Categorias.Routes)
 		r.Route("/catalogo", d.Catalogo.Routes)
+		r.Route("/carrito", d.Carrito.Routes)
 	})
 
 	return r

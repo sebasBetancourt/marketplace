@@ -14,8 +14,8 @@ import (
 const (
 	porPaginaDefecto = 24
 	porPaginaMaximo  = 60
-	// Una página de la tienda nunca pide más precios que esto de una vez.
-	preciosMaximo = 100
+	// Una página de la tienda nunca pide más productos que esto de una vez.
+	idsMaximo = 100
 )
 
 type Handler struct {
@@ -34,6 +34,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/proveedores/{slug}", h.proveedor)
 	// Depende de la sesión: es lo único que la tienda NO debe cachear.
 	r.Get("/precios", h.precios)
+	r.Get("/items", h.items)
 }
 
 type referenciaResponse struct {
@@ -54,7 +55,7 @@ type precioResponse struct {
 	ValorConIva *int64       `json:"valor_con_iva"`
 }
 
-type productoResponse struct {
+type ProductoResponse struct {
 	ID          int64               `json:"id"`
 	Slug        string              `json:"slug"`
 	Nombre      string              `json:"nombre"`
@@ -67,19 +68,20 @@ type productoResponse struct {
 }
 
 type fichaResponse struct {
-	productoResponse
+	ProductoResponse
 	Descripcion *string `json:"descripcion"`
 }
 
 type paginaResponse struct {
-	Items     []productoResponse `json:"items"`
+	Items     []ProductoResponse `json:"items"`
 	Total     int64              `json:"total"`
 	Pagina    int32              `json:"pagina"`
 	PorPagina int32              `json:"por_pagina"`
 }
 
-func respuesta(p Producto) productoResponse {
-	res := productoResponse{
+// Respuesta es la forma pública de un producto (la usa también el carrito).
+func Respuesta(p Producto) ProductoResponse {
+	res := ProductoResponse{
 		ID: p.ID, Slug: p.Slug, Nombre: p.Nombre, SKU: p.SKU, Marca: p.Marca, UnidadVenta: p.UnidadVenta,
 		Proveedor: proveedorResponse(p.Proveedor),
 		Precio:    precioResponse(p.Precio),
@@ -110,9 +112,9 @@ func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 		h.auth.ResponderError(w, r, err)
 		return
 	}
-	items := make([]productoResponse, len(ps))
+	items := make([]ProductoResponse, len(ps))
 	for i, p := range ps {
-		items[i] = respuesta(p)
+		items[i] = Respuesta(p)
 	}
 	httpx.WriteJSON(w, http.StatusOK, paginaResponse{Items: items, Total: total, Pagina: pagina, PorPagina: porPagina})
 }
@@ -123,7 +125,7 @@ func (h *Handler) obtener(w http.ResponseWriter, r *http.Request) {
 		h.auth.ResponderError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, fichaResponse{productoResponse: respuesta(p), Descripcion: p.Descripcion})
+	httpx.WriteJSON(w, http.StatusOK, fichaResponse{ProductoResponse: Respuesta(p), Descripcion: p.Descripcion})
 }
 
 func (h *Handler) proveedor(w http.ResponseWriter, r *http.Request) {
@@ -143,29 +145,8 @@ type precioItemResponse struct {
 // precios recibe ?ids=1,2,3 y responde el precio de cada producto según la
 // sesión de quien pregunta. Los que no existen o no están visibles se omiten.
 func (h *Handler) precios(w http.ResponseWriter, r *http.Request) {
-	var ids []int64
-	vistos := map[int64]bool{}
-	for v := range strings.SplitSeq(r.URL.Query().Get("ids"), ",") {
-		v = strings.TrimSpace(v)
-		if v == "" {
-			continue
-		}
-		id, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || id <= 0 {
-			httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "ids debe ser una lista de números separados por coma")
-			return
-		}
-		if !vistos[id] {
-			vistos[id] = true
-			ids = append(ids, id)
-		}
-	}
-	if len(ids) == 0 {
-		httpx.WriteJSON(w, http.StatusOK, []precioItemResponse{})
-		return
-	}
-	if len(ids) > preciosMaximo {
-		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "máximo 100 productos por consulta")
+	ids, ok := idsDeConsulta(w, r)
+	if !ok {
 		return
 	}
 
@@ -190,4 +171,51 @@ func entero(v string, defecto, minimo, maximo int32) int32 {
 		return defecto
 	}
 	return min(max(int32(n), minimo), maximo)
+}
+
+// items recibe ?ids=1,2,3 y responde esos productos con el precio según la
+// sesión (para pintar el carrito guardado en el navegador). No se cachea.
+func (h *Handler) items(w http.ResponseWriter, r *http.Request) {
+	ids, ok := idsDeConsulta(w, r)
+	if !ok {
+		return
+	}
+	_, conSesion := auth.SesionDe(r.Context())
+	ps, err := h.svc.Items(r.Context(), ids, conSesion)
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	res := make([]ProductoResponse, len(ps))
+	for i, p := range ps {
+		res[i] = Respuesta(p)
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// idsDeConsulta lee ?ids=1,2,3 sin repetidos y con un máximo. Si falta o está
+// vacío, devuelve una lista vacía.
+func idsDeConsulta(w http.ResponseWriter, r *http.Request) ([]int64, bool) {
+	ids := []int64{}
+	vistos := map[int64]bool{}
+	for v := range strings.SplitSeq(r.URL.Query().Get("ids"), ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || id <= 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "ids debe ser una lista de números separados por coma")
+			return nil, false
+		}
+		if !vistos[id] {
+			vistos[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > idsMaximo {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "máximo 100 productos por consulta")
+		return nil, false
+	}
+	return ids, true
 }

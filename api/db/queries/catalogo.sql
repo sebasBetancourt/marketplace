@@ -69,3 +69,14 @@ WHERE p.id = ANY(@ids::bigint[]) AND p.activo AND p.bloqueado_en IS NULL;
 SELECT slug, nombre, ciudad
 FROM proveedores
 WHERE slug = @slug AND estado = 'verificado';
+
+-- Varios productos visibles por id (carrito del navegador, sin sesión en la API).
+-- name: ItemsCatalogo :many
+SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
+       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
+       pr.visibilidad_precios,
+       c.slug AS categoria_slug, c.nombre AS categoria_nombre
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
+WHERE p.id = ANY(@ids::bigint[]) AND p.activo AND p.bloqueado_en IS NULL;

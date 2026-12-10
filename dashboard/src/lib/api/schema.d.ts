@@ -664,6 +664,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalogo/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Varios productos por id, con el precio según la sesión (carrito del navegador; no cachear)
+         * @description Omite los que no existen o no están visibles. Respeta el orden pedido.
+         */
+        get: operations["itemsCatalogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carrito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Carrito de la ferretería de la sesión (permiso carrito:usar)
+         * @description Ordenado por distribuidora. Los productos que dejaron de estar visibles (desactivados, bloqueados o de una
+         *     distribuidora suspendida) siguen apareciendo con disponible=false: se deben quitar antes de enviar el pedido.
+         */
+        get: operations["verCarrito"];
+        put?: never;
+        post?: never;
+        /** Vaciar el carrito */
+        delete: operations["vaciarCarrito"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carrito/items/{producto_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                producto_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Poner la cantidad exacta de un producto (lo agrega si no estaba) */
+        put: operations["guardarItemCarrito"];
+        post?: never;
+        /** Quitar un producto del carrito */
+        delete: operations["quitarItemCarrito"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carrito/fusionar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sumar el carrito del navegador al de la cuenta (al ingresar)
+         * @description Suma cantidades (tope 100.000). Ignora sin error los productos que ya no están visibles o que no caben (máx. 200 productos).
+         */
+        post: operations["fusionarCarrito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -840,6 +922,15 @@ export interface components {
             pagina: number;
             por_pagina: number;
         };
+        ItemCarrito: {
+            producto: components["schemas"]["ProductoCatalogo"];
+            cantidad: number;
+            /** @description false si el producto ya no está a la venta; impide enviar el pedido */
+            disponible: boolean;
+        };
+        Carrito: {
+            items: components["schemas"]["ItemCarrito"][];
+        };
         Categoria: {
             /** Format: int64 */
             id: number;
@@ -1014,6 +1105,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description El carrito actualizado */
+        Carrito: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Carrito"];
+            };
+        };
         /** @description Error con el formato único de la API */
         Error: {
             headers: {
@@ -2042,6 +2142,118 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+        };
+    };
+    itemsCatalogo: {
+        parameters: {
+            query: {
+                /** @description Hasta 100 ids separados por coma */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductoCatalogo"][];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    verCarrito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Carrito"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    vaciarCarrito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Carrito"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    guardarItemCarrito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                producto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cantidad: number;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["Carrito"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    quitarItemCarrito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                producto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Carrito"];
+        };
+    };
+    fusionarCarrito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: int64 */
+                        producto_id: number;
+                        cantidad: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["Carrito"];
+            422: components["responses"]["Error"];
         };
     };
 }

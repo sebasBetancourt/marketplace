@@ -22,24 +22,27 @@ const (
 
 	PermCarritoUsar Permiso = "carrito:usar"
 
-	PermClientesVer            Permiso = "clientes:ver"
-	PermProveedoresAdministrar Permiso = "proveedores:administrar"
-	PermCategoriasAdministrar  Permiso = "categorias:administrar"
-	PermUsuariosAdministrar    Permiso = "usuarios:administrar" // superadmin: todos; proveedor: su equipo
-	PermAuditoriaVer           Permiso = "auditoria:ver"
+	PermClientesVer             Permiso = "clientes:ver"
+	PermClientesAdministrar     Permiso = "clientes:administrar"     // registrar ferreterías a mano
+	PermDistribuidoraConfigurar Permiso = "distribuidora:configurar" // "Mi distribuidora": datos y visibilidad
+	PermProveedoresAdministrar  Permiso = "proveedores:administrar"
+	PermCategoriasAdministrar   Permiso = "categorias:administrar"
+	PermUsuariosAdministrar     Permiso = "usuarios:administrar" // superadmin: todos; proveedor: su equipo
+	PermAuditoriaVer            Permiso = "auditoria:ver"
 )
 
 var permisosPorRol = map[db.RolUsuario][]Permiso{
 	db.RolUsuarioSuperadmin: {
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosEditar, PermProductosBloquear, PermStockAjustar,
-		PermClientesVer, PermProveedoresAdministrar, PermCategoriasAdministrar,
+		PermClientesVer, PermClientesAdministrar, PermProveedoresAdministrar, PermCategoriasAdministrar,
 		PermUsuariosAdministrar, PermAuditoriaVer,
 	},
 	db.RolUsuarioProveedor: {
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosEditar, PermStockAjustar,
-		PermClientesVer, PermUsuariosAdministrar,
+		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
+		PermDistribuidoraConfigurar,
 	},
 	db.RolUsuarioOperadorPedidos: {
 		PermPedidosVer, PermPedidosGestionar,

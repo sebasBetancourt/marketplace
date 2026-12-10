@@ -283,6 +283,57 @@ func (e MotivoMovimientoStock) Valid() bool {
 	return false
 }
 
+type OrigenCliente string
+
+const (
+	OrigenClientePedido OrigenCliente = "pedido"
+	OrigenClienteManual OrigenCliente = "manual"
+)
+
+func (e *OrigenCliente) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = OrigenCliente(s)
+	case string:
+		*e = OrigenCliente(s)
+	default:
+		return fmt.Errorf("unsupported scan type for OrigenCliente: %T", src)
+	}
+	return nil
+}
+
+type NullOrigenCliente struct {
+	OrigenCliente OrigenCliente
+	Valid         bool // Valid is true if OrigenCliente is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullOrigenCliente) Scan(value interface{}) error {
+	if value == nil {
+		ns.OrigenCliente, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.OrigenCliente.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullOrigenCliente) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.OrigenCliente), nil
+}
+
+func (e OrigenCliente) Valid() bool {
+	switch e {
+	case OrigenClientePedido,
+		OrigenClienteManual:
+		return true
+	}
+	return false
+}
+
 type RolUsuario string
 
 const (
@@ -539,6 +590,17 @@ type Proveedor struct {
 	VisibilidadPrecios VisibilidadPrecios
 	CreadoEn           pgtype.Timestamptz
 	ActualizadoEn      pgtype.Timestamptz
+	SuspendidoEn       pgtype.Timestamptz
+	SuspendidoPor      pgtype.Int8
+	MotivoSuspension   pgtype.Text
+}
+
+type ProveedorCliente struct {
+	ProveedorID int64
+	ClienteID   int64
+	Origen      OrigenCliente
+	CreadoPor   pgtype.Int8
+	CreadoEn    pgtype.Timestamptz
 }
 
 type Sesion struct {

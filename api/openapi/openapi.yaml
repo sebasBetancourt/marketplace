@@ -711,6 +711,100 @@ paths:
                 items: { $ref: "#/components/schemas/PrecioItemCatalogo" }
         "400": { $ref: "#/components/responses/Error" }
 
+  /catalogo/items:
+    get:
+      tags: [catalogo]
+      summary: Varios productos por id, con el precio según la sesión (carrito del navegador; no cachear)
+      description: Omite los que no existen o no están visibles. Respeta el orden pedido.
+      operationId: itemsCatalogo
+      parameters:
+        - { name: ids, in: query, required: true, schema: { type: string, example: "1,2,3" }, description: "Hasta 100 ids separados por coma" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProductoCatalogo" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /carrito:
+    get:
+      tags: [carrito]
+      summary: Carrito de la ferretería de la sesión (permiso carrito:usar)
+      description: |
+        Ordenado por distribuidora. Los productos que dejaron de estar visibles (desactivados, bloqueados o de una
+        distribuidora suspendida) siguen apareciendo con disponible=false: se deben quitar antes de enviar el pedido.
+      operationId: verCarrito
+      responses:
+        "200": { $ref: "#/components/responses/Carrito" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [carrito]
+      summary: Vaciar el carrito
+      operationId: vaciarCarrito
+      responses:
+        "200": { $ref: "#/components/responses/Carrito" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /carrito/items/{producto_id}:
+    parameters:
+      - { name: producto_id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    put:
+      tags: [carrito]
+      summary: Poner la cantidad exacta de un producto (lo agrega si no estaba)
+      operationId: guardarItemCarrito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cantidad]
+              properties:
+                cantidad: { type: integer, minimum: 1, maximum: 100000 }
+      responses:
+        "200": { $ref: "#/components/responses/Carrito" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [carrito]
+      summary: Quitar un producto del carrito
+      operationId: quitarItemCarrito
+      responses:
+        "200": { $ref: "#/components/responses/Carrito" }
+
+  /carrito/fusionar:
+    post:
+      tags: [carrito]
+      summary: Sumar el carrito del navegador al de la cuenta (al ingresar)
+      description: Suma cantidades (tope 100.000). Ignora sin error los productos que ya no están visibles o que no caben (máx. 200 productos).
+      operationId: fusionarCarrito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [producto_id, cantidad]
+                    properties:
+                      producto_id: { type: integer, format: int64 }
+                      cantidad: { type: integer, minimum: 1, maximum: 100000 }
+      responses:
+        "200": { $ref: "#/components/responses/Carrito" }
+        "422": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -930,6 +1024,22 @@ components:
         pagina: { type: integer }
         por_pagina: { type: integer }
 
+    ItemCarrito:
+      type: object
+      required: [producto, cantidad, disponible]
+      properties:
+        producto: { $ref: "#/components/schemas/ProductoCatalogo" }
+        cantidad: { type: integer }
+        disponible: { type: boolean, description: "false si el producto ya no está a la venta; impide enviar el pedido" }
+
+    Carrito:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ItemCarrito" }
+
     Categoria:
       type: object
       required: [id, nombre, slug, padre_id, activa, productos]
@@ -1106,6 +1216,12 @@ components:
               description: En errores de validación (422), el campo del formulario a marcar.
 
   responses:
+    Carrito:
+      description: El carrito actualizado
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Carrito" }
+
     Error:
       description: Error con el formato único de la API
       content:

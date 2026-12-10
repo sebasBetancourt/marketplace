@@ -75,9 +75,10 @@ type Producto struct {
 	Precio      Precio
 }
 
-// precioPara aplica la visibilidad de la distribuidora. conSesion indica si
-// quien pregunta inició sesión en la tienda.
-func precioPara(valor pgtype.Int8, ivaPct int16, vis db.VisibilidadPrecios, conSesion bool) Precio {
+// PrecioPara aplica la visibilidad de la distribuidora. conSesion indica si
+// quien pregunta inició sesión en la tienda. Es la ÚNICA regla de precios:
+// el carrito y los pedidos la reutilizan.
+func PrecioPara(valor pgtype.Int8, ivaPct int16, vis db.VisibilidadPrecios, conSesion bool) Precio {
 	p := Precio{IvaPct: ivaPct}
 	switch {
 	case !valor.Valid || vis == db.VisibilidadPreciosOculto:
@@ -176,10 +177,10 @@ func (s *Service) Listar(ctx context.Context, f Filtro) ([]Producto, int64, erro
 	res := make([]Producto, len(filas))
 	for i, f := range filas {
 		res[i] = Producto{
-			ID: f.ID, Slug: f.Slug, SKU: f.Sku, Nombre: f.Nombre, Marca: ptrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
-			Categoria: categoria(f.CategoriaSlug, f.CategoriaNombre),
+			ID: f.ID, Slug: f.Slug, SKU: f.Sku, Nombre: f.Nombre, Marca: PtrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
+			Categoria: Categoria(f.CategoriaSlug, f.CategoriaNombre),
 			Proveedor: Referencia{Slug: f.ProveedorSlug, Nombre: f.ProveedorNombre, Ciudad: f.ProveedorCiudad},
-			Precio:    precioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, false),
+			Precio:    PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, false),
 		}
 	}
 	return res, total, nil
@@ -197,11 +198,11 @@ func (s *Service) Obtener(ctx context.Context, proveedorSlug, productoSlug strin
 		return Producto{}, err
 	}
 	return Producto{
-		ID: f.ID, Slug: f.Slug, SKU: f.Sku, Nombre: f.Nombre, Descripcion: ptrTexto(f.Descripcion),
-		Marca: ptrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
-		Categoria: categoria(f.CategoriaSlug, f.CategoriaNombre),
+		ID: f.ID, Slug: f.Slug, SKU: f.Sku, Nombre: f.Nombre, Descripcion: PtrTexto(f.Descripcion),
+		Marca: PtrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
+		Categoria: Categoria(f.CategoriaSlug, f.CategoriaNombre),
 		Proveedor: Referencia{Slug: f.ProveedorSlug, Nombre: f.ProveedorNombre, Ciudad: f.ProveedorCiudad},
-		Precio:    precioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, false),
+		Precio:    PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, false),
 	}, nil
 }
 
@@ -214,7 +215,33 @@ func (s *Service) Precios(ctx context.Context, ids []int64, conSesion bool) (map
 	}
 	res := make(map[int64]Precio, len(filas))
 	for _, f := range filas {
-		res[f.ID] = precioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, conSesion)
+		res[f.ID] = PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, conSesion)
+	}
+	return res, nil
+}
+
+// Items devuelve varios productos visibles con el precio según la sesión (el
+// carrito del navegador). No se cachea. Respeta el orden de ids y omite los
+// que no existen o no están visibles.
+func (s *Service) Items(ctx context.Context, ids []int64, conSesion bool) ([]Producto, error) {
+	filas, err := s.q.ItemsCatalogo(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	porID := make(map[int64]Producto, len(filas))
+	for _, f := range filas {
+		porID[f.ID] = Producto{
+			ID: f.ID, Slug: f.Slug, SKU: f.Sku, Nombre: f.Nombre, Marca: PtrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
+			Categoria: Categoria(f.CategoriaSlug, f.CategoriaNombre),
+			Proveedor: Referencia{Slug: f.ProveedorSlug, Nombre: f.ProveedorNombre, Ciudad: f.ProveedorCiudad},
+			Precio:    PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, conSesion),
+		}
+	}
+	res := make([]Producto, 0, len(porID))
+	for _, id := range ids {
+		if p, ok := porID[id]; ok {
+			res = append(res, p)
+		}
 	}
 	return res, nil
 }
@@ -230,14 +257,16 @@ func (s *Service) Proveedor(ctx context.Context, slug string) (Referencia, error
 	return Referencia{Slug: f.Slug, Nombre: f.Nombre, Ciudad: f.Ciudad}, nil
 }
 
-func categoria(slug, nombre pgtype.Text) *Referencia {
+// Categoria arma la referencia a la categoría (nil si no tiene o está inactiva).
+func Categoria(slug, nombre pgtype.Text) *Referencia {
 	if !slug.Valid {
 		return nil
 	}
 	return &Referencia{Slug: slug.String, Nombre: nombre.String}
 }
 
-func ptrTexto(v pgtype.Text) *string {
+// PtrTexto convierte un texto opcional de la base de datos en *string.
+func PtrTexto(v pgtype.Text) *string {
 	if !v.Valid {
 		return nil
 	}
