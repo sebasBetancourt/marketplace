@@ -30,16 +30,16 @@ vet:
 	go vet ./...
 
 migrate-up:
-	goose -dir db/migrations postgres "$(DATABASE_URL)" up
+	go tool goose -dir db/migrations postgres "$(DATABASE_URL)" up
 
 migrate-down:
-	goose -dir db/migrations postgres "$(DATABASE_URL)" down
+	go tool goose -dir db/migrations postgres "$(DATABASE_URL)" down
 
 migrate-status:
-	goose -dir db/migrations postgres "$(DATABASE_URL)" status
+	go tool goose -dir db/migrations postgres "$(DATABASE_URL)" status
 
 sqlc:
-	sqlc generate
+	go tool sqlc generate
 
 # Crea un superadmin. La contraseña se pide por la terminal (no queda en el historial).
 #   make superadmin NOMBRE="Tu nombre" EMAIL=tu@email.com TELEFONO=3001234567

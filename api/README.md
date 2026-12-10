@@ -57,8 +57,8 @@ api/
 
 | Herramienta | Uso |
 |---|---|
-| `goose` | Correr las migraciones (`goose -dir db/migrations postgres "$DATABASE_URL" up`). |
-| `sqlc` | Generar `internal/db` desde `db/queries` (`sqlc generate`). |
+| `goose` | Migraciones: `make migrate-up` (usa `go tool goose`, no hace falta instalarlo). |
+| `sqlc` | Generar `internal/db` desde `db/queries`: `make sqlc` (usa `go tool sqlc`). |
 | `chi` | Router HTTP. |
 | `pgx/v5` | Driver de Postgres. |
 | `River` | Colas de trabajos (a partir de v1). |
