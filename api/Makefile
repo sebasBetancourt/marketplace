@@ -12,11 +12,12 @@ db-up:
 db-down:
 	docker compose down
 
-# Desarrollo: recompila y reinicia la API sola al guardar un .go.
-dev:
+# Desarrollo: levanta la base, aplica migraciones pendientes y corre la API
+# con recarga automática (se reinicia sola al guardar un .go).
+dev: db-up migrate-up
 	go tool air
 
-run:
+run: db-up migrate-up
 	go run ./cmd/api
 
 build:
@@ -42,5 +43,5 @@ sqlc:
 
 # Crea un superadmin. La contraseña se pide por la terminal (no queda en el historial).
 #   make superadmin NOMBRE="Tu nombre" EMAIL=tu@email.com TELEFONO=3001234567
-superadmin:
+superadmin: db-up migrate-up
 	go run ./cmd/admin crear-superadmin -nombre "$(NOMBRE)" -email "$(EMAIL)" -telefono "$(TELEFONO)"

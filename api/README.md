@@ -67,10 +67,8 @@ api/
 
 ```bash
 cp .env.example .env   # una sola vez; completa AUTH_ENCRYPTION_KEY con: openssl rand -base64 32
-make db-up             # Postgres en Docker/Podman
-make migrate-up        # aplica las migraciones
 make superadmin NOMBRE="Tu nombre" EMAIL=tu@email.com   # una sola vez; pide la contraseña
-make dev               # API en http://localhost:8080; se reinicia sola al guardar (air)
+make dev               # levanta Postgres (puerto 55432), migra y corre la API en :8080 con recarga automática
 ```
 
 | Endpoint | Para qué |

@@ -2,13 +2,15 @@
 services:
   db:
     image: docker.io/library/postgres:17-alpine
+    # Vuelve a arrancar sola después de reiniciar el computador.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: marketplace
       POSTGRES_PASSWORD: marketplace
       POSTGRES_DB: marketplace
     ports:
-      # 5433 en tu máquina: el 5432 suele estar ocupado por otro Postgres.
-      - "5433:5432"
+      # 55432 en tu máquina: fuera del rango 5432/5433 que suelen usar otros Postgres.
+      - "55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
