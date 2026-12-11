@@ -1,0 +1,28 @@
+# Tienda S.T.A.R (Next.js) como servicio nativo. Logs: journalctl -u star-shop -f
+# Instalar: sudo cp deploy/star-shop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now star-shop
+[Unit]
+Description=S.T.A.R tienda (Next.js)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Usuario sin login, dueño de /opt/marketplace/shop.
+User=star
+Group=star
+WorkingDirectory=/opt/marketplace/shop
+# PORT, API_URL y NEXT_PUBLIC_DASHBOARD_URL. No se versiona.
+EnvironmentFile=/opt/marketplace/shop.env
+Environment=NODE_ENV=production
+# Solo escucha en localhost: el tráfico entra por Nginx.
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1
+Restart=on-failure
+RestartSec=3
+# Endurecimiento básico.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

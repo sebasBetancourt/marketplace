@@ -10,7 +10,9 @@ import { urlArchivo, urlProducto } from "@/lib/urls";
 export function TarjetaProducto({ producto: p }: { producto: ProductoCatalogo }) {
   const url = urlProducto(p);
   return (
-    <article className="flex h-full flex-col rounded-lg border border-zinc-200 bg-white p-3 transition hover:shadow-md">
+    // relative: los textos ocultos para lectores de pantalla (sr-only) usan
+    // position:absolute; sin esto se salen de la fila con scroll y ensanchan la página.
+    <article className="relative flex h-full flex-col rounded-lg border border-zinc-200 bg-white p-3 transition hover:shadow-md">
       <Link href={url} className="group flex flex-1 flex-col">
         <div className="mb-3 flex aspect-square items-center justify-center overflow-hidden rounded-md bg-zinc-50">
           {p.imagen_url ? (
