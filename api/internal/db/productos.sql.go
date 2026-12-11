@@ -286,7 +286,7 @@ func (q *Queries) ListarProductoImagenes(ctx context.Context, ids []int64) ([]Pr
 
 const listarProductos = `-- name: ListarProductos :many
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
+       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -327,6 +327,8 @@ type ListarProductosRow struct {
 	Precio          pgtype.Int8
 	IvaPct          int16
 	Stock           int32
+	StockMinimo     int32
+	CostoPromedio   pgtype.Int8
 	Activo          bool
 	BloqueadoEn     pgtype.Timestamptz
 	MotivoBloqueo   pgtype.Text
@@ -366,6 +368,8 @@ func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams
 			&i.Precio,
 			&i.IvaPct,
 			&i.Stock,
+			&i.StockMinimo,
+			&i.CostoPromedio,
 			&i.Activo,
 			&i.BloqueadoEn,
 			&i.MotivoBloqueo,
@@ -394,7 +398,7 @@ func (q *Queries) MaxOrdenProductoImagen(ctx context.Context, productoID int64) 
 
 const obtenerProducto = `-- name: ObtenerProducto :one
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
+       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -417,6 +421,8 @@ type ObtenerProductoRow struct {
 	Precio          pgtype.Int8
 	IvaPct          int16
 	Stock           int32
+	StockMinimo     int32
+	CostoPromedio   pgtype.Int8
 	Activo          bool
 	BloqueadoEn     pgtype.Timestamptz
 	MotivoBloqueo   pgtype.Text
@@ -442,6 +448,8 @@ func (q *Queries) ObtenerProducto(ctx context.Context, id int64) (ObtenerProduct
 		&i.Precio,
 		&i.IvaPct,
 		&i.Stock,
+		&i.StockMinimo,
+		&i.CostoPromedio,
 		&i.Activo,
 		&i.BloqueadoEn,
 		&i.MotivoBloqueo,
@@ -487,8 +495,8 @@ func (q *Queries) ObtenerProductoPorSKU(ctx context.Context, arg ObtenerProducto
 }
 
 const registrarMovimientoStock = `-- name: RegistrarMovimientoStock :exec
-INSERT INTO movimientos_stock (producto_id, cantidad, motivo, pedido_proveedor_id, usuario_id, nota)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO movimientos_stock (producto_id, cantidad, motivo, pedido_proveedor_id, usuario_id, nota, stock_resultante)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type RegistrarMovimientoStockParams struct {
@@ -498,6 +506,7 @@ type RegistrarMovimientoStockParams struct {
 	PedidoProveedorID pgtype.Int8
 	UsuarioID         int64
 	Nota              pgtype.Text
+	StockResultante   int32
 }
 
 func (q *Queries) RegistrarMovimientoStock(ctx context.Context, arg RegistrarMovimientoStockParams) error {
@@ -508,6 +517,7 @@ func (q *Queries) RegistrarMovimientoStock(ctx context.Context, arg RegistrarMov
 		arg.PedidoProveedorID,
 		arg.UsuarioID,
 		arg.Nota,
+		arg.StockResultante,
 	)
 	return err
 }

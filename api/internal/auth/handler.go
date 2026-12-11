@@ -125,13 +125,21 @@ func (h *Handler) Requerir(next http.Handler) http.Handler {
 
 // RequerirPermiso exige una sesión completa con el permiso indicado.
 func (h *Handler) RequerirPermiso(p Permiso) func(http.Handler) http.Handler {
+	return h.RequerirAlgunPermiso(p)
+}
+
+// RequerirAlgunPermiso deja pasar si la sesión tiene al menos uno de los permisos.
+func (h *Handler) RequerirAlgunPermiso(ps ...Permiso) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return h.Requerir(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if s, _ := SesionDe(r.Context()); !s.Puede(p) {
-				httpx.WriteError(w, http.StatusForbidden, "sin_permiso", "No tienes permiso para esta acción")
-				return
+			s, _ := SesionDe(r.Context())
+			for _, p := range ps {
+				if s.Puede(p) {
+					next.ServeHTTP(w, r)
+					return
+				}
 			}
-			next.ServeHTTP(w, r)
+			httpx.WriteError(w, http.StatusForbidden, "sin_permiso", "No tienes permiso para esta acción")
 		}))
 	}
 }

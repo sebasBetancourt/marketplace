@@ -1268,6 +1268,170 @@ paths:
         "200": { $ref: "#/components/responses/ProveedorDetalle" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /stock:
+    get:
+      tags: [stock]
+      summary: Inventario de la distribuidora (stock y costo; nunca llega a la tienda)
+      operationId: listarInventario
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoInventario" } }
+        - { name: proveedor_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaInventario" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /stock/movimientos:
+    get:
+      tags: [stock]
+      summary: Historial de movimientos
+      operationId: listarMovimientosStock
+      parameters:
+        - { name: producto_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: motivo, in: query, schema: { $ref: "#/components/schemas/MotivoMovimientoStock" } }
+        - { name: desde, in: query, schema: { type: string } }
+        - { name: hasta, in: query, schema: { type: string } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaMovimientosStock" }
+    post:
+      tags: [stock]
+      summary: Registrar un movimiento (solo la distribuidora)
+      operationId: registrarMovimientoStock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistrarMovimientoRequest" }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovimientoStock" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /stock/movimientos/lote:
+    post:
+      tags: [stock]
+      summary: Registrar varios movimientos en una transacción
+      operationId: registrarMovimientosLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoteMovimientosRequest" }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/MovimientoStock" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /stock/productos/{id}/movimientos:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [stock]
+      summary: Movimientos de un producto
+      operationId: listarMovimientosProducto
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaMovimientosStock" }
+
+  /stock/productos/{id}/minimo:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [stock]
+      summary: Fijar el stock mínimo de un producto
+      operationId: fijarStockMinimo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stock_minimo]
+              properties:
+                stock_minimo: { type: integer, minimum: 0 }
+      responses:
+        "204": { description: Guardado }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /stock/pedidos/{subpedido}/propuesta:
+    parameters:
+      - name: subpedido
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [stock]
+      summary: Cantidades del subpedido para registrar la salida a mano
+      operationId: propuestaSalidaPedido
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PropuestaSalidaPedido" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /stock/importar:
+    post:
+      tags: [stock]
+      summary: Vista previa o aplicar un CSV de conteo/entrada
+      operationId: importarStock
+      parameters:
+        - name: aplicar
+          in: query
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv: { type: string, format: binary }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VistaImportacionStock" }
+        "422": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -1852,7 +2016,7 @@ components:
 
     Producto:
       type: object
-      required: [id, proveedor_id, proveedor_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
+      required: [id, proveedor_id, proveedor_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, stock_minimo, costo_promedio, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -1868,6 +2032,8 @@ components:
         precio: { type: [integer, "null"], format: int64 }
         iva_pct: { type: integer }
         stock: { type: integer }
+        stock_minimo: { type: integer }
+        costo_promedio: { type: [integer, "null"], format: int64 }
         activo: { type: boolean }
         estado: { $ref: "#/components/schemas/EstadoProducto" }
         bloqueado_en: { type: [string, "null"], format: date-time }
@@ -1990,6 +2156,143 @@ components:
       required: [cerradas]
       properties:
         cerradas: { type: integer, format: int64 }
+
+    EstadoInventario:
+      type: string
+      enum: [ok, bajo, agotado]
+
+    TipoMovimientoStock:
+      type: string
+      enum: [entrada, conteo, perdida, devolucion, salida_pedido]
+
+    MotivoMovimientoStock:
+      type: string
+      enum: [ingreso, ajuste, perdida, devolucion, salida_pedido]
+
+    FilaInventario:
+      type: object
+      required: [id, proveedor_id, proveedor_nombre, sku, nombre, unidad_venta, stock, stock_minimo, costo_promedio, valor, estado]
+      properties:
+        id: { type: integer, format: int64 }
+        proveedor_id: { type: integer, format: int64 }
+        proveedor_nombre: { type: string }
+        sku: { type: string }
+        nombre: { type: string }
+        unidad_venta: { type: string }
+        stock: { type: integer }
+        stock_minimo: { type: integer }
+        costo_promedio: { type: [integer, "null"], format: int64 }
+        valor: { type: integer, format: int64 }
+        estado: { $ref: "#/components/schemas/EstadoInventario" }
+
+    ResumenInventario:
+      type: object
+      required: [productos, bajos, agotados, valor]
+      properties:
+        productos: { type: integer, format: int64 }
+        bajos: { type: integer, format: int64 }
+        agotados: { type: integer, format: int64 }
+        valor: { type: integer, format: int64 }
+
+    PaginaInventario:
+      type: object
+      required: [resumen, items, total, pagina, por_pagina]
+      properties:
+        resumen: { $ref: "#/components/schemas/ResumenInventario" }
+        items: { type: array, items: { $ref: "#/components/schemas/FilaInventario" } }
+        total: { type: integer, format: int64 }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
+
+    MovimientoStock:
+      type: object
+      required: [id, producto_id, sku, producto_nombre, proveedor_id, proveedor_nombre, cantidad, motivo, subpedido_id, costo_unitario, stock_resultante, nota, creado_en, usuario_nombre]
+      properties:
+        id: { type: integer, format: int64 }
+        producto_id: { type: integer, format: int64 }
+        sku: { type: string }
+        producto_nombre: { type: string }
+        proveedor_id: { type: integer, format: int64 }
+        proveedor_nombre: { type: string }
+        cantidad: { type: integer }
+        motivo: { $ref: "#/components/schemas/MotivoMovimientoStock" }
+        subpedido_id: { type: [integer, "null"], format: int64 }
+        costo_unitario: { type: [integer, "null"], format: int64 }
+        stock_resultante: { type: integer }
+        nota: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        usuario_nombre: { type: string }
+
+    PaginaMovimientosStock:
+      type: object
+      required: [items, total, pagina, por_pagina]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/MovimientoStock" } }
+        total: { type: integer, format: int64 }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
+
+    RegistrarMovimientoRequest:
+      type: object
+      required: [producto_id, tipo, cantidad]
+      additionalProperties: false
+      properties:
+        producto_id: { type: integer, format: int64 }
+        tipo: { $ref: "#/components/schemas/TipoMovimientoStock" }
+        cantidad: { type: integer, minimum: 0 }
+        costo_unitario: { type: integer, format: int64, minimum: 0 }
+        nota: { type: string }
+        subpedido_id: { type: [integer, "null"], format: int64 }
+
+    LoteMovimientosRequest:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        subpedido_id: { type: [integer, "null"], format: int64 }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RegistrarMovimientoRequest" }
+
+    PropuestaSalidaPedido:
+      type: object
+      required: [subpedido_id, ya_registrada, items]
+      properties:
+        subpedido_id: { type: integer, format: int64 }
+        ya_registrada: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [producto_id, sku, nombre, cantidad, stock]
+            properties:
+              producto_id: { type: integer, format: int64 }
+              sku: { type: string }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              stock: { type: integer }
+
+    FilaImportacionStock:
+      type: object
+      required: [fila, sku, tipo, cantidad]
+      properties:
+        fila: { type: integer }
+        sku: { type: string }
+        tipo: { type: string }
+        cantidad: { type: integer }
+        stock_actual: { type: [integer, "null"] }
+        stock_nuevo: { type: [integer, "null"] }
+        delta: { type: [integer, "null"] }
+        costo_unitario: { type: [integer, "null"], format: int64 }
+        error: { type: [string, "null"] }
+
+    VistaImportacionStock:
+      type: object
+      required: [filas]
+      properties:
+        filas:
+          type: array
+          items: { $ref: "#/components/schemas/FilaImportacionStock" }
 
     Error:
       type: object

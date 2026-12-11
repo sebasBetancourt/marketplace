@@ -18,7 +18,8 @@ const (
 
 	PermProductosEditar   Permiso = "productos:editar"
 	PermProductosBloquear Permiso = "productos:bloquear" // solo la plataforma
-	PermStockAjustar      Permiso = "stock:ajustar"
+	PermStockAjustar      Permiso = "stock:ajustar"      // registrar movimientos (distribuidora)
+	PermStockVer          Permiso = "stock:ver"          // consultar inventario (superadmin y operador)
 
 	PermCarritoUsar Permiso = "carrito:usar"
 
@@ -34,18 +35,18 @@ const (
 var permisosPorRol = map[db.RolUsuario][]Permiso{
 	db.RolUsuarioSuperadmin: {
 		PermPedidosVer, PermPedidosGestionar,
-		PermProductosEditar, PermProductosBloquear, PermStockAjustar,
+		PermProductosEditar, PermProductosBloquear, PermStockVer,
 		PermClientesVer, PermClientesAdministrar, PermProveedoresAdministrar, PermCategoriasAdministrar,
 		PermUsuariosAdministrar, PermAuditoriaVer,
 	},
 	db.RolUsuarioProveedor: {
 		PermPedidosVer, PermPedidosGestionar,
-		PermProductosEditar, PermStockAjustar,
+		PermProductosEditar, PermStockAjustar, PermStockVer,
 		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
 		PermDistribuidoraConfigurar,
 	},
 	db.RolUsuarioOperadorPedidos: {
-		PermPedidosVer, PermPedidosGestionar,
+		PermPedidosVer, PermPedidosGestionar, PermStockVer,
 	},
 	db.RolUsuarioCliente: {
 		PermCarritoUsar, PermPedidosCrear,

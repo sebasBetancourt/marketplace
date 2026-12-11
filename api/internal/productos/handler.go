@@ -61,6 +61,8 @@ type productoResponse struct {
 	Precio          *int64     `json:"precio"`
 	IvaPct          int16      `json:"iva_pct"`
 	Stock           int32      `json:"stock"`
+	StockMinimo     int32      `json:"stock_minimo"`
+	CostoPromedio   *int64     `json:"costo_promedio"`
 	Activo          bool       `json:"activo"`
 	Estado          Estado     `json:"estado"`
 	BloqueadoEn     *time.Time `json:"bloqueado_en"`

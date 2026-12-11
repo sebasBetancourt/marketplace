@@ -1,17 +1,15 @@
 package productos
 
 import (
-	"bytes"
 	"context"
-	"encoding/csv"
 	"errors"
 	"io"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/csvx"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
@@ -89,90 +87,49 @@ func (s *Service) ImportarCSV(ctx context.Context, actor auth.Sesion, r io.Reade
 }
 
 type filaCSV struct {
-	fila                           int
+	fila                                               int
 	sku, nombre, descripcion, marca, unidad, categoria string
-	precio                         *int64
-	iva                            int16
-	activo                         bool
+	precio                                             *int64
+	iva                                                int16
+	activo                                             bool
 }
 
 func leerCSV(r io.Reader) ([]filaCSV, error) {
-	datos, err := io.ReadAll(io.LimitReader(r, 2<<20+1))
+	t, err := csvx.Leer(r, maxFilasCSV)
 	if err != nil {
 		return nil, err
 	}
-	if len(datos) > 2<<20 {
-		return nil, validacion.Nuevo("csv", "El archivo pesa más de 2 MB")
-	}
-	datos = bytes.TrimPrefix(datos, []byte{0xef, 0xbb, 0xbf})
-	if !utf8.Valid(datos) {
-		return nil, validacion.Nuevo("csv", "El archivo debe estar en UTF-8")
-	}
-	sep := ','
-	primera := string(datos)
-	if i := strings.IndexAny(primera, "\r\n"); i >= 0 {
-		primera = primera[:i]
-	}
-	if strings.Count(primera, ";") > strings.Count(primera, ",") {
-		sep = ';'
-	}
-	cr := csv.NewReader(bytes.NewReader(datos))
-	cr.Comma = sep
-	cr.FieldsPerRecord = -1
-	cr.TrimLeadingSpace = true
-	recs, err := cr.ReadAll()
-	if err != nil {
-		return nil, validacion.Nuevo("csv", "No pude leer el CSV. Revisa comillas y columnas.")
-	}
-	if len(recs) < 2 {
-		return nil, validacion.Nuevo("csv", "El CSV no tiene filas de productos")
-	}
-	idx := map[string]int{}
-	for i, h := range recs[0] {
-		idx[strings.ToLower(strings.TrimSpace(h))] = i
-	}
-	if _, ok := idx["sku"]; !ok {
+	if !t.Tiene("sku") {
 		return nil, validacion.Nuevo("csv", "Falta la columna sku")
 	}
-	if _, ok := idx["nombre"]; !ok {
+	if !t.Tiene("nombre") {
 		return nil, validacion.Nuevo("csv", "Falta la columna nombre")
-	}
-	if len(recs)-1 > maxFilasCSV {
-		return nil, validacion.Nuevo("csv", "El CSV tiene más de 400 productos. Pártelo en varios archivos.")
-	}
-
-	campo := func(rec []string, nombre string) string {
-		i, ok := idx[nombre]
-		if !ok || i >= len(rec) {
-			return ""
-		}
-		return strings.TrimSpace(rec[i])
 	}
 
 	var out []filaCSV
-	for n, rec := range recs[1:] {
-		sku := campo(rec, "sku")
-		nombre := campo(rec, "nombre")
+	for n, rec := range t.Filas {
+		sku := t.Campo(rec, "sku")
+		nombre := t.Campo(rec, "nombre")
 		if sku == "" && nombre == "" {
 			continue
 		}
 		f := filaCSV{
 			fila: n + 2, sku: sku, nombre: nombre,
-			descripcion: campo(rec, "descripcion"), marca: campo(rec, "marca"),
-			unidad: campo(rec, "unidad_venta"), categoria: campo(rec, "categoria"),
+			descripcion: t.Campo(rec, "descripcion"), marca: t.Campo(rec, "marca"),
+			unidad: t.Campo(rec, "unidad_venta"), categoria: t.Campo(rec, "categoria"),
 			iva: 0, activo: true,
 		}
-		if v := campo(rec, "iva_pct"); v != "" {
+		if v := t.Campo(rec, "iva_pct"); v != "" {
 			n, err := strconv.ParseInt(v, 10, 16)
 			if err != nil {
 				return nil, validacion.Nuevo("csv", "Fila "+strconv.Itoa(f.fila)+": iva_pct debe ser 0, 5 o 19")
 			}
 			f.iva = int16(n)
 		}
-		if v := campo(rec, "activo"); v != "" {
+		if v := t.Campo(rec, "activo"); v != "" {
 			f.activo = v == "true" || v == "1" || strings.EqualFold(v, "sí") || strings.EqualFold(v, "si")
 		}
-		if v := campo(rec, "precio"); v != "" {
+		if v := t.Campo(rec, "precio"); v != "" {
 			v = strings.ReplaceAll(strings.ReplaceAll(v, ".", ""), ",", "")
 			n, err := strconv.ParseInt(v, 10, 64)
 			if err != nil {

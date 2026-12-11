@@ -236,6 +236,8 @@ const (
 	MotivoMovimientoStockIngreso      MotivoMovimientoStock = "ingreso"
 	MotivoMovimientoStockSalidaPedido MotivoMovimientoStock = "salida_pedido"
 	MotivoMovimientoStockAjuste       MotivoMovimientoStock = "ajuste"
+	MotivoMovimientoStockPerdida      MotivoMovimientoStock = "perdida"
+	MotivoMovimientoStockDevolucion   MotivoMovimientoStock = "devolucion"
 )
 
 func (e *MotivoMovimientoStock) Scan(src interface{}) error {
@@ -277,7 +279,9 @@ func (e MotivoMovimientoStock) Valid() bool {
 	switch e {
 	case MotivoMovimientoStockIngreso,
 		MotivoMovimientoStockSalidaPedido,
-		MotivoMovimientoStockAjuste:
+		MotivoMovimientoStockAjuste,
+		MotivoMovimientoStockPerdida,
+		MotivoMovimientoStockDevolucion:
 		return true
 	}
 	return false
@@ -516,6 +520,10 @@ type MovimientoStock struct {
 	UsuarioID         int64
 	Nota              pgtype.Text
 	CreadoEn          pgtype.Timestamptz
+	// Costo de compra, solo en entradas (ingreso).
+	CostoUnitario pgtype.Int8
+	// Stock después del movimiento; el historial no lo recalcula.
+	StockResultante int32
 }
 
 type Pedido struct {
@@ -567,6 +575,10 @@ type Producto struct {
 	BloqueadoEn   pgtype.Timestamptz
 	BloqueadoPor  pgtype.Int8
 	MotivoBloqueo pgtype.Text
+	// Alerta de stock bajo cuando stock <= mínimo y mínimo > 0.
+	StockMinimo int32
+	// Promedio ponderado; se recalcula en cada entrada con costo.
+	CostoPromedio pgtype.Int8
 }
 
 type ProductoImagen struct {

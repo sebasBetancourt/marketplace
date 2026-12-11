@@ -4,7 +4,7 @@
 -- (lo apagó el proveedor) o 'bloqueado' (lo bloqueó el superadmin).
 -- name: ListarProductos :many
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
+       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -38,7 +38,7 @@ WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('
 
 -- name: ObtenerProducto :one
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
+       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -99,8 +99,8 @@ SELECT count(*) FROM producto_imagenes WHERE producto_id = @producto_id;
 SELECT coalesce(max(orden), -1)::int FROM producto_imagenes WHERE producto_id = @producto_id;
 
 -- name: RegistrarMovimientoStock :exec
-INSERT INTO movimientos_stock (producto_id, cantidad, motivo, pedido_proveedor_id, usuario_id, nota)
-VALUES (@producto_id, @cantidad, @motivo, @pedido_proveedor_id, @usuario_id, @nota);
+INSERT INTO movimientos_stock (producto_id, cantidad, motivo, pedido_proveedor_id, usuario_id, nota, stock_resultante)
+VALUES (@producto_id, @cantidad, @motivo, @pedido_proveedor_id, @usuario_id, @nota, @stock_resultante);
 
 -- name: ListarCategorias :many
 SELECT id, nombre, slug, padre_id

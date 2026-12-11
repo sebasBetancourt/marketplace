@@ -1105,6 +1105,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventario de la distribuidora (stock y costo; nunca llega a la tienda) */
+        get: operations["listarInventario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historial de movimientos */
+        get: operations["listarMovimientosStock"];
+        put?: never;
+        /** Registrar un movimiento (solo la distribuidora) */
+        post: operations["registrarMovimientoStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/movimientos/lote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar varios movimientos en una transacción */
+        post: operations["registrarMovimientosLote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/productos/{id}/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Movimientos de un producto */
+        get: operations["listarMovimientosProducto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/productos/{id}/minimo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Fijar el stock mínimo de un producto */
+        put: operations["fijarStockMinimo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/pedidos/{subpedido}/propuesta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subpedido: number;
+            };
+            cookie?: never;
+        };
+        /** Cantidades del subpedido para registrar la salida a mano */
+        get: operations["propuestaSalidaPedido"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vista previa o aplicar un CSV de conteo/entrada */
+        post: operations["importarStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1655,6 +1781,9 @@ export interface components {
             precio: number | null;
             iva_pct: number;
             stock: number;
+            stock_minimo: number;
+            /** Format: int64 */
+            costo_promedio: number | null;
             activo: boolean;
             estado: components["schemas"]["EstadoProducto"];
             /** Format: date-time */
@@ -1760,6 +1889,120 @@ export interface components {
         Cantidad: {
             /** Format: int64 */
             cerradas: number;
+        };
+        /** @enum {string} */
+        EstadoInventario: "ok" | "bajo" | "agotado";
+        /** @enum {string} */
+        TipoMovimientoStock: "entrada" | "conteo" | "perdida" | "devolucion" | "salida_pedido";
+        /** @enum {string} */
+        MotivoMovimientoStock: "ingreso" | "ajuste" | "perdida" | "devolucion" | "salida_pedido";
+        FilaInventario: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            proveedor_id: number;
+            proveedor_nombre: string;
+            sku: string;
+            nombre: string;
+            unidad_venta: string;
+            stock: number;
+            stock_minimo: number;
+            /** Format: int64 */
+            costo_promedio: number | null;
+            /** Format: int64 */
+            valor: number;
+            estado: components["schemas"]["EstadoInventario"];
+        };
+        ResumenInventario: {
+            /** Format: int64 */
+            productos: number;
+            /** Format: int64 */
+            bajos: number;
+            /** Format: int64 */
+            agotados: number;
+            /** Format: int64 */
+            valor: number;
+        };
+        PaginaInventario: {
+            resumen: components["schemas"]["ResumenInventario"];
+            items: components["schemas"]["FilaInventario"][];
+            /** Format: int64 */
+            total: number;
+            pagina: number;
+            por_pagina: number;
+        };
+        MovimientoStock: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            producto_id: number;
+            sku: string;
+            producto_nombre: string;
+            /** Format: int64 */
+            proveedor_id: number;
+            proveedor_nombre: string;
+            cantidad: number;
+            motivo: components["schemas"]["MotivoMovimientoStock"];
+            /** Format: int64 */
+            subpedido_id: number | null;
+            /** Format: int64 */
+            costo_unitario: number | null;
+            stock_resultante: number;
+            nota: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            usuario_nombre: string;
+        };
+        PaginaMovimientosStock: {
+            items: components["schemas"]["MovimientoStock"][];
+            /** Format: int64 */
+            total: number;
+            pagina: number;
+            por_pagina: number;
+        };
+        RegistrarMovimientoRequest: {
+            /** Format: int64 */
+            producto_id: number;
+            tipo: components["schemas"]["TipoMovimientoStock"];
+            cantidad: number;
+            /** Format: int64 */
+            costo_unitario?: number;
+            nota?: string;
+            /** Format: int64 */
+            subpedido_id?: number | null;
+        };
+        LoteMovimientosRequest: {
+            /** Format: int64 */
+            subpedido_id?: number | null;
+            items: components["schemas"]["RegistrarMovimientoRequest"][];
+        };
+        PropuestaSalidaPedido: {
+            /** Format: int64 */
+            subpedido_id: number;
+            ya_registrada: boolean;
+            items: {
+                /** Format: int64 */
+                producto_id: number;
+                sku: string;
+                nombre: string;
+                cantidad: number;
+                stock: number;
+            }[];
+        };
+        FilaImportacionStock: {
+            fila: number;
+            sku: string;
+            tipo: string;
+            cantidad: number;
+            stock_actual?: number | null;
+            stock_nuevo?: number | null;
+            delta?: number | null;
+            /** Format: int64 */
+            costo_unitario?: number | null;
+            error?: string | null;
+        };
+        VistaImportacionStock: {
+            filas: components["schemas"]["FilaImportacionStock"][];
         };
         Error: {
             error: {
@@ -3534,6 +3777,222 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ProveedorDetalle"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarInventario: {
+        parameters: {
+            query?: {
+                q?: string;
+                estado?: components["schemas"]["EstadoInventario"];
+                proveedor_id?: number;
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaInventario"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listarMovimientosStock: {
+        parameters: {
+            query?: {
+                producto_id?: number;
+                motivo?: components["schemas"]["MotivoMovimientoStock"];
+                desde?: string;
+                hasta?: string;
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMovimientosStock"];
+                };
+            };
+        };
+    };
+    registrarMovimientoStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarMovimientoRequest"];
+            };
+        };
+        responses: {
+            /** @description Creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovimientoStock"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    registrarMovimientosLote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoteMovimientosRequest"];
+            };
+        };
+        responses: {
+            /** @description Creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MovimientoStock"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarMovimientosProducto: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMovimientosStock"];
+                };
+            };
+        };
+    };
+    fijarStockMinimo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    stock_minimo: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    propuestaSalidaPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subpedido: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropuestaSalidaPedido"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    importarStock: {
+        parameters: {
+            query?: {
+                aplicar?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    csv: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaImportacionStock"];
+                };
+            };
             422: components["responses"]["Error"];
         };
     };

@@ -79,6 +79,8 @@ type Producto struct {
 	Precio          *int64 // COP sin IVA; nil = sin precio (se negocia)
 	IvaPct          int16
 	Stock           int32
+	StockMinimo     int32
+	CostoPromedio   *int64
 	Activo          bool
 	Estado          Estado
 	BloqueadoEn     *time.Time
@@ -136,7 +138,8 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Pr
 			ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre,
 			CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
 			SKU: f.Sku, Nombre: f.Nombre, Marca: ptrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
-			Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock, Activo: f.Activo,
+			Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock, StockMinimo: f.StockMinimo,
+			CostoPromedio: ptrInt8(f.CostoPromedio), Activo: f.Activo,
 			BloqueadoEn: ptrTiempo(f.BloqueadoEn), MotivoBloqueo: ptrTexto(f.MotivoBloqueo),
 			ActualizadoEn: f.ActualizadoEn.Time,
 		}
@@ -161,7 +164,8 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Pro
 		ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre,
 		CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
 		SKU: f.Sku, Nombre: f.Nombre, Slug: f.Slug, Descripcion: ptrTexto(f.Descripcion), Marca: ptrTexto(f.Marca),
-		UnidadVenta: f.UnidadVenta, Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock, Activo: f.Activo,
+		UnidadVenta: f.UnidadVenta, Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock,
+		StockMinimo: f.StockMinimo, CostoPromedio: ptrInt8(f.CostoPromedio), Activo: f.Activo,
 		BloqueadoEn: ptrTiempo(f.BloqueadoEn), MotivoBloqueo: ptrTexto(f.MotivoBloqueo),
 		CreadoEn: ptrTiempo(f.CreadoEn), ActualizadoEn: f.ActualizadoEn.Time,
 	}
@@ -228,7 +232,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, d Datos, stockIn
 		if stockInicial > 0 {
 			err = q.RegistrarMovimientoStock(ctx, db.RegistrarMovimientoStockParams{
 				ProductoID: id, Cantidad: stockInicial, Motivo: db.MotivoMovimientoStockIngreso,
-				UsuarioID: actor.UsuarioID, Nota: texto("Stock inicial"),
+				UsuarioID: actor.UsuarioID, Nota: texto("Stock inicial"), StockResultante: stockInicial,
 			})
 			if err != nil {
 				return err
