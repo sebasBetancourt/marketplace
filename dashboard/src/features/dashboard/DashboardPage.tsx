@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { useUsuario } from '@/features/auth/contexto'
 import { useProductos } from '@/features/productos/api'
+import { useInventario } from '@/features/stock/api'
 import { api } from '@/lib/api/client'
 import { llamar } from '@/lib/api/errores'
 
@@ -20,6 +21,7 @@ export function DashboardPage() {
   const esProveedor = usuario.rol === 'proveedor'
   // Solo para saber si el catálogo ya tiene algo (paso "Sube tu catálogo").
   const productos = useProductos({ pagina: 1 }, { habilitado: usuario.rol !== 'operador_pedidos' })
+  const inventario = useInventario({ pagina: 1 }, { habilitado: usuario.rol !== 'cliente' })
   const conProductos = (productos.data?.total ?? 0) > 0
   const estado = useQuery({
     queryKey: ['health', 'ready'],
@@ -49,6 +51,7 @@ export function DashboardPage() {
         titulo: 'Invita a tu equipo',
         descripcion: 'Crea cuentas para quienes te ayudan con los pedidos.',
         hecho: false,
+        enlace: { texto: 'Agregar', a: '/usuarios/nuevo' },
       },
     )
   }
@@ -58,6 +61,18 @@ export function DashboardPage() {
     <>
       <PageHeader titulo="Inicio" icono={House} />
       <h2 className="mb-4 text-xl font-semibold">Hola, {usuario.nombre.split(' ')[0]}</h2>
+
+      {(inventario.data?.resumen.bajos ?? 0) > 0 && (
+        <Link to="/stock?estado=bajo" className="mb-4 block">
+          <Tarjeta className="p-4 hover:bg-zinc-50">
+            <p className="text-sm font-semibold text-zinc-900">
+              {inventario.data!.resumen.bajos}{' '}
+              {inventario.data!.resumen.bajos === 1 ? 'producto con stock bajo' : 'productos con stock bajo'}
+            </p>
+            <p className="text-sm text-zinc-600">Revisa el inventario y registra una entrada o un conteo.</p>
+          </Tarjeta>
+        </Link>
+      )}
 
       <Tarjeta>
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">

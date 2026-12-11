@@ -3,7 +3,7 @@
 Qué entra en cada versión y qué queda para después. El esquema de datos está en
 [`api/db/migrations/00001_init.sql`](../api/db/migrations/00001_init.sql).
 
-Última actualización: 9 de diciembre de 2026.
+Última actualización: 11 de diciembre de 2026.
 
 ---
 
@@ -67,7 +67,9 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   ellas (portada, catálogo y página de cada categoría con sus subcategorías).
 - ✅ Productos: crear, editar, desactivar e importar por CSV.
 - Precio estándar e IVA por producto (sin IVA, 5 % o 19 %).
-- Stock con ajustes manuales e historial.
+- ✅ Stock: inventario con mínimo, costo promedio y valor; movimientos a mano (entrada, conteo, pérdida, devolución y
+  salida por pedido); el pedido **no** descuenta solo — desde el subpedido confirmado hay un atajo que precarga
+  cantidades; importar CSV (vista previa y aplicar); el stock y el costo nunca llegan a la tienda.
 - ✅ Mi distribuidora (rol proveedor): datos de contacto, WhatsApp para pedidos y quién ve los precios
   (todos, solo con cuenta o nadie). El slug de la tienda no cambia.
 - ✅ Clientes: las ferreterías que le enviaron un pedido aparecen solas; la distribuidora también registra a mano
@@ -80,6 +82,9 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
 - Pendiente: que la ferretería registrada a mano acepte la política de tratamiento de datos al ingresar por
   primera vez (hoy queda sin fecha de aceptación).
+- ✅ Usuarios: el proveedor ve y crea solo a su equipo; el superadmin ve a todos (pestaña Ferreterías). Contraseña
+  temporal, restablecer, activar/desactivar, cerrar sesiones y quitar 2FA, con confirmación. Nadie se desactiva a sí
+  mismo ni se deja la plataforma sin un superadmin.
 - ✅ Bandeja de pedidos: pestañas por estado con contadores, búsqueda por ferretería; detalle con precio acordado
   editable, aviso de stock, datos de la ferretería (WhatsApp y llamada), historial y acciones. Transiciones:
   nuevo → en negociación | confirmado | rechazado (con motivo); en negociación → confirmado | rechazado;

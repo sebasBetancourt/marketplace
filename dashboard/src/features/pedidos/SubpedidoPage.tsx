@@ -15,6 +15,7 @@ import {
   type EstadoPedido,
   type SubpedidoPanel,
 } from '@/features/pedidos/api'
+import { usePropuestaSalida, useRegistrarLote } from '@/features/stock/api'
 import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
 import { estados } from '@/features/pedidos/estados'
 import { esErrorApi } from '@/lib/api/errores'
@@ -271,6 +272,9 @@ function Detalle({
 
         <div className="flex min-w-0 flex-col gap-4">
           <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
+          {(sub.estado === 'confirmado' || sub.estado === 'entregado') && usuario.rol === 'proveedor' && (
+            <SalidaInventario subId={sub.id} />
+          )}
           <Tarjeta className="p-4 text-sm">
             <h2 className="mb-2 font-semibold">Ferretería</h2>
             <p className="font-medium">{sub.cliente.razon_social}</p>
@@ -309,6 +313,83 @@ function Detalle({
         </div>
       </div>
     </>
+  )
+}
+
+function SalidaInventario({ subId }: { subId: number }) {
+  const propuesta = usePropuestaSalida(subId)
+  const lote = useRegistrarLote()
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const datos = propuesta.data
+
+  if (propuesta.isPending || !datos) return null
+
+  if (datos.ya_registrada) {
+    return (
+      <Tarjeta className="p-4 text-sm">
+        <p>
+          Salida registrada.{' '}
+          <Link to="/stock/movimientos" className="font-medium text-tinta hover:underline">
+            Ver en inventario
+          </Link>
+        </p>
+      </Tarjeta>
+    )
+  }
+
+  return (
+    <Tarjeta className="p-4">
+      <h2 className="mb-2 text-sm font-semibold">Inventario</h2>
+      <p className="mb-3 text-sm text-zinc-600">
+        El pedido no descuenta el stock solo. Confirma las cantidades para registrar la salida.
+      </p>
+      {aviso && (
+        <div className="mb-3">
+          <Alerta tipo="info">{aviso}</Alerta>
+        </div>
+      )}
+      {error && (
+        <div className="mb-3">
+          <Alerta tipo="error">{error}</Alerta>
+        </div>
+      )}
+      <ul className="mb-3 text-sm text-zinc-700">
+        {datos.items.map((i) => (
+          <li key={i.producto_id}>
+            {i.nombre}: {i.cantidad} (hay {i.stock})
+          </li>
+        ))}
+      </ul>
+      <Boton
+        className="w-full"
+        cargando={lote.isPending}
+        onClick={() => {
+          setError(null)
+          if (!confirm('¿Registrar la salida de inventario con estas cantidades?')) return
+          lote.mutate(
+            {
+              subpedido_id: subId,
+              items: datos.items.map((i) => ({
+                producto_id: i.producto_id,
+                tipo: 'salida_pedido' as const,
+                cantidad: i.cantidad,
+                subpedido_id: subId,
+              })),
+            },
+            {
+              onSuccess: () => {
+                setAviso('Salida registrada.')
+                void propuesta.refetch()
+              },
+              onError: (e) => setError(e.message),
+            },
+          )
+        }}
+      >
+        Registrar salida de inventario
+      </Boton>
+    </Tarjeta>
   )
 }
 

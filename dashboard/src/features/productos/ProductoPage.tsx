@@ -22,7 +22,9 @@ import { useCategorias } from '@/features/categorias/api'
 import { ordenarArbol } from '@/features/categorias/arbol'
 import { EstadoInsignia } from '@/features/productos/EstadoInsignia'
 import { FotosProducto } from '@/features/productos/FotosProducto'
+import { etiquetaMotivo, useMovimientosProducto } from '@/features/stock/api'
 import { esErrorApi } from '@/lib/api/errores'
+import { formatoFechaHora } from '@/lib/fecha'
 import { conIva, formatoCOP, formatoMiles } from '@/lib/formato'
 
 const UNIDADES = ['unidad', 'caja', 'paquete', 'par', 'juego', 'metro', 'rollo', 'galón', 'cuñete', 'kilo', 'bulto']
@@ -320,10 +322,7 @@ function Formulario({ producto }: { producto?: Producto }) {
                 error={errores.stock_inicial}
               />
             ) : (
-              <p className="text-sm text-zinc-700">
-                Stock actual: <strong className="tabular-nums">{producto.stock}</strong> {producto.unidad_venta}.{' '}
-                <span className="text-zinc-500">Los ajustes se hacen en la sección Stock, con su historial.</span>
-              </p>
+              <InventarioProducto producto={producto} />
             )}
           </Seccion>
         </fieldset>
@@ -444,6 +443,43 @@ function Moderacion({ producto }: { producto: Producto }) {
         </>
       )}
     </Seccion>
+  )
+}
+
+function InventarioProducto({ producto }: { producto: Producto }) {
+  const movs = useMovimientosProducto(producto.id, 10)
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-zinc-700">
+        Stock: <strong className="tabular-nums">{formatoMiles(producto.stock)}</strong> {producto.unidad_venta}
+        {' · '}
+        Mínimo: <strong className="tabular-nums">{formatoMiles(producto.stock_minimo)}</strong>
+        {' · '}
+        Costo promedio:{' '}
+        <strong>{producto.costo_promedio != null ? formatoCOP(producto.costo_promedio) : '—'}</strong>
+      </p>
+      <p className="text-xs text-zinc-500">Las ferreterías no ven el stock ni el costo. Los ajustes se hacen a mano.</p>
+      {movs.data && movs.data.items.length > 0 && (
+        <ul className="divide-y divide-zinc-100 text-sm">
+          {movs.data.items.map((m) => (
+            <li key={m.id} className="flex justify-between gap-2 py-1.5">
+              <span>
+                {etiquetaMotivo[m.motivo]}{' '}
+                <span className="tabular-nums">
+                  {m.cantidad > 0 ? '+' : ''}
+                  {formatoMiles(m.cantidad)}
+                </span>
+                <span className="text-zinc-500"> → {formatoMiles(m.stock_resultante)}</span>
+              </span>
+              <span className="text-xs text-zinc-500">{formatoFechaHora(m.creado_en)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to={`/stock/movimientos?producto=${producto.id}`} className="text-sm font-medium text-tinta hover:underline">
+        Ver historial
+      </Link>
+    </div>
   )
 }
 

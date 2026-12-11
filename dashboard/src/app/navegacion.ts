@@ -15,7 +15,7 @@ export const navegacion: ItemNavegacion[] = [
   { ruta: '/', etiqueta: 'Inicio', icono: House, roles: ['superadmin', 'proveedor', 'operador_pedidos'] },
   { ruta: '/pedidos', etiqueta: 'Pedidos', icono: Inbox, roles: ['superadmin', 'proveedor', 'operador_pedidos'], sinonimos: ['ventas', 'órdenes'] },
   { ruta: '/productos', etiqueta: 'Productos', icono: Tag, roles: ['superadmin', 'proveedor'], sinonimos: ['catálogo', 'precios'] },
-  { ruta: '/stock', etiqueta: 'Stock', icono: Boxes, roles: ['superadmin', 'proveedor'], sinonimos: ['inventario', 'existencias'] },
+  { ruta: '/stock', etiqueta: 'Stock', icono: Boxes, roles: ['superadmin', 'proveedor', 'operador_pedidos'], sinonimos: ['inventario', 'existencias'] },
   { ruta: '/clientes', etiqueta: 'Clientes', icono: UserRound, roles: ['superadmin', 'proveedor'], sinonimos: ['ferreterías'] },
   { ruta: '/categorias', etiqueta: 'Categorías', icono: LayoutGrid, roles: ['superadmin'] },
   { ruta: '/proveedores', etiqueta: 'Proveedores', icono: Store, roles: ['superadmin'], sinonimos: ['distribuidoras'] },
