@@ -8,7 +8,7 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 | | Patrón de referencia | Idea central |
 |---|---|---|
 | **Dashboard** | Admin de Shopify | Herramienta de trabajo: menú oscuro fijo, contenido en un panel claro, estados vacíos que enseñan qué hacer. |
-| **Tienda** | Best Buy | Comercio: buscador protagonista, fondo gris con secciones en tarjetas blancas, filtros en píldoras y botón de compra amarillo. |
+| **Tienda** | Marketplace multiproveedor (tipo OnBuy) | Fondo blanco, barra superior negra, buscador redondeado protagonista, franja amarilla de beneficios, filas de productos en carrusel con flechas y ficha con caja de compra y "Vendido por". |
 
 ---
 
@@ -68,75 +68,71 @@ Una lista de pasos con su estado. Solo se marca como hecho lo que se puede compr
 
 ## Tienda
 
+Patrón de marketplace multiproveedor. Se toma la estructura y la experiencia; la marca, los colores y los
+textos son de S.T.A.R (nunca logos, imágenes ni textos de otro sitio).
+
 ### Estructura
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│  Catálogo mayorista para ferreterías…   Crea tu cuenta   │ franja de aviso
-├──────────────────────────────────────────────────────────┤
-│ (logo) S.T.A.R  [ Buscar productos, marcas…     🔍 ]  👤 🛒│ barra negra
-│ (Categorías ▾) (Todo el catálogo) (Mis pedidos)          │ píldoras
-├──────────────────────── franja amarilla ─────────────────┤
-│ Inicio › Catálogo › Pinturas                              │ migas
-│ ╭──────────────────────────────────────────────────────╮ │
-│ │ Título de sección                         Ver más   │ │ Seccion
-│ │ (píldora) (píldora) (píldora)                        │ │
-│ │ [tarjeta] [tarjeta] [tarjeta] [tarjeta]              │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-│   fondo gris claro                                        │
-└──────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────┐
+│ Atajos       Mensaje del momento ›         Vende · Panel      │  barra negra (tinta)
+├───────────────────────────────────────────────────────────────┤
+│ [logo] S.T.A.R  ☰ Comprar  ( 🔍 Busca entre…  )  👤  🛒 Carrito │  barra blanca
+├───────────────────────────────────────────────────────────────┤
+│ ▣ UN SOLO PEDIDO  ▣ PRECIO DE MAYORISTA  ▣ SIGUE…  ▣ REGIÓN    │  franja amarilla (degradado)
+└───────────────────────────────────────────────────────────────┘
 ```
 
-- **Buscador**: protagonista y siempre visible. Es un formulario `GET` a `/buscar?q=`: funciona aunque no haya cargado
-  el JavaScript.
-- **Píldoras** (`Pildora`): navegación y filtros. La activa lleva borde negro grueso.
-- **Secciones** (`Seccion`): bloques blancos redondeados sobre el fondo gris, con título y "Ver más" opcional.
-- **Migas de pan** (`Migas`) en toda página que no sea la portada.
-- **Títulos de impacto** (portada, banners) en Oswald en mayúsculas. Títulos de sección en sans-serif negrita.
-- **Botón de compra y acción principal: amarillo con texto negro.** Es el único botón amarillo de cada pantalla.
+- **"Comprar"** abre el menú de categorías con sus subcategorías (`MenuCategorias`).
+- **Buscador**: redondeado, borde negro de 2 px, lupa a la izquierda. En celular baja a su propia fila.
+- **Beneficios** (`FranjaBeneficios`): solo promesas que el sistema cumple hoy. Se repiten en la banda negra de
+  la portada.
+- Fondo de página **blanco**; las secciones sueltas (`Seccion`) llevan borde gris en vez de sombra.
 
-### Tarjeta de producto (cuando haya catálogo)
+### Portada
+
+Banner negro con franjas amarillas y botón blanco "Ver catálogo" → título centrado → tres tarjetas oscuras de
+"cómo funciona" (Busca, Compara, Pide) con ícono en círculo blanco → franja amarilla de registro (o de "Mis
+pedidos" con sesión) → filas de productos → banda negra "Comprar en S.T.A.R tiene ventajas" → marcas
+populares → más filas por categoría.
+
+- **Filas de productos**: título "Lo más nuevo en … - Ver todo" con línea gris debajo (`TituloFila`) y
+  `Carrusel` con flechas redondas a los lados (solo aparecen si hay hacia dónde moverse; en celular se desliza).
+
+### Tarjeta de producto
 
 ```
 ┌──────────────────┐
-│ #1           ♡   │  posición en rankings (opcional) y favorito
-│    [ imagen ]    │  fondo blanco, imagen centrada (next/image)
-│                  │
-│ Nombre del       │  2 líneas como máximo, luego "…"
+│    [ imagen ]    │  foto grande sobre blanco, sin borde; sombra suave que crece al pasar el mouse
+│ Nombre del       │  2 líneas, texto normal (no negrita)
 │ producto…        │
-│ Proveedor        │  texto gris pequeño
 │ $ 9.300          │  precio grande y en negrita, según la visibilidad del proveedor
-│ + IVA            │  si el producto lleva IVA
+│ + IVA 19 %       │
+│ MARCA · PROVEEDOR│  gris, mayúsculas pequeñas
 │ [Agregar]        │  amarillo
 └──────────────────┘
 ```
 
-- Sin precio (proveedor con precios ocultos o persona sin sesión): en lugar del precio, "Pide tu cotización" o
-  "Ingresa para ver el precio".
-- Las tarjetas se ordenan en una fila con desplazamiento horizontal en la portada y en una cuadrícula en el catálogo.
+Sin precio: "Ingresa para ver el precio" o "Precio a convenir". Nunca estrellas ni reseñas (no existen).
 
-### Ficha de producto (cuando haya catálogo)
-
-Tres columnas en escritorio, una sola en celular:
+### Ficha de producto
 
 ```
-┌─────────────────────────────────────┐ ┌──────────────────┐
-│ [mini] │                │ Proveedor │ │ $ 9.300          │
-│ [mini] │    imagen      │ Nombre    │ │ + IVA            │
-│ [mini] │   principal    │ SKU       │ │ Cantidad [- 12 +]│
-│        │                │ Datos     │ │ [Agregar al      │
-│        │                │ clave     │ │  carrito]  ♡     │
-└─────────────────────────────────────┘ └──────────────────┘
-┌─────────────────────────────────────┐
-│ Características (tarjetas con ícono)│
-└─────────────────────────────────────┘
+┌──────┬────────────────┬──────────────────────┬─────────────────────┐
+│[mini]│                │ Nombre               │ $ 9.300 + IVA       │
+│[mini]│  foto grande   │ Marca | SKU | unidad │ Cantidad [- 1 +]    │
+│[mini]│                │ ✓ DISPONIBLE         │ [Agregar al carrito]│
+│      │                │ Por qué pedir aquí:  │ El proveedor confirma│
+│      │                │ ✓ … ✓ … ✓ …          ├─────────────────────┤
+│      │                │ Ver descripción…     │ Vendido por X  ›    │  recuadro amarillo claro
+└──────┴────────────────┴──────────────────────┴─────────────────────┘
+También te puede interesar - Ver todo   (carrusel de la misma categoría)
+Descripción y detalles                  (texto + tabla de datos)
 ```
 
-- **Caja de compra** a la derecha, fija al desplazarse en escritorio: precio (o cotización), cantidad y "Agregar al
-  carrito" amarillo, ancho completo.
-- Mientras carga el precio (componente aparte, dentro de `<Suspense>`), se muestran bloques grises (*skeleton*), nunca
-  un precio vacío o en cero.
-- **Características** en tarjetas pequeñas con ícono, etiqueta gris y valor en negrita.
+- **Caja de compra** fija al desplazarse en escritorio. Mientras carga el precio, bloques grises; nunca un
+  precio vacío o en cero.
+- "Disponible para pedir" **no** habla de existencias: el stock nunca se muestra en la tienda.
 
 ### Estados vacíos
 

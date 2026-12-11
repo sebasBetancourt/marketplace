@@ -43,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <ExigirCambioPassword />
             </Suspense>
             <Header />
-            <main className="w-full flex-1 bg-zinc-100">
+            <main className="w-full flex-1 bg-white">
               <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>
             </main>
             <Footer />

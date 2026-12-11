@@ -162,7 +162,7 @@ Reglas de arquitectura:
   **nunca armar SQL con strings** (todo va por sqlc con parámetros), **todo texto libre pasa por `validacion.Texto`** con su largo máximo,
   **nunca `dangerouslySetInnerHTML`** con datos de usuarios o proveedores, y **todo dominio externo nuevo se agrega a la CSP** del dashboard y la tienda.
 - Identidad visual **S.T.A.R** (negro y amarillo `#F9BD03`): ver **[`docs/marca.md`](docs/marca.md)**. El amarillo **nunca** va como texto sobre fondo claro.
-- **Sistema de diseño**: el dashboard sigue el patrón del admin de Shopify y la tienda el de Best Buy. Toda pantalla nueva
+- **Sistema de diseño**: el dashboard sigue el patrón del admin de Shopify y la tienda el de un marketplace multiproveedor (tipo OnBuy). Toda pantalla nueva
   sigue **[`docs/diseno.md`](docs/diseno.md)** (estructura, botones, estados vacíos, tarjeta y ficha de producto, y reglas de textos).
 - Contrato de la API en **OpenAPI**, con los tipos TS generados para los dos frontends (por ejemplo, `openapi-typescript`).
 

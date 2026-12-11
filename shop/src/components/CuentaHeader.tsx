@@ -46,11 +46,11 @@ export function CuentaHeader() {
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
         aria-haspopup="menu"
-        className="flex items-center gap-2 hover:text-marca"
+        className="flex items-center gap-1.5 text-tinta hover:text-marca-texto"
       >
         <CircleUserRound className="size-6" aria-hidden="true" />
         <span className="hidden text-left text-sm leading-tight lg:block">
-          <span className="block text-zinc-300">Hola, {primerNombre}</span>
+          <span className="block text-xs text-zinc-600">Hola, {primerNombre}</span>
           <span className="flex items-center gap-0.5 font-semibold">
             Mi cuenta <ChevronDown className="size-3.5" aria-hidden="true" />
           </span>
@@ -90,12 +90,9 @@ export function CuentaHeader() {
 // También es el respaldo del <Suspense> del encabezado (usePathname lo exige).
 export function EnlaceIngresar({ href = "/ingresar" }: { href?: string }) {
   return (
-    <Link href={href} className="flex items-center gap-2 hover:text-marca">
+    <Link href={href} className="flex items-center gap-1.5 text-tinta hover:text-marca-texto">
       <CircleUserRound className="size-6" aria-hidden="true" />
-      <span className="hidden text-sm leading-tight lg:block">
-        <span className="block text-zinc-300">Mi cuenta</span>
-        <span className="font-semibold">Ingresar</span>
-      </span>
+      <span className="hidden text-sm font-semibold lg:block">Inicia sesión</span>
       <span className="sr-only lg:hidden">Ingresar</span>
     </Link>
   );

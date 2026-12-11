@@ -12,7 +12,7 @@ type Props = {
 // Bloque blanco con esquinas redondeadas sobre el fondo gris de la tienda.
 export function Seccion({ titulo, verMas, children, className = "" }: Props) {
   return (
-    <section className={`rounded-xl bg-white p-5 shadow-xs sm:p-6 ${className}`}>
+    <section className={`rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 ${className}`}>
       {titulo && (
         <div className="mb-4 flex items-baseline justify-between gap-4">
           <h2 className="text-xl font-bold text-zinc-900">{titulo}</h2>
