@@ -11,6 +11,89 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const actualizarProveedor = `-- name: ActualizarProveedor :exec
+UPDATE proveedores
+SET nombre = $1, nit = $2, ciudad = $3, direccion = $4, whatsapp = $5,
+    email = $6, visibilidad_precios = $7, actualizado_en = now()
+WHERE id = $8
+`
+
+type ActualizarProveedorParams struct {
+	Nombre             string
+	Nit                pgtype.Text
+	Ciudad             string
+	Direccion          pgtype.Text
+	Whatsapp           pgtype.Text
+	Email              pgtype.Text
+	VisibilidadPrecios VisibilidadPrecios
+	ID                 int64
+}
+
+// El slug no cambia: rompería los enlaces de la tienda y de las pautas.
+func (q *Queries) ActualizarProveedor(ctx context.Context, arg ActualizarProveedorParams) error {
+	_, err := q.db.Exec(ctx, actualizarProveedor,
+		arg.Nombre,
+		arg.Nit,
+		arg.Ciudad,
+		arg.Direccion,
+		arg.Whatsapp,
+		arg.Email,
+		arg.VisibilidadPrecios,
+		arg.ID,
+	)
+	return err
+}
+
+const contarProveedoresAdmin = `-- name: ContarProveedoresAdmin :one
+SELECT count(*) FROM proveedores pr
+WHERE ($1::estado_proveedor IS NULL OR pr.estado = $1)
+  AND ($2::text IS NULL
+       OR pr.nombre ILIKE '%' || $2 || '%'
+       OR pr.nit ILIKE '%' || $2 || '%'
+       OR pr.ciudad ILIKE '%' || $2 || '%')
+`
+
+type ContarProveedoresAdminParams struct {
+	Estado   NullEstadoProveedor
+	Busqueda pgtype.Text
+}
+
+func (q *Queries) ContarProveedoresAdmin(ctx context.Context, arg ContarProveedoresAdminParams) (int64, error) {
+	row := q.db.QueryRow(ctx, contarProveedoresAdmin, arg.Estado, arg.Busqueda)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const contarProveedoresPorEstado = `-- name: ContarProveedoresPorEstado :many
+SELECT estado, count(*) AS cantidad FROM proveedores GROUP BY estado
+`
+
+type ContarProveedoresPorEstadoRow struct {
+	Estado   EstadoProveedor
+	Cantidad int64
+}
+
+func (q *Queries) ContarProveedoresPorEstado(ctx context.Context) ([]ContarProveedoresPorEstadoRow, error) {
+	rows, err := q.db.Query(ctx, contarProveedoresPorEstado)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContarProveedoresPorEstadoRow{}
+	for rows.Next() {
+		var i ContarProveedoresPorEstadoRow
+		if err := rows.Scan(&i.Estado, &i.Cantidad); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const crearProveedor = `-- name: CrearProveedor :one
 INSERT INTO proveedores (nombre, slug, nit, ciudad, direccion, whatsapp, email)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -51,4 +134,179 @@ func (q *Queries) ExisteSlugProveedor(ctx context.Context, slug string) (bool, e
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listarProveedoresAdmin = `-- name: ListarProveedoresAdmin :many
+
+SELECT pr.id, pr.nombre, pr.slug, pr.ciudad, pr.estado, pr.visibilidad_precios, pr.creado_en,
+       (SELECT count(*) FROM productos p WHERE p.proveedor_id = pr.id AND p.activo AND p.bloqueado_en IS NULL) AS productos_activos,
+       (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.proveedor_id = pr.id) AS pedidos,
+       (SELECT count(*) FROM usuarios u WHERE u.proveedor_id = pr.id AND u.activo) AS usuarios
+FROM proveedores pr
+WHERE ($1::estado_proveedor IS NULL OR pr.estado = $1)
+  AND ($2::text IS NULL
+       OR pr.nombre ILIKE '%' || $2 || '%'
+       OR pr.nit ILIKE '%' || $2 || '%'
+       OR pr.ciudad ILIKE '%' || $2 || '%')
+ORDER BY pr.nombre, pr.id
+LIMIT $4 OFFSET $3
+`
+
+type ListarProveedoresAdminParams struct {
+	Estado         NullEstadoProveedor
+	Busqueda       pgtype.Text
+	Desplazamiento int32
+	Limite         int32
+}
+
+type ListarProveedoresAdminRow struct {
+	ID                 int64
+	Nombre             string
+	Slug               string
+	Ciudad             string
+	Estado             EstadoProveedor
+	VisibilidadPrecios VisibilidadPrecios
+	CreadoEn           pgtype.Timestamptz
+	ProductosActivos   int64
+	Pedidos            int64
+	Usuarios           int64
+}
+
+// ---------------------------------------------------------------------------
+// Administración (superadmin) y "Mi distribuidora"
+// ---------------------------------------------------------------------------
+func (q *Queries) ListarProveedoresAdmin(ctx context.Context, arg ListarProveedoresAdminParams) ([]ListarProveedoresAdminRow, error) {
+	rows, err := q.db.Query(ctx, listarProveedoresAdmin,
+		arg.Estado,
+		arg.Busqueda,
+		arg.Desplazamiento,
+		arg.Limite,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListarProveedoresAdminRow{}
+	for rows.Next() {
+		var i ListarProveedoresAdminRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.Slug,
+			&i.Ciudad,
+			&i.Estado,
+			&i.VisibilidadPrecios,
+			&i.CreadoEn,
+			&i.ProductosActivos,
+			&i.Pedidos,
+			&i.Usuarios,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const obtenerProveedorAdmin = `-- name: ObtenerProveedorAdmin :one
+SELECT pr.id, pr.nombre, pr.slug, pr.nit, pr.ciudad, pr.direccion, pr.whatsapp, pr.email, pr.estado,
+       pr.visibilidad_precios, pr.creado_en, pr.actualizado_en,
+       pr.suspendido_en, pr.motivo_suspension, u.nombre AS suspendido_por_nombre,
+       (SELECT count(*) FROM productos p WHERE p.proveedor_id = pr.id AND p.activo AND p.bloqueado_en IS NULL) AS productos_activos,
+       (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.proveedor_id = pr.id) AS pedidos,
+       (SELECT count(*) FROM usuarios us WHERE us.proveedor_id = pr.id AND us.activo) AS usuarios,
+       (SELECT count(*) FROM proveedor_clientes pc WHERE pc.proveedor_id = pr.id) AS clientes
+FROM proveedores pr
+LEFT JOIN usuarios u ON u.id = pr.suspendido_por
+WHERE pr.id = $1
+`
+
+type ObtenerProveedorAdminRow struct {
+	ID                  int64
+	Nombre              string
+	Slug                string
+	Nit                 pgtype.Text
+	Ciudad              string
+	Direccion           pgtype.Text
+	Whatsapp            pgtype.Text
+	Email               pgtype.Text
+	Estado              EstadoProveedor
+	VisibilidadPrecios  VisibilidadPrecios
+	CreadoEn            pgtype.Timestamptz
+	ActualizadoEn       pgtype.Timestamptz
+	SuspendidoEn        pgtype.Timestamptz
+	MotivoSuspension    pgtype.Text
+	SuspendidoPorNombre pgtype.Text
+	ProductosActivos    int64
+	Pedidos             int64
+	Usuarios            int64
+	Clientes            int64
+}
+
+func (q *Queries) ObtenerProveedorAdmin(ctx context.Context, id int64) (ObtenerProveedorAdminRow, error) {
+	row := q.db.QueryRow(ctx, obtenerProveedorAdmin, id)
+	var i ObtenerProveedorAdminRow
+	err := row.Scan(
+		&i.ID,
+		&i.Nombre,
+		&i.Slug,
+		&i.Nit,
+		&i.Ciudad,
+		&i.Direccion,
+		&i.Whatsapp,
+		&i.Email,
+		&i.Estado,
+		&i.VisibilidadPrecios,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+		&i.SuspendidoEn,
+		&i.MotivoSuspension,
+		&i.SuspendidoPorNombre,
+		&i.ProductosActivos,
+		&i.Pedidos,
+		&i.Usuarios,
+		&i.Clientes,
+	)
+	return i, err
+}
+
+const reactivarProveedor = `-- name: ReactivarProveedor :execrows
+UPDATE proveedores
+SET estado = 'verificado', suspendido_en = NULL, suspendido_por = NULL, motivo_suspension = NULL,
+    actualizado_en = now()
+WHERE id = $1 AND estado = 'suspendido'
+`
+
+// 0 filas = no estaba suspendida.
+func (q *Queries) ReactivarProveedor(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, reactivarProveedor, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const suspenderProveedor = `-- name: SuspenderProveedor :execrows
+UPDATE proveedores
+SET estado = 'suspendido', suspendido_en = now(), suspendido_por = $1,
+    motivo_suspension = $2, actualizado_en = now()
+WHERE id = $3 AND estado <> 'suspendido'
+`
+
+type SuspenderProveedorParams struct {
+	SuspendidoPor pgtype.Int8
+	Motivo        pgtype.Text
+	ID            int64
+}
+
+// 0 filas = ya estaba suspendida.
+func (q *Queries) SuspenderProveedor(ctx context.Context, arg SuspenderProveedorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, suspenderProveedor, arg.SuspendidoPor, arg.Motivo, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

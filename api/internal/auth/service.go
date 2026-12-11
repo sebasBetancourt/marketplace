@@ -729,6 +729,12 @@ func (s *Service) NormalizarContacto(email, celular string) (string, string, err
 
 // ErrorDeGuardado traduce los errores de restricciones de la base de datos a
 // errores de validación que el formulario puede mostrar.
+// NormalizarTelefono lleva un teléfono a E.164 (+573001234567) con el país por
+// defecto de la configuración. Lo usan los módulos que guardan teléfonos.
+func (s *Service) NormalizarTelefono(t string) (string, error) {
+	return s.tel.Normalizar(t)
+}
+
 func ErrorDeGuardado(err error) error {
 	if r, ok := database.ViolacionUnica(err); ok {
 		switch r {

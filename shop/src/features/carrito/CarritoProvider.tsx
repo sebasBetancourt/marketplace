@@ -122,8 +122,16 @@ function mensajeDe(e: unknown) {
 
 export function CarritoProvider({ children }: { children: ReactNode }) {
   const { usuario, estado } = useSesion();
+  // Con contraseña temporal la API niega el carrito: se espera a que la cambie
+  // (ExigirCambioPassword lo lleva a hacerlo) y ahí se carga y se fusiona.
   const modo: ModoCarrito =
-    estado === "cargando" ? "cargando" : !usuario ? "local" : usuario.rol === "cliente" ? "cuenta" : "no-permitido";
+    estado === "cargando" || usuario?.debe_cambiar_password
+      ? "cargando"
+      : !usuario
+        ? "local"
+        : usuario.rol === "cliente"
+          ? "cuenta"
+          : "no-permitido";
   const usuarioId = modo === "cuenta" && usuario ? usuario.id : null;
 
   // --- Navegador ---

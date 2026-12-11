@@ -24,8 +24,8 @@ api/
 │   ├── auth/                Login, 2FA, sesiones, permisos por rol y middleware. Ver docs/auth.md.
 │   ├── auditoria/           Registro de solo inserción de accesos y acciones.
 │   ├── usuarios/            Cuentas y roles.
-│   ├── proveedores/         Distribuidoras y su configuración (visibilidad de precios).
-│   ├── clientes/            Ferreterías.
+│   ├── proveedores/         Distribuidoras: administración (superadmin, suspender) y "Mi distribuidora".
+│   ├── clientes/            "Mis clientes": ferreterías de cada distribuidora (por pedido o registradas a mano).
 │   ├── productos/           Catálogo de cada proveedor (crear, editar, bloquear).
 │   ├── categorias/          Categorías globales en dos niveles (las administra el superadmin).
 │   ├── catalogo/            Vista pública del catálogo para la tienda (sin stock; precio según la visibilidad).

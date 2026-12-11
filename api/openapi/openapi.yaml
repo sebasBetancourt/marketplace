@@ -1005,6 +1005,200 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /clientes:
+    get:
+      tags: [clientes]
+      summary: Mis clientes (permiso clientes:ver)
+      description: |
+        Una distribuidora ve las ferreterías que le enviaron pedidos o que registró a mano, con sus pedidos con ella.
+        El superadmin ve todas (origen null).
+      operationId: listarClientes
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social, NIT o ciudad" }
+        - { name: origen, in: query, schema: { $ref: "#/components/schemas/OrigenCliente" } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, pagina, por_pagina]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ClienteFila" } }
+                  total: { type: integer, format: int64 }
+                  pagina: { type: integer }
+                  por_pagina: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [clientes]
+      summary: Registrar a mano una ferretería (permiso clientes:administrar; solo una distribuidora)
+      description: |
+        Si ya existe una ferretería con ese NIT o ese teléfono, se vincula (200, vinculado=true) y no se crea cuenta.
+        La cuenta opcional queda con contraseña temporal: la ferretería la cambia al ingresar.
+        Los errores de la cuenta vienen con campo cuenta_nombre, cuenta_email, cuenta_celular o cuenta_password.
+      operationId: crearCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/DatosCliente" }
+                - type: object
+                  required: [autorizado]
+                  properties:
+                    autorizado: { type: boolean, description: "La ferretería autorizó el registro de sus datos (Ley 1581)" }
+                    cuenta:
+                      type: object
+                      required: [nombre, password_temporal]
+                      properties:
+                        nombre: { type: string }
+                        email: { type: string }
+                        celular: { type: string }
+                        password_temporal: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/ClienteCreado" }
+        "201": { $ref: "#/components/responses/ClienteCreado" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /clientes/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [clientes]
+      summary: Detalle de una ferretería y sus pedidos con la distribuidora
+      operationId: obtenerCliente
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClienteDetalle" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [clientes]
+      summary: Editar los datos de una ferretería (solo superadmin)
+      operationId: editarCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosCliente" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClienteDetalle" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /proveedores:
+    get:
+      tags: [proveedores]
+      summary: Distribuidoras (permiso proveedores:administrar)
+      operationId: listarProveedores
+      parameters:
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoProveedor" } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Nombre, NIT o ciudad" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, pagina, por_pagina, por_estado]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ProveedorFila" } }
+                  total: { type: integer, format: int64 }
+                  pagina: { type: integer }
+                  por_pagina: { type: integer }
+                  por_estado: { type: object, additionalProperties: { type: integer, format: int64 } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /proveedores/mia:
+    get:
+      tags: [proveedores]
+      summary: Mi distribuidora (permiso distribuidora:configurar)
+      operationId: miDistribuidora
+      responses:
+        "200": { $ref: "#/components/responses/ProveedorDetalle" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [proveedores]
+      summary: Editar los datos y la visibilidad de precios de mi distribuidora
+      operationId: editarMiDistribuidora
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosProveedor" }
+      responses:
+        "200": { $ref: "#/components/responses/ProveedorDetalle" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /proveedores/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [proveedores]
+      summary: Detalle de una distribuidora
+      operationId: obtenerProveedor
+      responses:
+        "200": { $ref: "#/components/responses/ProveedorDetalle" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [proveedores]
+      summary: Editar datos y visibilidad de precios (el slug no cambia)
+      operationId: editarProveedor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosProveedor" }
+      responses:
+        "200": { $ref: "#/components/responses/ProveedorDetalle" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /proveedores/{id}/suspender:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [proveedores]
+      summary: Suspender (sale de la tienda y no recibe pedidos nuevos; los abiertos siguen)
+      operationId: suspenderProveedor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/ProveedorDetalle" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /proveedores/{id}/reactivar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [proveedores]
+      summary: Reactivar una distribuidora suspendida
+      operationId: reactivarProveedor
+      responses:
+        "200": { $ref: "#/components/responses/ProveedorDetalle" }
+        "422": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -1408,6 +1602,141 @@ components:
         transiciones: { type: array, items: { $ref: "#/components/schemas/EstadoPedido" } }
         precios_editables: { type: boolean }
 
+    OrigenCliente:
+      type: string
+      enum: [pedido, manual]
+      description: "pedido: le envió un pedido a la distribuidora; manual: la distribuidora la registró"
+
+    DatosCliente:
+      type: object
+      required: [razon_social, ciudad, direccion, telefono]
+      properties:
+        razon_social: { type: string, maxLength: 200 }
+        nit: { type: string, maxLength: 30 }
+        ciudad: { type: string, maxLength: 100 }
+        direccion: { type: string, maxLength: 300 }
+        telefono: { type: string, description: "Se normaliza a E.164" }
+        email: { type: string, maxLength: 254 }
+
+    ClienteFila:
+      type: object
+      required: [id, razon_social, nit, ciudad, telefono, email, estado, creado_en, origen, pedidos, ultimo_pedido_en, tiene_cuenta]
+      properties:
+        id: { type: integer, format: int64 }
+        razon_social: { type: string }
+        nit: { type: [string, "null"] }
+        ciudad: { type: string }
+        telefono: { type: string }
+        email: { type: [string, "null"] }
+        estado: { type: string, enum: [pendiente, activo, suspendido] }
+        creado_en: { type: string, format: date-time }
+        origen:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/OrigenCliente"
+        pedidos: { type: integer, format: int64 }
+        ultimo_pedido_en: { type: [string, "null"], format: date-time }
+        tiene_cuenta: { type: boolean }
+
+    ClienteDetalle:
+      type: object
+      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, pedidos]
+      properties:
+        id: { type: integer, format: int64 }
+        razon_social: { type: string }
+        nit: { type: [string, "null"] }
+        ciudad: { type: string }
+        direccion: { type: string }
+        telefono: { type: string }
+        email: { type: [string, "null"] }
+        estado: { type: string, enum: [pendiente, activo, suspendido] }
+        creado_en: { type: string, format: date-time }
+        acepta_datos_en: { type: [string, "null"], format: date-time, description: "null: la ferretería aún no aceptó el tratamiento de datos" }
+        origen:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/OrigenCliente"
+        vinculado_en: { type: [string, "null"], format: date-time }
+        tiene_cuenta: { type: boolean }
+        pedidos:
+          type: array
+          items:
+            type: object
+            required: [id, pedido_id, estado, creado_en, proveedor, productos, total_sin_iva]
+            properties:
+              id: { type: integer, format: int64, description: "Subpedido" }
+              pedido_id: { type: integer, format: int64 }
+              estado: { $ref: "#/components/schemas/EstadoPedido" }
+              creado_en: { type: string, format: date-time }
+              proveedor: { type: string }
+              productos: { type: integer, format: int64 }
+              total_sin_iva: { type: integer, format: int64 }
+
+    EstadoProveedor:
+      type: string
+      enum: [pendiente, verificado, suspendido]
+
+    VisibilidadPrecios:
+      type: string
+      enum: [publico, registrados, oculto]
+
+    DatosProveedor:
+      type: object
+      required: [nombre, ciudad, visibilidad_precios]
+      properties:
+        nombre: { type: string, maxLength: 200 }
+        nit: { type: string, maxLength: 30 }
+        ciudad: { type: string, maxLength: 100 }
+        direccion: { type: string, maxLength: 300 }
+        whatsapp: { type: string, description: "Se normaliza a E.164" }
+        email: { type: string, maxLength: 254 }
+        visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
+
+    ProveedorFila:
+      type: object
+      required: [id, nombre, slug, ciudad, estado, visibilidad_precios, creado_en, productos_activos, pedidos, usuarios]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        slug: { type: string }
+        ciudad: { type: string }
+        estado: { $ref: "#/components/schemas/EstadoProveedor" }
+        visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
+        creado_en: { type: string, format: date-time }
+        productos_activos: { type: integer, format: int64 }
+        pedidos: { type: integer, format: int64 }
+        usuarios: { type: integer, format: int64 }
+
+    ProveedorDetalle:
+      type: object
+      required: [id, nombre, slug, nit, ciudad, direccion, whatsapp, email, estado, visibilidad_precios, creado_en, actualizado_en, suspension, productos_activos, pedidos, usuarios, clientes]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        slug: { type: string }
+        nit: { type: [string, "null"] }
+        ciudad: { type: string }
+        direccion: { type: [string, "null"] }
+        whatsapp: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+        estado: { $ref: "#/components/schemas/EstadoProveedor" }
+        visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
+        creado_en: { type: string, format: date-time }
+        actualizado_en: { type: string, format: date-time }
+        suspension:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [en, motivo, por]
+              properties:
+                en: { type: string, format: date-time }
+                motivo: { type: [string, "null"] }
+                por: { type: [string, "null"] }
+        productos_activos: { type: integer, format: int64 }
+        pedidos: { type: integer, format: int64 }
+        usuarios: { type: integer, format: int64 }
+        clientes: { type: integer, format: int64 }
+
     Categoria:
       type: object
       required: [id, nombre, slug, padre_id, activa, productos]
@@ -1584,6 +1913,23 @@ components:
               description: En errores de validación (422), el campo del formulario a marcar.
 
   responses:
+    ClienteCreado:
+      description: La ferretería creada (201) o vinculada (200)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [cliente, vinculado]
+            properties:
+              cliente: { $ref: "#/components/schemas/ClienteDetalle" }
+              vinculado: { type: boolean }
+
+    ProveedorDetalle:
+      description: La distribuidora
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ProveedorDetalle" }
+
     Carrito:
       description: El carrito actualizado
       content:

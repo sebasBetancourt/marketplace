@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Oswald } from "next/font/google";
+import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { ExigirCambioPassword } from "@/features/auth/ExigirCambioPassword";
 import { CarritoProvider } from "@/features/carrito/CarritoProvider";
 import { SesionProvider } from "@/lib/sesion";
 import "./globals.css";
@@ -36,6 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <SesionProvider>
           <CarritoProvider>
+            {/* usePathname necesita Suspense con los componentes en caché. */}
+            <Suspense fallback={null}>
+              <ExigirCambioPassword />
+            </Suspense>
             <Header />
             <main className="w-full flex-1 bg-zinc-100">
               <div className="mx-auto max-w-7xl px-4 py-6">{children}</div>

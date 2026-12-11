@@ -46,6 +46,12 @@ const (
 	PedidoEstado         = "pedido_estado_cambiado"
 	PedidoPrecios        = "pedido_precios_editados"
 	PedidoCancelado      = "pedido_cancelado"
+	ClienteCreado        = "cliente_creado"
+	ClienteVinculado     = "cliente_vinculado"
+	ClienteEditado       = "cliente_editado"
+	ProveedorEditado     = "proveedor_editado"
+	ProveedorSuspendido  = "proveedor_suspendido"
+	ProveedorReactivado  = "proveedor_reactivado"
 )
 
 type Evento struct {

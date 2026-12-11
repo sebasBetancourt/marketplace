@@ -11,6 +11,82 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const actualizarCliente = `-- name: ActualizarCliente :exec
+UPDATE clientes
+SET razon_social = $1, nit = $2, ciudad = $3, direccion = $4,
+    telefono = $5, email = $6, actualizado_en = now()
+WHERE id = $7
+`
+
+type ActualizarClienteParams struct {
+	RazonSocial string
+	Nit         pgtype.Text
+	Ciudad      string
+	Direccion   string
+	Telefono    string
+	Email       pgtype.Text
+	ID          int64
+}
+
+func (q *Queries) ActualizarCliente(ctx context.Context, arg ActualizarClienteParams) error {
+	_, err := q.db.Exec(ctx, actualizarCliente,
+		arg.RazonSocial,
+		arg.Nit,
+		arg.Ciudad,
+		arg.Direccion,
+		arg.Telefono,
+		arg.Email,
+		arg.ID,
+	)
+	return err
+}
+
+const buscarClienteExistente = `-- name: BuscarClienteExistente :one
+SELECT id FROM clientes
+WHERE ($1::text IS NOT NULL AND nit = $1) OR telefono = $2
+ORDER BY (nit IS NOT DISTINCT FROM $1) DESC, id
+LIMIT 1
+`
+
+type BuscarClienteExistenteParams struct {
+	Nit      pgtype.Text
+	Telefono string
+}
+
+// Una ferretería que ya existe (por NIT o por teléfono del negocio): se vincula
+// en lugar de crear un duplicado.
+func (q *Queries) BuscarClienteExistente(ctx context.Context, arg BuscarClienteExistenteParams) (int64, error) {
+	row := q.db.QueryRow(ctx, buscarClienteExistente, arg.Nit, arg.Telefono)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const contarClientes = `-- name: ContarClientes :one
+SELECT count(*)
+FROM clientes c
+LEFT JOIN proveedor_clientes pc ON pc.cliente_id = c.id AND pc.proveedor_id = $1
+WHERE ($1::bigint IS NULL OR pc.proveedor_id IS NOT NULL)
+  AND ($2::origen_cliente IS NULL OR pc.origen = $2)
+  AND ($3::text IS NULL
+       OR c.razon_social ILIKE '%' || $3 || '%'
+       OR c.nit ILIKE '%' || $3 || '%'
+       OR c.ciudad ILIKE '%' || $3 || '%')
+`
+
+type ContarClientesParams struct {
+	ProveedorID pgtype.Int8
+	Origen      NullOrigenCliente
+	Busqueda    pgtype.Text
+}
+
+func (q *Queries) ContarClientes(ctx context.Context, arg ContarClientesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, contarClientes, arg.ProveedorID, arg.Origen, arg.Busqueda)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const crearCliente = `-- name: CrearCliente :one
 INSERT INTO clientes (razon_social, nit, ciudad, direccion, telefono, email, acepta_datos_en)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -40,4 +116,215 @@ func (q *Queries) CrearCliente(ctx context.Context, arg CrearClienteParams) (int
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const exigirCambioPassword = `-- name: ExigirCambioPassword :exec
+UPDATE usuarios SET debe_cambiar_password = true WHERE id = $1
+`
+
+func (q *Queries) ExigirCambioPassword(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, exigirCambioPassword, id)
+	return err
+}
+
+const listarClientes = `-- name: ListarClientes :many
+
+SELECT c.id, c.razon_social, c.nit, c.ciudad, c.telefono, c.email, c.estado, c.creado_en,
+       pc.origen, pc.creado_en AS vinculado_en,
+       (SELECT count(*) FROM pedidos_proveedor pp JOIN pedidos p ON p.id = pp.pedido_id
+         WHERE p.cliente_id = c.id
+           AND ($1::bigint IS NULL OR pp.proveedor_id = $1)) AS pedidos,
+       (SELECT max(pp.creado_en) FROM pedidos_proveedor pp JOIN pedidos p ON p.id = pp.pedido_id
+         WHERE p.cliente_id = c.id
+           AND ($1::bigint IS NULL OR pp.proveedor_id = $1))::timestamptz AS ultimo_pedido_en,
+       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta
+FROM clientes c
+LEFT JOIN proveedor_clientes pc ON pc.cliente_id = c.id AND pc.proveedor_id = $1
+WHERE ($1::bigint IS NULL OR pc.proveedor_id IS NOT NULL)
+  AND ($2::origen_cliente IS NULL OR pc.origen = $2)
+  AND ($3::text IS NULL
+       OR c.razon_social ILIKE '%' || $3 || '%'
+       OR c.nit ILIKE '%' || $3 || '%'
+       OR c.ciudad ILIKE '%' || $3 || '%')
+ORDER BY ultimo_pedido_en DESC NULLS LAST, c.razon_social, c.id
+LIMIT $5 OFFSET $4
+`
+
+type ListarClientesParams struct {
+	ProveedorID    pgtype.Int8
+	Origen         NullOrigenCliente
+	Busqueda       pgtype.Text
+	Desplazamiento int32
+	Limite         int32
+}
+
+type ListarClientesRow struct {
+	ID             int64
+	RazonSocial    string
+	Nit            pgtype.Text
+	Ciudad         string
+	Telefono       string
+	Email          pgtype.Text
+	Estado         EstadoCliente
+	CreadoEn       pgtype.Timestamptz
+	Origen         NullOrigenCliente
+	VinculadoEn    pgtype.Timestamptz
+	Pedidos        int64
+	UltimoPedidoEn pgtype.Timestamptz
+	TieneCuenta    bool
+}
+
+// ---------------------------------------------------------------------------
+// "Mis clientes" (dashboard)
+// Con proveedor_id: solo las ferreterías vinculadas a esa distribuidora (le
+// pidieron o ella las registró) y solo sus pedidos con ella.
+// Sin proveedor_id (superadmin): todas, con todos sus pedidos.
+// ---------------------------------------------------------------------------
+func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) ([]ListarClientesRow, error) {
+	rows, err := q.db.Query(ctx, listarClientes,
+		arg.ProveedorID,
+		arg.Origen,
+		arg.Busqueda,
+		arg.Desplazamiento,
+		arg.Limite,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListarClientesRow{}
+	for rows.Next() {
+		var i ListarClientesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RazonSocial,
+			&i.Nit,
+			&i.Ciudad,
+			&i.Telefono,
+			&i.Email,
+			&i.Estado,
+			&i.CreadoEn,
+			&i.Origen,
+			&i.VinculadoEn,
+			&i.Pedidos,
+			&i.UltimoPedidoEn,
+			&i.TieneCuenta,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const obtenerClientePanel = `-- name: ObtenerClientePanel :one
+SELECT c.id, c.razon_social, c.nit, c.ciudad, c.direccion, c.telefono, c.email, c.estado, c.creado_en,
+       c.acepta_datos_en, pc.origen, pc.creado_en AS vinculado_en,
+       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta
+FROM clientes c
+LEFT JOIN proveedor_clientes pc ON pc.cliente_id = c.id AND pc.proveedor_id = $1
+WHERE c.id = $2
+  AND ($1::bigint IS NULL OR pc.proveedor_id IS NOT NULL)
+`
+
+type ObtenerClientePanelParams struct {
+	ProveedorID pgtype.Int8
+	ID          int64
+}
+
+type ObtenerClientePanelRow struct {
+	ID            int64
+	RazonSocial   string
+	Nit           pgtype.Text
+	Ciudad        string
+	Direccion     string
+	Telefono      string
+	Email         pgtype.Text
+	Estado        EstadoCliente
+	CreadoEn      pgtype.Timestamptz
+	AceptaDatosEn pgtype.Timestamptz
+	Origen        NullOrigenCliente
+	VinculadoEn   pgtype.Timestamptz
+	TieneCuenta   bool
+}
+
+func (q *Queries) ObtenerClientePanel(ctx context.Context, arg ObtenerClientePanelParams) (ObtenerClientePanelRow, error) {
+	row := q.db.QueryRow(ctx, obtenerClientePanel, arg.ProveedorID, arg.ID)
+	var i ObtenerClientePanelRow
+	err := row.Scan(
+		&i.ID,
+		&i.RazonSocial,
+		&i.Nit,
+		&i.Ciudad,
+		&i.Direccion,
+		&i.Telefono,
+		&i.Email,
+		&i.Estado,
+		&i.CreadoEn,
+		&i.AceptaDatosEn,
+		&i.Origen,
+		&i.VinculadoEn,
+		&i.TieneCuenta,
+	)
+	return i, err
+}
+
+const subpedidosDeCliente = `-- name: SubpedidosDeCliente :many
+SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pr.nombre AS proveedor_nombre,
+       (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
+       (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
+          FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id)::bigint AS total_sin_iva
+FROM pedidos_proveedor pp
+JOIN pedidos p ON p.id = pp.pedido_id
+JOIN proveedores pr ON pr.id = pp.proveedor_id
+WHERE p.cliente_id = $1
+  AND ($2::bigint IS NULL OR pp.proveedor_id = $2)
+ORDER BY pp.creado_en DESC, pp.id DESC
+LIMIT 50
+`
+
+type SubpedidosDeClienteParams struct {
+	ClienteID   int64
+	ProveedorID pgtype.Int8
+}
+
+type SubpedidosDeClienteRow struct {
+	ID              int64
+	PedidoID        int64
+	Estado          EstadoPedido
+	CreadoEn        pgtype.Timestamptz
+	ProveedorNombre string
+	Productos       int64
+	TotalSinIva     int64
+}
+
+func (q *Queries) SubpedidosDeCliente(ctx context.Context, arg SubpedidosDeClienteParams) ([]SubpedidosDeClienteRow, error) {
+	rows, err := q.db.Query(ctx, subpedidosDeCliente, arg.ClienteID, arg.ProveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SubpedidosDeClienteRow{}
+	for rows.Next() {
+		var i SubpedidosDeClienteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PedidoID,
+			&i.Estado,
+			&i.CreadoEn,
+			&i.ProveedorNombre,
+			&i.Productos,
+			&i.TotalSinIva,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

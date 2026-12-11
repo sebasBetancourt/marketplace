@@ -68,7 +68,18 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - Productos: crear, editar, desactivar e importar por CSV.
 - Precio estándar e IVA por producto (sin IVA, 5 % o 19 %).
 - Stock con ajustes manuales e historial.
-- Configuración del proveedor: visibilidad de precios.
+- ✅ Mi distribuidora (rol proveedor): datos de contacto, WhatsApp para pedidos y quién ve los precios
+  (todos, solo con cuenta o nadie). El slug de la tienda no cambia.
+- ✅ Clientes: las ferreterías que le enviaron un pedido aparecen solas; la distribuidora también registra a mano
+  las que ya le compran por fuera (con su autorización, Ley 1581) y, si quiere, les crea una cuenta con contraseña
+  temporal. Si ya existe una ferretería con ese NIT o teléfono, se vincula en lugar de duplicarla. Cada
+  distribuidora ve solo sus clientes y solo sus pedidos con ellos; los datos de la ferretería solo los edita el
+  superadmin.
+- ✅ Proveedores (superadmin): lista con estado, visibilidad y actividad; detalle para editar datos y visibilidad;
+  suspender con motivo (sale de la tienda, no recibe pedidos nuevos, los abiertos siguen) y reactivar. La
+  distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
+- Pendiente: que la ferretería registrada a mano acepte la política de tratamiento de datos al ingresar por
+  primera vez (hoy queda sin fecha de aceptación).
 - ✅ Bandeja de pedidos: pestañas por estado con contadores, búsqueda por ferretería; detalle con precio acordado
   editable, aviso de stock, datos de la ferretería (WhatsApp y llamada), historial y acciones. Transiciones:
   nuevo → en negociación | confirmado | rechazado (con motivo); en negociación → confirmado | rechazado;

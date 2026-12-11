@@ -1,4 +1,4 @@
-import { Boxes, House, Inbox, LayoutGrid, Store, Tag, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { Boxes, Building2, House, Inbox, LayoutGrid, Store, Tag, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import type { Rol } from '@/features/auth/roles'
 
 export type ItemNavegacion = {
@@ -20,6 +20,7 @@ export const navegacion: ItemNavegacion[] = [
   { ruta: '/categorias', etiqueta: 'Categorías', icono: LayoutGrid, roles: ['superadmin'] },
   { ruta: '/proveedores', etiqueta: 'Proveedores', icono: Store, roles: ['superadmin'], sinonimos: ['distribuidoras'] },
   { ruta: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, roles: ['superadmin', 'proveedor'], sinonimos: ['equipo', 'cuentas', 'roles'] },
+  { ruta: '/mi-distribuidora', etiqueta: 'Mi distribuidora', icono: Building2, roles: ['proveedor'], sinonimos: ['configuración', 'precios', 'visibilidad', 'whatsapp'] },
 ]
 
 // Para buscar sin importar mayúsculas ni tildes ("categorias" encuentra "Categorías").

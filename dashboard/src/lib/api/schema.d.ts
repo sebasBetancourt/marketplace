@@ -904,6 +904,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mis clientes (permiso clientes:ver)
+         * @description Una distribuidora ve las ferreterías que le enviaron pedidos o que registró a mano, con sus pedidos con ella.
+         *     El superadmin ve todas (origen null).
+         */
+        get: operations["listarClientes"];
+        put?: never;
+        /**
+         * Registrar a mano una ferretería (permiso clientes:administrar; solo una distribuidora)
+         * @description Si ya existe una ferretería con ese NIT o ese teléfono, se vincula (200, vinculado=true) y no se crea cuenta.
+         *     La cuenta opcional queda con contraseña temporal: la ferretería la cambia al ingresar.
+         *     Los errores de la cuenta vienen con campo cuenta_nombre, cuenta_email, cuenta_celular o cuenta_password.
+         */
+        post: operations["crearCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de una ferretería y sus pedidos con la distribuidora */
+        get: operations["obtenerCliente"];
+        /** Editar los datos de una ferretería (solo superadmin) */
+        put: operations["editarCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proveedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Distribuidoras (permiso proveedores:administrar) */
+        get: operations["listarProveedores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proveedores/mia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mi distribuidora (permiso distribuidora:configurar) */
+        get: operations["miDistribuidora"];
+        /** Editar los datos y la visibilidad de precios de mi distribuidora */
+        put: operations["editarMiDistribuidora"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proveedores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de una distribuidora */
+        get: operations["obtenerProveedor"];
+        /** Editar datos y visibilidad de precios (el slug no cambia) */
+        put: operations["editarProveedor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proveedores/{id}/suspender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspender (sale de la tienda y no recibe pedidos nuevos; los abiertos siguen) */
+        post: operations["suspenderProveedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proveedores/{id}/reactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivar una distribuidora suspendida */
+        post: operations["reactivarProveedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1247,6 +1387,141 @@ export interface components {
             transiciones: components["schemas"]["EstadoPedido"][];
             precios_editables: boolean;
         };
+        /**
+         * @description pedido: le envió un pedido a la distribuidora; manual: la distribuidora la registró
+         * @enum {string}
+         */
+        OrigenCliente: "pedido" | "manual";
+        DatosCliente: {
+            razon_social: string;
+            nit?: string;
+            ciudad: string;
+            direccion: string;
+            /** @description Se normaliza a E.164 */
+            telefono: string;
+            email?: string;
+        };
+        ClienteFila: {
+            /** Format: int64 */
+            id: number;
+            razon_social: string;
+            nit: string | null;
+            ciudad: string;
+            telefono: string;
+            email: string | null;
+            /** @enum {string} */
+            estado: "pendiente" | "activo" | "suspendido";
+            /** Format: date-time */
+            creado_en: string;
+            origen: null | components["schemas"]["OrigenCliente"];
+            /** Format: int64 */
+            pedidos: number;
+            /** Format: date-time */
+            ultimo_pedido_en: string | null;
+            tiene_cuenta: boolean;
+        };
+        ClienteDetalle: {
+            /** Format: int64 */
+            id: number;
+            razon_social: string;
+            nit: string | null;
+            ciudad: string;
+            direccion: string;
+            telefono: string;
+            email: string | null;
+            /** @enum {string} */
+            estado: "pendiente" | "activo" | "suspendido";
+            /** Format: date-time */
+            creado_en: string;
+            /**
+             * Format: date-time
+             * @description null: la ferretería aún no aceptó el tratamiento de datos
+             */
+            acepta_datos_en: string | null;
+            origen: null | components["schemas"]["OrigenCliente"];
+            /** Format: date-time */
+            vinculado_en: string | null;
+            tiene_cuenta: boolean;
+            pedidos: {
+                /**
+                 * Format: int64
+                 * @description Subpedido
+                 */
+                id: number;
+                /** Format: int64 */
+                pedido_id: number;
+                estado: components["schemas"]["EstadoPedido"];
+                /** Format: date-time */
+                creado_en: string;
+                proveedor: string;
+                /** Format: int64 */
+                productos: number;
+                /** Format: int64 */
+                total_sin_iva: number;
+            }[];
+        };
+        /** @enum {string} */
+        EstadoProveedor: "pendiente" | "verificado" | "suspendido";
+        /** @enum {string} */
+        VisibilidadPrecios: "publico" | "registrados" | "oculto";
+        DatosProveedor: {
+            nombre: string;
+            nit?: string;
+            ciudad: string;
+            direccion?: string;
+            /** @description Se normaliza a E.164 */
+            whatsapp?: string;
+            email?: string;
+            visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
+        };
+        ProveedorFila: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            slug: string;
+            ciudad: string;
+            estado: components["schemas"]["EstadoProveedor"];
+            visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: int64 */
+            productos_activos: number;
+            /** Format: int64 */
+            pedidos: number;
+            /** Format: int64 */
+            usuarios: number;
+        };
+        ProveedorDetalle: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            slug: string;
+            nit: string | null;
+            ciudad: string;
+            direccion: string | null;
+            whatsapp: string | null;
+            email: string | null;
+            estado: components["schemas"]["EstadoProveedor"];
+            visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date-time */
+            actualizado_en: string;
+            suspension: null | {
+                /** Format: date-time */
+                en: string;
+                motivo: string | null;
+                por: string | null;
+            };
+            /** Format: int64 */
+            productos_activos: number;
+            /** Format: int64 */
+            pedidos: number;
+            /** Format: int64 */
+            usuarios: number;
+            /** Format: int64 */
+            clientes: number;
+        };
         Categoria: {
             /** Format: int64 */
             id: number;
@@ -1421,6 +1696,27 @@ export interface components {
         };
     };
     responses: {
+        /** @description La ferretería creada (201) o vinculada (200) */
+        ClienteCreado: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    cliente: components["schemas"]["ClienteDetalle"];
+                    vinculado: boolean;
+                };
+            };
+        };
+        /** @description La distribuidora */
+        ProveedorDetalle: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ProveedorDetalle"];
+            };
+        };
         /** @description El carrito actualizado */
         Carrito: {
             headers: {
@@ -2825,6 +3121,255 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarClientes: {
+        parameters: {
+            query?: {
+                /** @description Razón social, NIT o ciudad */
+                q?: string;
+                origen?: components["schemas"]["OrigenCliente"];
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ClienteFila"][];
+                        /** Format: int64 */
+                        total: number;
+                        pagina: number;
+                        por_pagina: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    crearCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosCliente"] & {
+                    /** @description La ferretería autorizó el registro de sus datos (Ley 1581) */
+                    autorizado: boolean;
+                    cuenta?: {
+                        nombre: string;
+                        email?: string;
+                        celular?: string;
+                        password_temporal: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["ClienteCreado"];
+            201: components["responses"]["ClienteCreado"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDetalle"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    editarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosCliente"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDetalle"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarProveedores: {
+        parameters: {
+            query?: {
+                estado?: components["schemas"]["EstadoProveedor"];
+                /** @description Nombre, NIT o ciudad */
+                q?: string;
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ProveedorFila"][];
+                        /** Format: int64 */
+                        total: number;
+                        pagina: number;
+                        por_pagina: number;
+                        por_estado: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    miDistribuidora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ProveedorDetalle"];
+            403: components["responses"]["Error"];
+        };
+    };
+    editarMiDistribuidora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosProveedor"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ProveedorDetalle"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerProveedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ProveedorDetalle"];
+            404: components["responses"]["Error"];
+        };
+    };
+    editarProveedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosProveedor"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ProveedorDetalle"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    suspenderProveedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["ProveedorDetalle"];
+            422: components["responses"]["Error"];
+        };
+    };
+    reactivarProveedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ProveedorDetalle"];
             422: components["responses"]["Error"];
         };
     };

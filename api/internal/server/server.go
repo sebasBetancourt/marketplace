@@ -14,9 +14,11 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
+	"github.com/sebasBetancourt/marketplace/api/internal/clientes"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
 	"github.com/sebasBetancourt/marketplace/api/internal/productos"
+	"github.com/sebasBetancourt/marketplace/api/internal/proveedores"
 	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
 )
 
@@ -49,6 +51,8 @@ type Deps struct {
 	Catalogo          *catalogo.Handler
 	Carrito           *carrito.Handler
 	Pedidos           *pedidos.Handler
+	Clientes          *clientes.Handler
+	Proveedores       *proveedores.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -81,6 +85,8 @@ func New(d Deps) http.Handler {
 		r.Route("/catalogo", d.Catalogo.Routes)
 		r.Route("/carrito", d.Carrito.Routes)
 		r.Route("/pedidos", d.Pedidos.Routes)
+		r.Route("/clientes", d.Clientes.Routes)
+		r.Route("/proveedores", d.Proveedores.Routes)
 	})
 
 	return r

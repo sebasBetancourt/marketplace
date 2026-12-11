@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { navegacion, normalizar } from '@/app/navegacion'
 import { Logo } from '@/components/Logo'
 import { useUsuario } from '@/features/auth/contexto'
+import { AvisoSuspension } from '@/features/proveedores/AvisoSuspension'
 import { etiquetaRol, type Rol } from '@/features/auth/roles'
 import { useLogout } from '@/features/auth/sesion'
 
@@ -192,6 +193,7 @@ export function AppLayout() {
         </div>
         <main className="flex-1 overflow-y-auto bg-zinc-100 px-4 py-4 md:rounded-xl md:px-6">
           <div className="mx-auto max-w-5xl">
+            {usuario.rol === 'proveedor' && <AvisoSuspension />}
             <Outlet />
           </div>
         </main>
