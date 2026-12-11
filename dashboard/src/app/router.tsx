@@ -17,7 +17,11 @@ import { ProductosPage } from '@/features/productos/ProductosPage'
 import { MiDistribuidoraPage } from '@/features/proveedores/MiDistribuidoraPage'
 import { ProveedoresPage } from '@/features/proveedores/ProveedoresPage'
 import { ProveedorPage } from '@/features/proveedores/ProveedorPage'
+import { ImportarStockPage } from '@/features/stock/ImportarStockPage'
+import { MovimientosPage } from '@/features/stock/MovimientosPage'
 import { StockPage } from '@/features/stock/StockPage'
+import { NuevoUsuarioPage } from '@/features/usuarios/NuevoUsuarioPage'
+import { UsuarioPage } from '@/features/usuarios/UsuarioPage'
 import { UsuariosPage } from '@/features/usuarios/UsuariosPage'
 
 export const router = createBrowserRouter([
@@ -38,6 +42,8 @@ export const router = createBrowserRouter([
           { path: 'productos/importar', element: <ImportarProductosPage /> },
           { path: 'productos/:id', element: <ProductoPage /> },
           { path: 'stock', element: <StockPage /> },
+          { path: 'stock/movimientos', element: <MovimientosPage /> },
+          { path: 'stock/importar', element: <ImportarStockPage /> },
           { path: 'clientes', element: <ClientesPage /> },
           { path: 'clientes/nuevo', element: <NuevoClientePage /> },
           { path: 'clientes/:id', element: <ClientePage /> },
@@ -46,6 +52,8 @@ export const router = createBrowserRouter([
           { path: 'proveedores/:id', element: <ProveedorPage /> },
           { path: 'mi-distribuidora', element: <MiDistribuidoraPage /> },
           { path: 'usuarios', element: <UsuariosPage /> },
+          { path: 'usuarios/nuevo', element: <NuevoUsuarioPage /> },
+          { path: 'usuarios/:id', element: <UsuarioPage /> },
           { path: 'seguridad', element: <SeguridadPage /> },
         ],
       },

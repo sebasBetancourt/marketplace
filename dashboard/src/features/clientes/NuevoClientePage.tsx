@@ -10,16 +10,10 @@ import { useCrearCliente } from '@/features/clientes/api'
 import { CamposCliente } from '@/features/clientes/CamposCliente'
 import { clienteVacio, type ErroresCliente, type ValoresCliente } from '@/features/clientes/valores'
 import { esErrorApi } from '@/lib/api/errores'
+import { generarTemporal } from '@/lib/password'
 
 type ValoresCuenta = { nombre: string; email: string; celular: string; password_temporal: string }
 const cuentaVacia: ValoresCuenta = { nombre: '', email: '', celular: '', password_temporal: '' }
-
-// Contraseña temporal fácil de dictar por teléfono: sin 0/O ni 1/l.
-function generarTemporal() {
-  const letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const bytes = crypto.getRandomValues(new Uint8Array(12))
-  return Array.from(bytes, (b) => letras[b % letras.length]).join('')
-}
 
 export function NuevoClientePage() {
   const navigate = useNavigate()

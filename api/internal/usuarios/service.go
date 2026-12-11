@@ -214,6 +214,10 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, in Nuevo, m auth
 	if err != nil {
 		return Usuario{}, err
 	}
+	// Contraseña temporal: al entrar tiene que poner la suya.
+	if err := s.q.ExigirCambioPassword(ctx, id); err != nil {
+		return Usuario{}, err
+	}
 	return s.Obtener(ctx, actor, id)
 }
 
