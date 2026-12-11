@@ -1,0 +1,11 @@
+# No va en la imagen.
+data
+tmp
+bin
+.env
+.env.*
+!.env.example
+.git
+*.md
+compose.yaml
+.dockerignore

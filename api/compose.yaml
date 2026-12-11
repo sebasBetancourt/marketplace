@@ -1,16 +1,16 @@
-# Postgres local para desarrollo. Funciona con `docker compose` o `podman compose`.
+# API + Postgres. Local: `docker compose up -d` o `make up`.
+# Desarrollo con recarga (`make dev`): solo arranca `db` y la API corre en el host.
 services:
   db:
     image: docker.io/library/postgres:17-alpine
-    # Vuelve a arrancar sola después de reiniciar el computador.
     restart: unless-stopped
     environment:
       POSTGRES_USER: marketplace
-      POSTGRES_PASSWORD: marketplace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marketplace}
       POSTGRES_DB: marketplace
     ports:
-      # 55432 en tu máquina: fuera del rango 5432/5433 que suelen usar otros Postgres.
-      - "55432:5432"
+      # Solo en localhost: en el VPS no queda abierto a internet.
+      - "127.0.0.1:55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,5 +18,24 @@ services:
       interval: 2s
       retries: 15
 
+  api:
+    image: marketplace-api:latest
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Dentro de la red de Compose el host es `db`, no localhost.
+      DATABASE_URL: postgres://marketplace:${POSTGRES_PASSWORD:-marketplace}@db:5432/marketplace?sslmode=disable
+      MEDIA_DIR: /data/archivos
+      PORT: "8080"
+    ports:
+      - "${API_BIND:-8080}:8080"
+    volumes:
+      - archivos:/data/archivos
+
 volumes:
   pgdata:
+  archivos:

@@ -7,6 +7,8 @@ Backend en Go. Toda la lógica de negocio y la autenticación viven aquí. La ti
 
 ```
 api/
+├── Dockerfile               Imagen de la API (binario + goose).
+├── compose.yaml             Postgres + API. `docker compose up -d` o `make up`.
 ├── cmd/api/                 Punto de entrada: lee la configuración, conecta la base de datos y arranca el servidor.
 ├── cmd/admin/               Tareas fuera de la API (crear el primer superadmin).
 ├── db/
@@ -69,6 +71,29 @@ api/
 cp .env.example .env   # una sola vez; completa AUTH_ENCRYPTION_KEY con: openssl rand -base64 32
 make superadmin NOMBRE="Tu nombre" EMAIL=tu@email.com   # una sola vez; pide la contraseña
 make dev               # levanta Postgres (puerto 55432), migra y corre la API en :8080 con recarga automática
+make up                # API + Postgres en Docker (migraciones al arrancar)
+```
+
+## Docker y VPS
+
+```bash
+make up                # construye la imagen y levanta db + api
+make logs              # sigue los logs de la API
+make down              # apaga los contenedores (el volumen de Postgres y las fotos se quedan)
+RELEASE_SSH=usuario@servidor make release   # sube la imagen al VPS y hace `docker compose up -d`
+```
+
+En el servidor hace falta Docker con el plugin Compose v2, y un `.env` en `RELEASE_PATH` (por defecto `/opt/marketplace`) con `AUTH_ENCRYPTION_KEY`, `ENV=production` y `TRUSTED_PROXIES=1` si hay Nginx delante. `make release` no pisa ese `.env` ni el volumen de fotos.
+
+Primera vez en el VPS, crea el `.env` **antes** del release:
+
+```bash
+ssh usuario@servidor
+sudo mkdir -p /opt/marketplace
+# pega el contenido de api/.env.example y completa AUTH_ENCRYPTION_KEY (openssl rand -base64 32)
+# ENV=production
+# TRUSTED_PROXIES=1
+# API_BIND=127.0.0.1:8080
 ```
 
 | Endpoint | Para qué |
