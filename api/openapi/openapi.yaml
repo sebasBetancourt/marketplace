@@ -559,6 +559,33 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /productos/importar:
+    post:
+      tags: [productos]
+      summary: Crear o actualizar productos desde un CSV (por SKU)
+      description: |
+        Solo el rol proveedor. Columnas: sku, nombre, descripcion, marca, unidad_venta,
+        categoria (nombre exacto), precio (COP sin IVA; vacío = se negocia), iva_pct (0, 5 o 19),
+        activo (true/false). Máximo 400 filas. La categoría debe existir.
+      operationId: importarProductos
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv: { type: string, format: binary }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoImportacion" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /productos/{id}:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -591,6 +618,48 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /productos/{id}/imagenes:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [productos]
+      summary: Subir una foto del producto (JPEG, PNG o WebP, máx. 5 MB, hasta 8)
+      operationId: subirImagenProducto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto: { type: string, format: binary }
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImagenProducto" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /productos/{id}/imagenes/{imagen_id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - name: imagen_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      tags: [productos]
+      summary: Quitar una foto del producto
+      operationId: quitarImagenProducto
+      responses:
+        "204": { description: Eliminada }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 
   /productos/{id}/bloquear:
     parameters:
@@ -1398,14 +1467,16 @@ components:
                 nombre: { type: string }
         proveedor: { $ref: "#/components/schemas/ProveedorCatalogo" }
         precio: { $ref: "#/components/schemas/PrecioCatalogo" }
+        imagen_url: { type: [string, "null"], description: "Primera foto, ruta de la API (/archivos/…)" }
 
     FichaCatalogo:
       allOf:
         - { $ref: "#/components/schemas/ProductoCatalogo" }
         - type: object
-          required: [descripcion]
+          required: [descripcion, imagenes]
           properties:
             descripcion: { type: [string, "null"] }
+            imagenes: { type: array, items: { type: string } }
 
     PaginaCatalogo:
       type: object
@@ -1781,7 +1852,7 @@ components:
 
     Producto:
       type: object
-      required: [id, proveedor_id, proveedor_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en]
+      required: [id, proveedor_id, proveedor_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -1803,6 +1874,33 @@ components:
         motivo_bloqueo: { type: [string, "null"] }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
+        imagenes:
+          type: array
+          items: { $ref: "#/components/schemas/ImagenProducto" }
+
+    ImagenProducto:
+      type: object
+      required: [id, url, orden]
+      properties:
+        id: { type: integer, format: int64 }
+        url: { type: string }
+        orden: { type: integer }
+
+    ResultadoImportacion:
+      type: object
+      required: [creados, actualizados, errores]
+      properties:
+        creados: { type: integer }
+        actualizados: { type: integer }
+        errores:
+          type: array
+          items:
+            type: object
+            required: [fila, sku, mensaje]
+            properties:
+              fila: { type: integer }
+              sku: { type: string }
+              mensaje: { type: string }
 
     PaginaProductos:
       type: object

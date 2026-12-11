@@ -21,6 +21,7 @@ import {
 import { useCategorias } from '@/features/categorias/api'
 import { ordenarArbol } from '@/features/categorias/arbol'
 import { EstadoInsignia } from '@/features/productos/EstadoInsignia'
+import { FotosProducto } from '@/features/productos/FotosProducto'
 import { esErrorApi } from '@/lib/api/errores'
 import { conIva, formatoCOP, formatoMiles } from '@/lib/formato'
 
@@ -383,6 +384,7 @@ function Formulario({ producto }: { producto?: Producto }) {
             </Seccion>
           </fieldset>
 
+          {producto && <FotosProducto producto={producto} soloLectura={soloLectura} />}
           {producto && usuario.permisos.includes('productos:bloquear') && <Moderacion producto={producto} />}
         </div>
       </div>

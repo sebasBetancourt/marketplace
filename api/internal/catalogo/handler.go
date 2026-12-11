@@ -65,11 +65,13 @@ type ProductoResponse struct {
 	Categoria   *referenciaResponse `json:"categoria"`
 	Proveedor   proveedorResponse   `json:"proveedor"`
 	Precio      precioResponse      `json:"precio"`
+	ImagenURL   *string             `json:"imagen_url"`
 }
 
 type fichaResponse struct {
 	ProductoResponse
-	Descripcion *string `json:"descripcion"`
+	Descripcion *string  `json:"descripcion"`
+	Imagenes    []string `json:"imagenes"`
 }
 
 type paginaResponse struct {
@@ -85,6 +87,7 @@ func Respuesta(p Producto) ProductoResponse {
 		ID: p.ID, Slug: p.Slug, Nombre: p.Nombre, SKU: p.SKU, Marca: p.Marca, UnidadVenta: p.UnidadVenta,
 		Proveedor: proveedorResponse(p.Proveedor),
 		Precio:    precioResponse(p.Precio),
+		ImagenURL: p.ImagenURL,
 	}
 	if p.Categoria != nil {
 		res.Categoria = &referenciaResponse{Slug: p.Categoria.Slug, Nombre: p.Categoria.Nombre}
@@ -125,7 +128,11 @@ func (h *Handler) obtener(w http.ResponseWriter, r *http.Request) {
 		h.auth.ResponderError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, fichaResponse{ProductoResponse: Respuesta(p), Descripcion: p.Descripcion})
+	imgs := p.Imagenes
+	if imgs == nil {
+		imgs = []string{}
+	}
+	httpx.WriteJSON(w, http.StatusOK, fichaResponse{ProductoResponse: Respuesta(p), Descripcion: p.Descripcion, Imagenes: imgs})
 }
 
 func (h *Handler) proveedor(w http.ResponseWriter, r *http.Request) {

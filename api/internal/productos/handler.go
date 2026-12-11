@@ -32,8 +32,11 @@ func (h *Handler) Routes(r chi.Router) {
 
 	r.Get("/", h.listar)
 	r.Post("/", h.crear)
+	r.Post("/importar", h.importar)
 	r.Get("/{id}", h.obtener)
 	r.Put("/{id}", h.editar)
+	r.Post("/{id}/imagenes", h.subirImagen)
+	r.Delete("/{id}/imagenes/{imagen_id}", h.quitarImagen)
 
 	r.With(h.auth.RequerirPermiso(auth.PermProductosBloquear)).Post("/{id}/bloquear", h.bloquear)
 	r.With(h.auth.RequerirPermiso(auth.PermProductosBloquear)).Post("/{id}/desbloquear", h.desbloquear)
@@ -64,9 +67,13 @@ type productoResponse struct {
 	MotivoBloqueo   *string    `json:"motivo_bloqueo"`
 	CreadoEn        *time.Time `json:"creado_en,omitempty"`
 	ActualizadoEn   time.Time  `json:"actualizado_en"`
+	Imagenes        []Imagen   `json:"imagenes"`
 }
 
 func respuesta(p Producto) productoResponse {
+	if p.Imagenes == nil {
+		p.Imagenes = []Imagen{}
+	}
 	return productoResponse(p)
 }
 
@@ -210,6 +217,69 @@ func (h *Handler) bloquear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, respuesta(p))
+}
+
+func (h *Handler) importar(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "Sube un archivo CSV")
+		return
+	}
+	f, _, err := r.FormFile("csv")
+	if err != nil {
+		httpx.WriteValidacion(w, "csv", "Sube un archivo CSV")
+		return
+	}
+	defer f.Close()
+	s, _ := auth.SesionDe(r.Context())
+	res, err := h.svc.ImportarCSV(r.Context(), s, f)
+	if err != nil {
+		h.error(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) subirImagen(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 6<<20)
+	if err := r.ParseMultipartForm(6 << 20); err != nil {
+		httpx.WriteValidacion(w, "foto", "Sube una foto de hasta 5 MB")
+		return
+	}
+	f, _, err := r.FormFile("foto")
+	if err != nil {
+		httpx.WriteValidacion(w, "foto", "Sube una foto JPEG, PNG o WebP")
+		return
+	}
+	defer f.Close()
+	s, _ := auth.SesionDe(r.Context())
+	img, err := h.svc.AgregarImagen(r.Context(), s, id, f)
+	if err != nil {
+		h.error(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, img)
+}
+
+func (h *Handler) quitarImagen(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	imagenID, err := strconv.ParseInt(chi.URLParam(r, "imagen_id"), 10, 64)
+	if err != nil || imagenID <= 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "id inválido")
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	if err := h.svc.QuitarImagen(r.Context(), s, id, imagenID); err != nil {
+		h.error(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) desbloquear(w http.ResponseWriter, r *http.Request) {

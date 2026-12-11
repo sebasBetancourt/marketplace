@@ -73,6 +73,8 @@ type Producto struct {
 	Categoria   *Referencia
 	Proveedor   Referencia
 	Precio      Precio
+	ImagenURL   *string  // miniatura: la primera foto
+	Imagenes    []string // ficha: todas, en orden
 }
 
 // PrecioPara aplica la visibilidad de la distribuidora. conSesion indica si
@@ -181,6 +183,7 @@ func (s *Service) Listar(ctx context.Context, f Filtro) ([]Producto, int64, erro
 			Categoria: Categoria(f.CategoriaSlug, f.CategoriaNombre),
 			Proveedor: Referencia{Slug: f.ProveedorSlug, Nombre: f.ProveedorNombre, Ciudad: f.ProveedorCiudad},
 			Precio:    PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, false),
+			ImagenURL: strOpcional(f.ImagenUrl),
 		}
 	}
 	return res, total, nil
@@ -197,13 +200,23 @@ func (s *Service) Obtener(ctx context.Context, proveedorSlug, productoSlug strin
 	if err != nil {
 		return Producto{}, err
 	}
-	return Producto{
+	p := Producto{
 		ID: f.ID, Slug: f.Slug, SKU: f.Sku, Nombre: f.Nombre, Descripcion: PtrTexto(f.Descripcion),
 		Marca: PtrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
 		Categoria: Categoria(f.CategoriaSlug, f.CategoriaNombre),
 		Proveedor: Referencia{Slug: f.ProveedorSlug, Nombre: f.ProveedorNombre, Ciudad: f.ProveedorCiudad},
 		Precio:    PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, false),
-	}, nil
+		ImagenURL: strOpcional(f.ImagenUrl),
+		Imagenes:  []string{},
+	}
+	imgs, err := s.q.ListarProductoImagenes(ctx, []int64{p.ID})
+	if err != nil {
+		return Producto{}, err
+	}
+	for _, img := range imgs {
+		p.Imagenes = append(p.Imagenes, img.Url)
+	}
+	return p, nil
 }
 
 // Precios aplica la visibilidad según la sesión de quien pregunta. No se
@@ -235,6 +248,7 @@ func (s *Service) Items(ctx context.Context, ids []int64, conSesion bool) ([]Pro
 			Categoria: Categoria(f.CategoriaSlug, f.CategoriaNombre),
 			Proveedor: Referencia{Slug: f.ProveedorSlug, Nombre: f.ProveedorNombre, Ciudad: f.ProveedorCiudad},
 			Precio:    PrecioPara(f.Precio, f.IvaPct, f.VisibilidadPrecios, conSesion),
+			ImagenURL: strOpcional(f.ImagenUrl),
 		}
 	}
 	res := make([]Producto, 0, len(porID))
@@ -271,4 +285,11 @@ func PtrTexto(v pgtype.Text) *string {
 		return nil
 	}
 	return &v.String
+}
+
+func strOpcional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

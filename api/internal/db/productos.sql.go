@@ -65,6 +65,26 @@ func (q *Queries) BloquearProducto(ctx context.Context, arg BloquearProductoPara
 	return err
 }
 
+const borrarProductoImagen = `-- name: BorrarProductoImagen :exec
+DELETE FROM producto_imagenes WHERE id = $1
+`
+
+func (q *Queries) BorrarProductoImagen(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, borrarProductoImagen, id)
+	return err
+}
+
+const contarProductoImagenes = `-- name: ContarProductoImagenes :one
+SELECT count(*) FROM producto_imagenes WHERE producto_id = $1
+`
+
+func (q *Queries) ContarProductoImagenes(ctx context.Context, productoID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, contarProductoImagenes, productoID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const contarProductos = `-- name: ContarProductos :one
 SELECT count(*)
 FROM productos p
@@ -140,6 +160,31 @@ func (q *Queries) CrearProducto(ctx context.Context, arg CrearProductoParams) (i
 	return id, err
 }
 
+const crearProductoImagen = `-- name: CrearProductoImagen :one
+INSERT INTO producto_imagenes (producto_id, url, orden)
+VALUES ($1, $2, $3)
+RETURNING id, producto_id, url, orden, creado_en
+`
+
+type CrearProductoImagenParams struct {
+	ProductoID int64
+	Url        string
+	Orden      int32
+}
+
+func (q *Queries) CrearProductoImagen(ctx context.Context, arg CrearProductoImagenParams) (ProductoImagen, error) {
+	row := q.db.QueryRow(ctx, crearProductoImagen, arg.ProductoID, arg.Url, arg.Orden)
+	var i ProductoImagen
+	err := row.Scan(
+		&i.ID,
+		&i.ProductoID,
+		&i.Url,
+		&i.Orden,
+		&i.CreadoEn,
+	)
+	return i, err
+}
+
 const desbloquearProducto = `-- name: DesbloquearProducto :exec
 UPDATE productos
 SET bloqueado_en = NULL, bloqueado_por = NULL, motivo_bloqueo = NULL, actualizado_en = now()
@@ -195,6 +240,39 @@ func (q *Queries) ListarCategorias(ctx context.Context) ([]ListarCategoriasRow, 
 			&i.Nombre,
 			&i.Slug,
 			&i.PadreID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listarProductoImagenes = `-- name: ListarProductoImagenes :many
+SELECT id, producto_id, url, orden, creado_en
+FROM producto_imagenes
+WHERE producto_id = ANY($1::bigint[])
+ORDER BY producto_id, orden, id
+`
+
+func (q *Queries) ListarProductoImagenes(ctx context.Context, ids []int64) ([]ProductoImagen, error) {
+	rows, err := q.db.Query(ctx, listarProductoImagenes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProductoImagen{}
+	for rows.Next() {
+		var i ProductoImagen
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductoID,
+			&i.Url,
+			&i.Orden,
+			&i.CreadoEn,
 		); err != nil {
 			return nil, err
 		}
@@ -303,6 +381,17 @@ func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams
 	return items, nil
 }
 
+const maxOrdenProductoImagen = `-- name: MaxOrdenProductoImagen :one
+SELECT coalesce(max(orden), -1)::int FROM producto_imagenes WHERE producto_id = $1
+`
+
+func (q *Queries) MaxOrdenProductoImagen(ctx context.Context, productoID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, maxOrdenProductoImagen, productoID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const obtenerProducto = `-- name: ObtenerProducto :one
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
        p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.activo,
@@ -360,6 +449,41 @@ func (q *Queries) ObtenerProducto(ctx context.Context, id int64) (ObtenerProduct
 		&i.ActualizadoEn,
 	)
 	return i, err
+}
+
+const obtenerProductoImagen = `-- name: ObtenerProductoImagen :one
+SELECT id, producto_id, url, orden, creado_en
+FROM producto_imagenes
+WHERE id = $1
+`
+
+func (q *Queries) ObtenerProductoImagen(ctx context.Context, id int64) (ProductoImagen, error) {
+	row := q.db.QueryRow(ctx, obtenerProductoImagen, id)
+	var i ProductoImagen
+	err := row.Scan(
+		&i.ID,
+		&i.ProductoID,
+		&i.Url,
+		&i.Orden,
+		&i.CreadoEn,
+	)
+	return i, err
+}
+
+const obtenerProductoPorSKU = `-- name: ObtenerProductoPorSKU :one
+SELECT id FROM productos WHERE proveedor_id = $1 AND sku = $2
+`
+
+type ObtenerProductoPorSKUParams struct {
+	ProveedorID int64
+	Sku         string
+}
+
+func (q *Queries) ObtenerProductoPorSKU(ctx context.Context, arg ObtenerProductoPorSKUParams) (int64, error) {
+	row := q.db.QueryRow(ctx, obtenerProductoPorSKU, arg.ProveedorID, arg.Sku)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const registrarMovimientoStock = `-- name: RegistrarMovimientoStock :exec

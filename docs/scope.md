@@ -60,12 +60,12 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 **Panel (React + Vite)**
 
 - ✅ Productos: lista con pestañas por estado, búsqueda y paginación; ficha para crear y editar (precio sin IVA,
-  IVA por producto o "se negocia", SKU, unidad de venta, categoría, marca, stock inicial); el superadmin bloquea con
-  motivo. Pendientes: fotos (falta almacenamiento) e importación CSV.
+  IVA por producto o "se negocia", SKU, unidad de venta, categoría, marca, stock inicial, fotos en disco de la API);
+  importar CSV (crear o actualizar por SKU); el superadmin bloquea con motivo.
 - ✅ Categorías (superadmin): globales, en dos niveles (categoría › subcategoría), se desactivan en lugar de borrarse,
   con el número de productos de cada una. La lista de activas es pública (`GET /categorias`) y la tienda ya navega con
   ellas (portada, catálogo y página de cada categoría con sus subcategorías).
-- Productos: crear, editar, desactivar e importar por CSV.
+- ✅ Productos: crear, editar, desactivar e importar por CSV.
 - Precio estándar e IVA por producto (sin IVA, 5 % o 19 %).
 - Stock con ajustes manuales e historial.
 - ✅ Mi distribuidora (rol proveedor): datos de contacto, WhatsApp para pedidos y quién ve los precios

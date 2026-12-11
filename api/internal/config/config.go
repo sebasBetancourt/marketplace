@@ -26,6 +26,9 @@ type Config struct {
 	// la cabecera; en Railway o Render es 1. Si se pone un número mayor que el
 	// real, cualquiera puede falsear su IP y saltarse los límites.
 	TrustedProxies int
+	// Carpeta en disco para las fotos de producto. Las URLs públicas son
+	// /archivos/<nombre>; el nombre lo elige la API (no el cliente).
+	MediaDir string
 }
 
 // Load lee la configuración y devuelve todos los errores juntos, para no
@@ -36,6 +39,7 @@ func Load() (Config, error) {
 		Env:                getenv("ENV", EnvDevelopment),
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		DefaultCountryCode: getenv("DEFAULT_COUNTRY_CODE", "57"),
+		MediaDir:           getenv("MEDIA_DIR", "data/archivos"),
 	}
 
 	var errs []error

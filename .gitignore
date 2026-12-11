@@ -30,3 +30,6 @@ Thumbs.db
 
 # Compilaciones de air (API en desarrollo)
 api/tmp/
+
+# Fotos de producto en disco local
+api/data/

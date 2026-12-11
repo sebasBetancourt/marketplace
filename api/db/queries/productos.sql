@@ -70,6 +70,34 @@ WHERE id = @id;
 -- name: ExisteSlugProducto :one
 SELECT EXISTS (SELECT 1 FROM productos WHERE proveedor_id = @proveedor_id AND slug = @slug);
 
+-- name: ObtenerProductoPorSKU :one
+SELECT id FROM productos WHERE proveedor_id = @proveedor_id AND sku = @sku;
+
+-- name: CrearProductoImagen :one
+INSERT INTO producto_imagenes (producto_id, url, orden)
+VALUES (@producto_id, @url, @orden)
+RETURNING id, producto_id, url, orden, creado_en;
+
+-- name: ListarProductoImagenes :many
+SELECT id, producto_id, url, orden, creado_en
+FROM producto_imagenes
+WHERE producto_id = ANY(@ids::bigint[])
+ORDER BY producto_id, orden, id;
+
+-- name: ObtenerProductoImagen :one
+SELECT id, producto_id, url, orden, creado_en
+FROM producto_imagenes
+WHERE id = @id;
+
+-- name: BorrarProductoImagen :exec
+DELETE FROM producto_imagenes WHERE id = @id;
+
+-- name: ContarProductoImagenes :one
+SELECT count(*) FROM producto_imagenes WHERE producto_id = @producto_id;
+
+-- name: MaxOrdenProductoImagen :one
+SELECT coalesce(max(orden), -1)::int FROM producto_imagenes WHERE producto_id = @producto_id;
+
 -- name: RegistrarMovimientoStock :exec
 INSERT INTO movimientos_stock (producto_id, cantidad, motivo, pedido_proveedor_id, usuario_id, nota)
 VALUES (@producto_id, @cantidad, @motivo, @pedido_proveedor_id, @usuario_id, @nota);

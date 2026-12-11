@@ -8,3 +8,10 @@ export const urlLoginDashboard = `${urlDashboard}/login`;
 export function urlProducto(p: { slug: string; proveedor: { slug: string } }) {
   return `/productos/${p.proveedor.slug}/${p.slug}`;
 }
+
+// Fotos de la API. En el navegador van por el rewrite /api de Next.
+export function urlArchivo(url: string | null | undefined) {
+  if (!url) return undefined;
+  if (url.startsWith("http") || url.startsWith("/api/")) return url;
+  return `/api${url}`;
+}

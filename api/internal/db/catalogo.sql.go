@@ -53,7 +53,8 @@ const itemsCatalogo = `-- name: ItemsCatalogo :many
 SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.visibilidad_precios,
-       c.slug AS categoria_slug, c.nombre AS categoria_nombre
+       c.slug AS categoria_slug, c.nombre AS categoria_nombre,
+       (SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1) AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
@@ -75,6 +76,7 @@ type ItemsCatalogoRow struct {
 	VisibilidadPrecios VisibilidadPrecios
 	CategoriaSlug      pgtype.Text
 	CategoriaNombre    pgtype.Text
+	ImagenUrl          string
 }
 
 // Varios productos visibles por id (carrito del navegador, sin sesión en la API).
@@ -102,6 +104,7 @@ func (q *Queries) ItemsCatalogo(ctx context.Context, ids []int64) ([]ItemsCatalo
 			&i.VisibilidadPrecios,
 			&i.CategoriaSlug,
 			&i.CategoriaNombre,
+			&i.ImagenUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -118,7 +121,8 @@ const listarCatalogo = `-- name: ListarCatalogo :many
 SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.visibilidad_precios,
-       c.slug AS categoria_slug, c.nombre AS categoria_nombre
+       c.slug AS categoria_slug, c.nombre AS categoria_nombre,
+       (SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1) AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
@@ -167,6 +171,7 @@ type ListarCatalogoRow struct {
 	VisibilidadPrecios VisibilidadPrecios
 	CategoriaSlug      pgtype.Text
 	CategoriaNombre    pgtype.Text
+	ImagenUrl          string
 }
 
 // Catálogo público. Un producto se ve en la tienda solo si está activo, no está
@@ -204,6 +209,7 @@ func (q *Queries) ListarCatalogo(ctx context.Context, arg ListarCatalogoParams) 
 			&i.VisibilidadPrecios,
 			&i.CategoriaSlug,
 			&i.CategoriaNombre,
+			&i.ImagenUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -219,7 +225,8 @@ const obtenerProductoCatalogo = `-- name: ObtenerProductoCatalogo :one
 SELECT p.id, p.slug, p.sku, p.nombre, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct,
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.visibilidad_precios,
-       c.slug AS categoria_slug, c.nombre AS categoria_nombre
+       c.slug AS categoria_slug, c.nombre AS categoria_nombre,
+       (SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1) AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
@@ -248,6 +255,7 @@ type ObtenerProductoCatalogoRow struct {
 	VisibilidadPrecios VisibilidadPrecios
 	CategoriaSlug      pgtype.Text
 	CategoriaNombre    pgtype.Text
+	ImagenUrl          string
 }
 
 func (q *Queries) ObtenerProductoCatalogo(ctx context.Context, arg ObtenerProductoCatalogoParams) (ObtenerProductoCatalogoRow, error) {
@@ -269,6 +277,7 @@ func (q *Queries) ObtenerProductoCatalogo(ctx context.Context, arg ObtenerProduc
 		&i.VisibilidadPrecios,
 		&i.CategoriaSlug,
 		&i.CategoriaNombre,
+		&i.ImagenUrl,
 	)
 	return i, err
 }

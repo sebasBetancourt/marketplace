@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/sebasBetancourt/marketplace/api/internal/archivos"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
@@ -35,7 +36,7 @@ const (
 	limiteGlobal        = 300
 	ventanaLimiteGlobal = time.Minute
 	// Ninguna petición debería tardar más; si pasa, se corta y se libera la conexión.
-	timeoutPeticion = 20 * time.Second
+	timeoutPeticion = 60 * time.Second
 )
 
 type Deps struct {
@@ -53,6 +54,7 @@ type Deps struct {
 	Pedidos           *pedidos.Handler
 	Clientes          *clientes.Handler
 	Proveedores       *proveedores.Handler
+	Archivos          *archivos.Almacen
 }
 
 func New(d Deps) http.Handler {
@@ -87,6 +89,9 @@ func New(d Deps) http.Handler {
 		r.Route("/pedidos", d.Pedidos.Routes)
 		r.Route("/clientes", d.Clientes.Routes)
 		r.Route("/proveedores", d.Proveedores.Routes)
+		if d.Archivos != nil {
+			r.Get("/archivos/{nombre}", d.Archivos.Servir)
+		}
 	})
 
 	return r

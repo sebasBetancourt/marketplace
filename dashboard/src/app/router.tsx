@@ -11,6 +11,7 @@ import { SeguridadPage } from '@/features/cuenta/SeguridadPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { PedidosPage } from '@/features/pedidos/PedidosPage'
 import { SubpedidoPage } from '@/features/pedidos/SubpedidoPage'
+import { ImportarProductosPage } from '@/features/productos/ImportarProductosPage'
 import { ProductoPage } from '@/features/productos/ProductoPage'
 import { ProductosPage } from '@/features/productos/ProductosPage'
 import { MiDistribuidoraPage } from '@/features/proveedores/MiDistribuidoraPage'
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
           { path: 'pedidos', element: <PedidosPage /> },
           { path: 'pedidos/:id', element: <SubpedidoPage /> },
           { path: 'productos', element: <ProductosPage /> },
+          { path: 'productos/importar', element: <ImportarProductosPage /> },
           { path: 'productos/:id', element: <ProductoPage /> },
           { path: 'stock', element: <StockPage /> },
           { path: 'clientes', element: <ClientesPage /> },

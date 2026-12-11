@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/sebasBetancourt/marketplace/api/internal/archivos"
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
@@ -65,7 +66,11 @@ func run() error {
 	}
 	authHandler := auth.NuevoHandler(authSvc, cfg.IsProduction(), logger)
 	usuariosHandler := usuarios.NuevoHandler(usuarios.NuevoService(pool, authSvc, audit), authHandler)
-	productosHandler := productos.NuevoHandler(productos.NuevoService(pool, audit), authHandler)
+	media, err := archivos.Nuevo(cfg.MediaDir)
+	if err != nil {
+		return fmt.Errorf("carpeta de fotos: %w", err)
+	}
+	productosHandler := productos.NuevoHandler(productos.NuevoService(pool, audit, media), authHandler)
 	categoriasHandler := categorias.NuevoHandler(categorias.NuevoService(pool, audit), authHandler)
 	catalogoHandler := catalogo.NuevoHandler(catalogo.NuevoService(pool), authHandler)
 	carritoHandler := carrito.NuevoHandler(carrito.NuevoService(pool), authHandler)
@@ -81,11 +86,11 @@ func run() error {
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
 			Pedidos:  pedidosHandler,
-			Clientes: clientesHandler, Proveedores: proveedoresHandler,
+			Clientes: clientesHandler, Proveedores: proveedoresHandler, Archivos: media,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    64 << 10, // 64 KiB: suficiente para cookies y cabeceras normales
 	}

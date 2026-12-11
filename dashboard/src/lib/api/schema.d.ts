@@ -529,6 +529,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/productos/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear o actualizar productos desde un CSV (por SKU)
+         * @description Solo el rol proveedor. Columnas: sku, nombre, descripcion, marca, unidad_venta,
+         *     categoria (nombre exacto), precio (COP sin IVA; vacío = se negocia), iva_pct (0, 5 o 19),
+         *     activo (true/false). Máximo 400 filas. La categoría debe existir.
+         */
+        post: operations["importarProductos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/productos/{id}": {
         parameters: {
             query?: never;
@@ -544,6 +566,45 @@ export interface paths {
         put: operations["editarProducto"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/productos/{id}/imagenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subir una foto del producto (JPEG, PNG o WebP, máx. 5 MB, hasta 8) */
+        post: operations["subirImagenProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/productos/{id}/imagenes/{imagen_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                imagen_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Quitar una foto del producto */
+        delete: operations["quitarImagenProducto"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1209,9 +1270,12 @@ export interface components {
             };
             proveedor: components["schemas"]["ProveedorCatalogo"];
             precio: components["schemas"]["PrecioCatalogo"];
+            /** @description Primera foto, ruta de la API (/archivos/…) */
+            imagen_url?: string | null;
         };
         FichaCatalogo: components["schemas"]["ProductoCatalogo"] & {
             descripcion: string | null;
+            imagenes: string[];
         };
         PaginaCatalogo: {
             items: components["schemas"]["ProductoCatalogo"][];
@@ -1600,6 +1664,22 @@ export interface components {
             creado_en?: string;
             /** Format: date-time */
             actualizado_en: string;
+            imagenes: components["schemas"]["ImagenProducto"][];
+        };
+        ImagenProducto: {
+            /** Format: int64 */
+            id: number;
+            url: string;
+            orden: number;
+        };
+        ResultadoImportacion: {
+            creados: number;
+            actualizados: number;
+            errores: {
+                fila: number;
+                sku: string;
+                mensaje: string;
+            }[];
         };
         PaginaProductos: {
             items: components["schemas"]["Producto"][];
@@ -2545,6 +2625,35 @@ export interface operations {
             422: components["responses"]["Error"];
         };
     };
+    importarProductos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    csv: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoImportacion"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     obtenerProducto: {
         parameters: {
             query?: never;
@@ -2595,6 +2704,61 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    subirImagenProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    foto: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagenProducto"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    quitarImagenProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                imagen_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eliminada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     bloquearProducto: {

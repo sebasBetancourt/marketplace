@@ -64,12 +64,20 @@ export function ProductosPage() {
   }
 
   const botonAgregar = esProveedor && (
-    <Link
-      to="/productos/nuevo"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
-    >
-      <Plus className="size-4" aria-hidden="true" /> Agregar producto
-    </Link>
+    <div className="flex flex-wrap items-center gap-2">
+      <Link
+        to="/productos/importar"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+      >
+        Importar CSV
+      </Link>
+      <Link
+        to="/productos/nuevo"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
+      >
+        <Plus className="size-4" aria-hidden="true" /> Agregar producto
+      </Link>
+    </div>
   )
 
   // Catálogo vacío de verdad (no por un filtro): estado vacío de la sección.

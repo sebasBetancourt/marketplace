@@ -10,7 +10,7 @@ import { AgregarFicha } from "@/features/carrito/AgregarFicha";
 import { Precio } from "@/features/catalogo/Precio";
 import { PreciosSesion } from "@/features/catalogo/PreciosSesion";
 import { idsConSesion, obtenerProducto } from "@/lib/catalogo";
-import { urlProducto } from "@/lib/urls";
+import { urlArchivo, urlProducto } from "@/lib/urls";
 
 // Ficha de producto: /productos/<slug-proveedor>/<slug-producto>.
 // Es la página que indexa Google y a la que apuntan las pautas (docs/diseno.md).
@@ -67,9 +67,16 @@ async function Producto({ params }: Pick<Ruta, "params">) {
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
         <Seccion>
           <div className="grid gap-6 md:grid-cols-2">
-            {/* Las fotos llegan cuando haya almacenamiento de imágenes. */}
-            <div className="flex aspect-square items-center justify-center rounded-lg bg-zinc-50" aria-hidden="true">
-              <Package className="size-24 text-zinc-300" strokeWidth={1} />
+            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-zinc-50">
+              {p.imagenes?.[0] || p.imagen_url ? (
+                <img
+                  src={urlArchivo(p.imagenes?.[0] ?? p.imagen_url)}
+                  alt={p.nombre}
+                  className="size-full object-contain"
+                />
+              ) : (
+                <Package className="size-24 text-zinc-300" strokeWidth={1} aria-hidden="true" />
+              )}
             </div>
             <div>
               <Link

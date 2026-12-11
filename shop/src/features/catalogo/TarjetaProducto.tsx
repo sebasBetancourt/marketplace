@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AgregarTarjeta } from "@/features/carrito/AgregarTarjeta";
 import { Precio } from "@/features/catalogo/Precio";
 import type { ProductoCatalogo } from "@/lib/catalogo";
-import { urlProducto } from "@/lib/urls";
+import { urlArchivo, urlProducto } from "@/lib/urls";
 
 // Tarjeta de producto (docs/diseno.md): imagen, nombre en dos líneas,
 // proveedor, precio según la visibilidad y "Agregar".
@@ -12,9 +12,12 @@ export function TarjetaProducto({ producto: p }: { producto: ProductoCatalogo })
   return (
     <article className="flex h-full flex-col rounded-lg border border-zinc-200 bg-white p-3 transition hover:shadow-md">
       <Link href={url} className="group flex flex-1 flex-col">
-        {/* Las fotos llegan cuando haya almacenamiento de imágenes. */}
-        <div className="mb-3 flex aspect-square items-center justify-center rounded-md bg-zinc-50" aria-hidden="true">
-          <Package className="size-12 text-zinc-300" strokeWidth={1.25} />
+        <div className="mb-3 flex aspect-square items-center justify-center overflow-hidden rounded-md bg-zinc-50">
+          {p.imagen_url ? (
+            <img src={urlArchivo(p.imagen_url)} alt="" className="size-full object-contain" />
+          ) : (
+            <Package className="size-12 text-zinc-300" strokeWidth={1.25} aria-hidden="true" />
+          )}
         </div>
         <h3 className="line-clamp-2 text-sm font-semibold text-zinc-900 group-hover:underline">{p.nombre}</h3>
         <p className="mt-1 truncate text-xs text-zinc-600">

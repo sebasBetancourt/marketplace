@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/sebasBetancourt/marketplace/api/internal/archivos"
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
@@ -55,10 +56,11 @@ type Service struct {
 	pool  *pgxpool.Pool
 	q     *db.Queries
 	audit *auditoria.Registrador
+	arch  *archivos.Almacen
 }
 
-func NuevoService(pool *pgxpool.Pool, audit *auditoria.Registrador) *Service {
-	return &Service{pool: pool, q: db.New(pool), audit: audit}
+func NuevoService(pool *pgxpool.Pool, audit *auditoria.Registrador, arch *archivos.Almacen) *Service {
+	return &Service{pool: pool, q: db.New(pool), audit: audit, arch: arch}
 }
 
 // Producto es la vista del panel: incluye stock (el cliente nunca lo ve).
@@ -83,6 +85,7 @@ type Producto struct {
 	MotivoBloqueo   *string
 	CreadoEn        *time.Time
 	ActualizadoEn   time.Time
+	Imagenes        []Imagen
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +166,14 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Pro
 		CreadoEn: ptrTiempo(f.CreadoEn), ActualizadoEn: f.ActualizadoEn.Time,
 	}
 	p.Estado = estadoDe(p.Activo, p.BloqueadoEn)
+	imgs, err := s.imagenesDe(ctx, p.ID)
+	if err != nil {
+		return Producto{}, err
+	}
+	p.Imagenes = imgs[p.ID]
+	if p.Imagenes == nil {
+		p.Imagenes = []Imagen{}
+	}
 	return p, nil
 }
 

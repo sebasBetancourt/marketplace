@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
-import { llamar } from '@/lib/api/errores'
+import { ErrorApi, llamar } from '@/lib/api/errores'
 
 export type Producto = components['schemas']['Producto']
 export type DatosProducto = components['schemas']['DatosProducto']
@@ -70,6 +70,69 @@ export function useBloquearProducto(id: number) {
     mutationFn: (motivo: string) =>
       llamar(api.POST('/productos/{id}/bloquear', { params: { path: { id } }, body: { motivo } })),
     onSuccess: alGuardar,
+  })
+}
+
+export type ImagenProducto = components['schemas']['ImagenProducto']
+export type ResultadoImportacion = components['schemas']['ResultadoImportacion']
+
+async function llamarFetch<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T
+  const cuerpo = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new ErrorApi(
+      res.status,
+      cuerpo?.error?.code ?? 'error_desconocido',
+      cuerpo?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.',
+      cuerpo?.error?.campo,
+    )
+  }
+  return cuerpo as T
+}
+
+export function useImportarProductos() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (csv: File) => {
+      const body = new FormData()
+      body.append('csv', csv)
+      return llamarFetch<ResultadoImportacion>(
+        await fetch('/api/productos/importar', { method: 'POST', body, credentials: 'include' }),
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['productos'] })
+    },
+  })
+}
+
+export function useSubirImagen(productoId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (foto: File) => {
+      const body = new FormData()
+      body.append('foto', foto)
+      return llamarFetch<ImagenProducto>(
+        await fetch(`/api/productos/${productoId}/imagenes`, { method: 'POST', body, credentials: 'include' }),
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['producto', productoId] })
+    },
+  })
+}
+
+export function useQuitarImagen(productoId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (imagenId: number) => {
+      await llamarFetch<void>(
+        await fetch(`/api/productos/${productoId}/imagenes/${imagenId}`, { method: 'DELETE', credentials: 'include' }),
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['producto', productoId] })
+    },
   })
 }
 
