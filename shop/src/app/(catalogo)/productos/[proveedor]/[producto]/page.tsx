@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Migas } from "@/components/Migas";
 import { PageHeader } from "@/components/PageHeader";
 import { TituloFila } from "@/components/TituloFila";
+import { BonoFicha } from "@/features/bonos/BonoFicha";
 import { AgregarFicha } from "@/features/carrito/AgregarFicha";
 import { Galeria } from "@/features/catalogo/Galeria";
 import { GrillaProductos } from "@/features/catalogo/GrillaProductos";
@@ -126,6 +127,7 @@ async function Producto({ params }: Pick<Ruta, "params">) {
               compromiso hasta que lo apruebes.
             </p>
           </div>
+          <BonoFicha escalones={p.bono} proveedor={p.proveedor.nombre} />
 
           <Link
             href={`/proveedores/${p.proveedor.slug}`}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Gift, Plus } from 'lucide-react'
+import { ChartColumn, Gift, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
@@ -32,6 +32,15 @@ export function BonosPage() {
   const consulta = useReglasBono(activas)
   const todas = useReglasBono()
 
+  const botonReporte = (
+    <Link
+      to="/bonos/reporte"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+    >
+      <ChartColumn className="size-4" aria-hidden="true" /> Reporte
+    </Link>
+  )
+
   const botonCrear = esProveedor && (
     <Link
       to="/bonos/nuevo"
@@ -61,7 +70,16 @@ export function BonosPage() {
 
   return (
     <>
-      <PageHeader titulo="Bonos" icono={Gift} acciones={botonCrear} />
+      <PageHeader
+        titulo="Bonos"
+        icono={Gift}
+        acciones={
+          <div className="flex gap-2">
+            {botonReporte}
+            {botonCrear}
+          </div>
+        }
+      />
       {consulta.isError && (
         <div className="mb-4">
           <Alerta tipo="error">No pudimos cargar las reglas. {consulta.error.message}</Alerta>

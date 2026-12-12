@@ -129,7 +129,7 @@ están en **[`docs/scope.md`](docs/scope.md)**. Esa es la fuente de verdad. Si a
 Resumen:
 
 - **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
-- **Sin comisión ni crédito** por ahora. Los bonos tienen el diseño cerrado en `docs/bonos.md`; las reglas ya existen (fase 1) y faltan la billetera y la redención.
+- **Sin comisión ni crédito** por ahora. Los bonos están completos (reglas, billetera, redención, insignias, vencimiento y reporte); ver `docs/bonos.md`.
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---

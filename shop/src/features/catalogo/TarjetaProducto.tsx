@@ -1,5 +1,6 @@
 import { Package } from "lucide-react";
 import Link from "next/link";
+import { InsigniaBono } from "@/features/bonos/InsigniaBono";
 import { AgregarTarjeta } from "@/features/carrito/AgregarTarjeta";
 import { Precio } from "@/features/catalogo/Precio";
 import type { ProductoCatalogo } from "@/lib/catalogo";
@@ -14,7 +15,8 @@ export function TarjetaProducto({ producto: p }: { producto: ProductoCatalogo })
     // position:absolute; sin esto se salen de la fila con scroll y ensanchan la página.
     <article className="relative flex h-full flex-col rounded-md bg-white p-3 shadow-[0_1px_6px_rgba(0,0,0,0.12)] transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.18)]">
       <Link href={url} className="group flex flex-1 flex-col">
-        <div className="mb-3 flex aspect-square items-center justify-center overflow-hidden bg-white">
+        <div className="relative mb-3 flex aspect-square items-center justify-center overflow-hidden bg-white">
+          <InsigniaBono escalones={p.bono} className="absolute top-0 left-0 z-10" />
           {p.imagen_url ? (
             <img
               src={urlArchivo(p.imagen_url)}

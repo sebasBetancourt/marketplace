@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -33,7 +34,159 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermBonosAdministrar))
 		r.Post("/reglas", h.crear)
 		r.Put("/reglas/{id}", h.editar)
+		r.Post("/clientes/{id}/ajustes", h.ajustar)
 	})
+	r.With(h.auth.RequerirPermiso(auth.PermBonosVer)).Get("/clientes/{id}", h.billeteraPanel)
+	r.With(h.auth.RequerirPermiso(auth.PermBonosVer)).Get("/reporte", h.reporte)
+	// Público: las promociones de bono se muestran en la tienda.
+	r.Get("/productos", h.escalones)
+}
+
+const maxIDsEscalones = 200
+
+func (h *Handler) escalones(w http.ResponseWriter, r *http.Request) {
+	var ids []int64
+	for _, p := range strings.Split(r.URL.Query().Get("ids"), ",") {
+		if p == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || id <= 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "ids inválidos")
+			return
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) > maxIDsEscalones {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "Máximo 200 productos por consulta")
+		return
+	}
+	res := map[int64][]Escalon{}
+	if len(ids) > 0 {
+		var err error
+		if res, err = h.svc.EscalonesDe(r.Context(), ids); err != nil {
+			h.responderError(w, r, err)
+			return
+		}
+	}
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"productos": res})
+}
+
+// RoutesBilletera se monta en /billetera: la billetera de la ferretería en la tienda.
+func (h *Handler) RoutesBilletera(r chi.Router) {
+	r.Use(h.auth.RequerirPermiso(auth.PermPedidosCrear))
+	r.Get("/", h.billetera)
+	r.Get("/movimientos", h.movimientos)
+}
+
+func clienteDe(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	s, _ := auth.SesionDe(r.Context())
+	if s.ClienteID == nil {
+		httpx.WriteError(w, http.StatusForbidden, "sin_permiso", "Ingresa con una cuenta de ferretería")
+		return 0, false
+	}
+	return *s.ClienteID, true
+}
+
+func paginacion(r *http.Request) (pagina, porPagina int32) {
+	pagina, porPagina = 1, 30
+	if v, err := strconv.Atoi(r.URL.Query().Get("pagina")); err == nil && v >= 1 && v <= 1<<20 {
+		pagina = int32(v)
+	}
+	if v, err := strconv.Atoi(r.URL.Query().Get("por_pagina")); err == nil && v >= 1 && v <= 100 {
+		porPagina = int32(v)
+	}
+	return pagina, porPagina
+}
+
+func (h *Handler) billetera(w http.ResponseWriter, r *http.Request) {
+	cliente, ok := clienteDe(w, r)
+	if !ok {
+		return
+	}
+	saldos, err := h.svc.Billetera(r.Context(), cliente, nil)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"saldos": saldos})
+}
+
+func (h *Handler) movimientos(w http.ResponseWriter, r *http.Request) {
+	cliente, ok := clienteDe(w, r)
+	if !ok {
+		return
+	}
+	pagina, porPagina := paginacion(r)
+	movs, err := h.svc.Movimientos(r.Context(), cliente, nil, pagina, porPagina)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"movimientos": movs, "pagina": pagina, "por_pagina": porPagina})
+}
+
+func (h *Handler) billeteraPanel(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	pagina, porPagina := paginacion(r)
+	saldos, movs, err := h.svc.BilleteraPanel(r.Context(), s, id, pagina, porPagina)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"saldos": saldos, "movimientos": movs, "pagina": pagina, "por_pagina": porPagina})
+}
+
+// reporte: ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD; por defecto, el mes en curso.
+func (h *Handler) reporte(w http.ResponseWriter, r *http.Request) {
+	hoy := hoyColombia()
+	desde, hasta := r.URL.Query().Get("desde"), r.URL.Query().Get("hasta")
+	if desde == "" {
+		desde = hoy[:8] + "01"
+	}
+	if hasta == "" {
+		hasta = hoy
+	}
+	s, _ := auth.SesionDe(r.Context())
+	rep, err := h.svc.Reporte(r.Context(), s, desde, hasta)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+type ajusteRequest struct {
+	Monto  int64  `json:"monto"`
+	Motivo string `json:"motivo"`
+}
+
+func (h *Handler) ajustar(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req ajusteRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	if err := h.svc.Ajustar(r.Context(), s, id, req.Monto, req.Motivo, auth.MetaDe(r)); err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	saldos, movs, err := h.svc.BilleteraPanel(r.Context(), s, id, 1, 30)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"saldos": saldos, "movimientos": movs, "pagina": 1, "por_pagina": 30})
 }
 
 type reglaResponse struct {
@@ -62,8 +215,13 @@ type reglaResponse struct {
 func respuesta(r Regla) reglaResponse { return reglaResponse(r) }
 
 func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err error) {
+	var sinSaldo *SaldoInsuficienteError
+	if errors.As(err, &sinSaldo) {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "saldo_insuficiente", sinSaldo.Error())
+		return
+	}
 	if errors.Is(err, ErrSoloDistribuidora) {
-		httpx.WriteError(w, http.StatusForbidden, "solo_distribuidora", "Solo la distribuidora crea y edita sus reglas de bono")
+		httpx.WriteError(w, http.StatusForbidden, "solo_distribuidora", "Solo la distribuidora administra sus bonos")
 		return
 	}
 	h.auth.ResponderError(w, r, err)

@@ -54,7 +54,7 @@ SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_p
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
-       (SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1) AS imagen_url
+       coalesce((SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1), '')::text AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
@@ -122,7 +122,7 @@ SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_p
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
-       (SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1) AS imagen_url
+       coalesce((SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1), '')::text AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
@@ -226,7 +226,7 @@ SELECT p.id, p.slug, p.sku, p.nombre, p.descripcion, p.marca, p.unidad_venta, p.
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
-       (SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1) AS imagen_url
+       coalesce((SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1), '')::text AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa

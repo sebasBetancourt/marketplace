@@ -45,3 +45,32 @@ export function useEditarReglaBono(id: number) {
     onSuccess: alGuardar,
   })
 }
+
+export type BilleteraPanel = components['schemas']['BilleteraPanel']
+export type MovimientoBilletera = components['schemas']['MovimientoBilletera']
+
+export function useBilleteraCliente(clienteId: number, habilitada = true) {
+  return useQuery({
+    queryKey: ['billetera-cliente', clienteId],
+    queryFn: () => llamar(api.GET('/bonos/clientes/{id}', { params: { path: { id: clienteId }, query: { por_pagina: 20 } } })),
+    enabled: habilitada,
+  })
+}
+
+export function useAjustarBilletera(clienteId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { monto: number; motivo: string }) =>
+      llamar(api.POST('/bonos/clientes/{id}/ajustes', { params: { path: { id: clienteId } }, body })),
+    onSuccess: (b) => queryClient.setQueryData(['billetera-cliente', clienteId], b),
+  })
+}
+
+export type ReporteBonos = components['schemas']['ReporteBonos']
+
+export function useReporteBonos(desde: string, hasta: string) {
+  return useQuery({
+    queryKey: ['reporte-bonos', desde, hasta],
+    queryFn: () => llamar(api.GET('/bonos/reporte', { params: { query: { desde, hasta } } })),
+  })
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Inbox, MessageCircle, Phone, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Gift, Inbox, MessageCircle, Phone, TriangleAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
@@ -8,6 +8,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { AreaTexto } from '@/components/ui/AreaTexto'
 import { Boton } from '@/components/ui/Boton'
 import { useUsuario } from '@/features/auth/contexto'
+import { porcentaje } from '@/features/bonos/textos'
 import {
   useCambiarEstado,
   useEditarPrecios,
@@ -107,6 +108,11 @@ function Detalle({
     iva += Math.round((p * it.iva_pct) / 100) * it.cantidad
   }
   const stockBajo = sub.items.filter((i) => i.stock_insuficiente).length
+  // Saldo de bonos de la ferretería: descuento antes del IVA. Antes de confirmar
+  // está reservado; al confirmar queda lo aplicado (nunca más que el subtotal).
+  const cerrado = sub.estado === 'cancelado' || sub.estado === 'rechazado'
+  const descuento = cerrado && sub.bono.aplicado === null ? 0 : Math.min(sub.bono.aplicado ?? sub.bono.usado, subtotal)
+  const ivaNeto = subtotal > 0 ? Math.round((iva * (subtotal - descuento)) / subtotal) : 0
 
   function guardarPrecios() {
     setErrorPrecios(null)
@@ -183,6 +189,11 @@ function Detalle({
                           <p className="text-xs text-zinc-500">
                             {it.sku} · IVA {it.iva_pct} %
                           </p>
+                          {it.bono_bp !== null && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-marca px-2 py-0.5 text-xs font-semibold text-tinta">
+                              <Gift className="size-3" aria-hidden="true" /> Bono {porcentaje(it.bono_bp)}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                           {formatoMiles(it.cantidad)} <span className="text-xs text-zinc-500">{it.unidad_venta}</span>
@@ -231,13 +242,21 @@ function Detalle({
                 <dt className="text-zinc-600">Subtotal</dt>
                 <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal)}</dd>
               </div>
+              {descuento > 0 && (
+                <div className="flex gap-6">
+                  <dt className="text-zinc-600">
+                    {sub.bono.aplicado === null ? 'Bono reservado (se aplica al confirmar)' : 'Bono de la ferretería'}
+                  </dt>
+                  <dd className="w-28 text-right tabular-nums">−{formatoCOP(descuento)}</dd>
+                </div>
+              )}
               <div className="flex gap-6">
                 <dt className="text-zinc-600">IVA</dt>
-                <dd className="w-28 text-right tabular-nums">{formatoCOP(iva)}</dd>
+                <dd className="w-28 text-right tabular-nums">{formatoCOP(ivaNeto)}</dd>
               </div>
               <div className="flex gap-6 font-semibold">
                 <dt>Total</dt>
-                <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal + iva)}</dd>
+                <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal - descuento + ivaNeto)}</dd>
               </div>
               {sinPrecio > 0 && (
                 <p className="text-xs text-zinc-500">
@@ -272,6 +291,7 @@ function Detalle({
 
         <div className="flex min-w-0 flex-col gap-4">
           <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
+          <BonoSubpedido sub={sub} precios={precios} />
           {(sub.estado === 'confirmado' || sub.estado === 'entregado') && usuario.rol === 'proveedor' && (
             <SalidaInventario subId={sub.id} />
           )}
@@ -313,6 +333,65 @@ function Detalle({
         </div>
       </div>
     </>
+  )
+}
+
+// Bono del subpedido: lo que la ferretería usa de su saldo y lo que gana al
+// entregarse. El estimado sigue los precios que se están editando.
+function BonoSubpedido({ sub, precios }: { sub: SubpedidoPanel; precios: Record<number, string> }) {
+  const { bono } = sub
+  if (bono.lineas === 0 && bono.usado === 0 && bono.ganado === null) return null
+  let base = 0
+  let total = 0
+  let faltan = 0
+  for (const it of sub.items) {
+    const p = vigente(precios[it.id], it.precio_estandar)
+    if (p !== null) total += p * it.cantidad
+    if (it.bono_bp === null) continue
+    if (p === null) faltan++
+    else base += Math.floor((p * it.cantidad * it.bono_bp) / 10000)
+  }
+  const usado = bono.aplicado ?? bono.usado
+  const estimado = total > 0 ? Math.floor((base * Math.max(total - Math.min(usado, total), 0)) / total) : 0
+  const cerrado = sub.estado === 'cancelado' || sub.estado === 'rechazado'
+  return (
+    <Tarjeta className="p-4 text-sm">
+      <h2 className="mb-2 flex items-center gap-1.5 font-semibold">
+        <Gift className="size-4" aria-hidden="true" /> Bono
+      </h2>
+      <dl className="flex flex-col gap-1.5">
+        {bono.usado > 0 && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-zinc-600">
+              {bono.aplicado !== null ? 'Saldo aplicado' : cerrado ? 'Saldo devuelto' : 'Saldo reservado'}
+            </dt>
+            <dd className="tabular-nums">{formatoCOP(bono.aplicado ?? bono.usado)}</dd>
+          </div>
+        )}
+        {bono.ganado !== null ? (
+          <div className="flex justify-between gap-3 font-semibold">
+            <dt>Ganó al entregar</dt>
+            <dd className="tabular-nums">{formatoCOP(bono.ganado)}</dd>
+          </div>
+        ) : (
+          !cerrado &&
+          bono.lineas > 0 && (
+            <div className="flex justify-between gap-3 font-semibold">
+              <dt>Ganará al entregar</dt>
+              <dd className="tabular-nums">{faltan > 0 ? 'Falta precio' : formatoCOP(estimado)}</dd>
+            </div>
+          )
+        )}
+      </dl>
+      {!cerrado && bono.ganado === null && bono.lineas > 0 && (
+        <p className="mt-2 text-xs text-zinc-500">
+          Sobre el valor sin IVA, menos el saldo usado. Entra a su billetera cuando marques el pedido como entregado.
+        </p>
+      )}
+      <Link to={`/clientes/${sub.cliente.id}`} className="mt-3 inline-block text-sm font-medium text-marca-texto hover:underline">
+        Ver su billetera
+      </Link>
+    </Tarjeta>
   )
 }
 

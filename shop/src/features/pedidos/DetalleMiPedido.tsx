@@ -1,11 +1,12 @@
 "use client";
 
-import { CircleCheck, ClipboardX, MessageCircle } from "lucide-react";
+import { CircleCheck, ClipboardX, Gift, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EstadoVacio } from "@/components/EstadoVacio";
 import { Seccion } from "@/components/Seccion";
 import { Alerta } from "@/components/ui/Alerta";
+import { porcentaje } from "@/features/bonos/bonos";
 import { estados, InsigniaEstado } from "@/features/pedidos/estados";
 import type { components } from "@/lib/api/schema";
 import { api } from "@/lib/api/client";
@@ -101,16 +102,19 @@ export function DetalleMiPedido({ id, recienEnviado }: { id: number; recienEnvia
 
 function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: SubpedidoCliente; alCambiar: () => Promise<void> }) {
   let subtotal = 0;
-  let total = 0;
   let aConvenir = 0;
   for (const it of sub.items) {
-    if (it.precio === null) {
-      aConvenir++;
-      continue;
-    }
-    subtotal += it.precio * it.cantidad;
-    // IVA redondeado por unidad, igual que la API (valor_con_iva).
-    total += (it.precio + Math.round((it.precio * it.iva_pct) / 100)) * it.cantidad;
+    if (it.precio === null) aConvenir++;
+    else subtotal += it.precio * it.cantidad;
+  }
+  // El bono es un descuento antes del IVA: se reparte en proporción a cada
+  // línea y el IVA se calcula sobre el valor ya descontado.
+  const descuento = Math.min(sub.bono.aplicado ?? 0, subtotal);
+  const factor = subtotal > 0 ? (subtotal - descuento) / subtotal : 1;
+  let total = 0;
+  for (const it of sub.items) {
+    if (it.precio === null) continue;
+    total += Math.round(it.precio * it.cantidad * factor * (1 + it.iva_pct / 100));
   }
   const whatsapp = sub.proveedor.whatsapp?.replace(/\D/g, "");
   const mensaje = encodeURIComponent(`Hola, te escribo por el pedido #${pedidoId} que te envié por S.T.A.R.`);
@@ -141,6 +145,11 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
               <p className="text-xs text-zinc-600">
                 SKU {it.sku} · {it.cantidad} × {it.unidad_venta}
               </p>
+              {it.bono_bp !== null && (
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-marca px-2 py-0.5 text-xs font-bold text-marca-contraste">
+                  <Gift className="size-3" aria-hidden="true" /> Bono {porcentaje(it.bono_bp)}
+                </span>
+              )}
             </div>
             <div className="text-right">
               {it.precio === null ? (
@@ -160,10 +169,21 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
       </ul>
 
       <div className="mt-3 flex flex-col gap-1 border-t border-zinc-100 pt-3 text-sm sm:items-end">
+        {descuento > 0 && (
+          <p className="text-green-800">
+            Descuento con tu saldo de bonos: <strong className="tabular-nums">−{formatoCOP(descuento)}</strong>
+          </p>
+        )}
+        {sub.bono.aplicado === null && sub.bono.usado > 0 && sub.estado !== "cancelado" && sub.estado !== "rechazado" && (
+          <p className="text-zinc-700">
+            Saldo de bonos reservado: <strong className="tabular-nums">{formatoCOP(sub.bono.usado)}</strong>. Se descuenta
+            cuando el proveedor confirme.
+          </p>
+        )}
         {subtotal > 0 && (
           <p>
             Total con IVA: <strong className="tabular-nums">{formatoCOP(total)}</strong>
-            <span className="text-zinc-600"> ({formatoCOP(subtotal)} + IVA)</span>
+            <span className="text-zinc-600"> ({formatoCOP(subtotal - descuento)} + IVA)</span>
           </p>
         )}
         {aConvenir > 0 && (
@@ -172,6 +192,8 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
           </p>
         )}
       </div>
+
+      <BonoDelSubpedido sub={sub} />
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
         {whatsapp && (
@@ -200,6 +222,45 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
         </ol>
       </details>
     </Seccion>
+  );
+}
+
+// La promoción del subpedido: lo que ganará al entregarse o lo que ya ganó.
+function BonoDelSubpedido({ sub }: { sub: SubpedidoCliente }) {
+  const { bono, estado } = sub;
+  if (bono.ganado !== null && bono.ganado > 0) {
+    return (
+      <div className="mt-4 flex items-start gap-3 rounded-lg bg-green-50 p-3 text-sm text-green-950">
+        <Gift className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <p>
+          Ganaste <strong className="tabular-nums">{formatoCOP(bono.ganado)}</strong> en bonos con este pedido.{" "}
+          <Link href="/billetera" className="font-semibold underline">
+            Ver mi billetera
+          </Link>
+        </p>
+      </div>
+    );
+  }
+  const abierto = estado === "pendiente" || estado === "en_negociacion" || estado === "confirmado";
+  if (!abierto || bono.lineas === 0) return null;
+  return (
+    <div className="mt-4 flex items-start gap-3 rounded-lg bg-marca p-3 text-sm text-marca-contraste">
+      <Gift className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <p>
+        {bono.estimado !== null ? (
+          <>
+            Ganas <strong className="tabular-nums">{formatoCOP(bono.estimado)}</strong> en bonos cuando te entreguen este
+            pedido.
+          </>
+        ) : (
+          <>
+            {bono.lineas === 1 ? "1 producto gana" : `${bono.lineas} productos ganan`} bono. El valor se calcula con el
+            precio que acuerdes.
+          </>
+        )}{" "}
+        Lo usas como descuento en tu próximo pedido a {sub.proveedor.nombre}.
+      </p>
+    </div>
   );
 }
 

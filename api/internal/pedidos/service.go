@@ -9,6 +9,7 @@ package pedidos
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
@@ -99,9 +101,16 @@ func (s *Service) Entrega(ctx context.Context, clienteID int64) (DatosEntrega, e
 
 // Crear convierte el carrito en un pedido, en una sola transacción: el pedido,
 // un subpedido por distribuidora con su detalle (copia SKU, nombre, precio e
-// IVA de hoy), el primer evento de cada subpedido, el vínculo con "Mis
-// clientes" de cada distribuidora y el carrito vacío.
-func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas string, m auth.Meta) (int64, error) {
+// IVA de hoy, y congela la regla de bono que aplica), el primer evento de cada
+// subpedido, el vínculo con "Mis clientes", el saldo de bonos que la
+// ferretería eligió usar y el carrito vacío.
+// UsoBono: cuánto saldo de la billetera usar con una distribuidora (por slug).
+type UsoBono struct {
+	Proveedor string
+	Monto     int64
+}
+
+func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas string, usos []UsoBono, m auth.Meta) (int64, error) {
 	if actor.ClienteID == nil {
 		return 0, auth.ErrNoEncontrado
 	}
@@ -142,9 +151,27 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 			return err
 		}
 
+		// Regla de bono de cada línea, congelada hoy (docs/bonos.md).
+		reglasPorProveedor := map[int64][]bonos.ReglaVigente{}
+		lineas := make([]bonos.Linea, len(filas))
+		for i, f := range filas {
+			if _, ok := reglasPorProveedor[f.ProveedorID]; !ok {
+				if reglasPorProveedor[f.ProveedorID], err = bonos.ReglasEn(ctx, q, f.ProveedorID, time.Now()); err != nil {
+					return err
+				}
+			}
+			lineas[i] = bonos.Linea{
+				ProductoID: f.ProductoID, CategoriaID: ptrInt8(f.CategoriaID), PadreID: ptrInt8(f.CategoriaPadreID), Cantidad: f.Cantidad,
+			}
+		}
+
 		// Las filas vienen ordenadas por distribuidora.
 		subpedidos := map[int64]int64{}
-		for _, f := range filas {
+		porSlug := map[string]int64{}
+		nombres := map[int64]string{}
+		totales := map[int64]int64{} // valor sin IVA conocido por distribuidora
+		sinPrecio := map[int64]bool{}
+		for i, f := range filas {
 			subID, ok := subpedidos[f.ProveedorID]
 			if !ok {
 				subID, err = q.CrearSubpedido(ctx, db.CrearSubpedidoParams{PedidoID: pedidoID, ProveedorID: f.ProveedorID})
@@ -152,6 +179,11 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 					return err
 				}
 				subpedidos[f.ProveedorID] = subID
+				porSlug[f.ProveedorSlug] = f.ProveedorID
+				nombres[f.ProveedorID] = f.ProveedorNombre
+				if err := q.MarcarBonoEvaluado(ctx, subID); err != nil {
+					return err
+				}
 				if err := q.RegistrarEventoPedido(ctx, db.RegistrarEventoPedidoParams{
 					PedidoProveedorID: subID, EstadoNuevo: db.EstadoPedidoPendiente,
 					UsuarioID: pgtype.Int8{Int64: actor.UsuarioID, Valid: true},
@@ -164,10 +196,45 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 					return err
 				}
 			}
+			regla := bonos.ElegirReglas([]bonos.Linea{lineas[i]}, reglasPorProveedor[f.ProveedorID])[0].Aplicada
+			reglaID, bp := pgtype.Int8{}, pgtype.Int4{}
+			if regla != nil {
+				reglaID, bp = pgtype.Int8{Int64: regla.ID, Valid: true}, pgtype.Int4{Int32: regla.PorcentajeBP, Valid: true}
+			}
 			if err := q.CrearDetallePedido(ctx, db.CrearDetallePedidoParams{
 				PedidoProveedorID: subID, ProductoID: f.ProductoID, Sku: f.Sku, Nombre: f.Nombre,
 				UnidadVenta: f.UnidadVenta, Cantidad: f.Cantidad, PrecioEstandar: f.Precio, IvaPct: f.IvaPct,
+				BonoReglaID: reglaID, BonoBp: bp,
 			}); err != nil {
+				return err
+			}
+			// Solo cuenta lo que la ferretería puede ver: el tope no debe revelar precios ocultos.
+			if f.Precio.Valid && f.VisibilidadPrecios != db.VisibilidadPreciosOculto {
+				totales[f.ProveedorID] += f.Precio.Int64 * int64(f.Cantidad)
+			} else {
+				sinPrecio[f.ProveedorID] = true
+			}
+		}
+
+		// Saldo de bonos que la ferretería eligió usar con cada distribuidora.
+		for _, u := range usos {
+			if u.Monto == 0 {
+				continue
+			}
+			provID, ok := porSlug[u.Proveedor]
+			if !ok || u.Monto < 0 {
+				return validacion.Nuevo("bonos", "Solo puedes usar saldo con las distribuidoras de este pedido")
+			}
+			// Con todos los precios conocidos, no se usa más que el valor del pedido.
+			if !sinPrecio[provID] && u.Monto > totales[provID] {
+				return validacion.Nuevof("bonos", "No puedes usar más saldo que el valor del pedido (%s)", bonos.Pesos(totales[provID]))
+			}
+			subID := subpedidos[provID]
+			if err := bonos.Usar(ctx, q, provID, clienteID, &subID, u.Monto, db.TipoMovimientoBilleteraUso,
+				&actor.UsuarioID, fmt.Sprintf("Pedido #%d", pedidoID), nombres[provID]); err != nil {
+				return err
+			}
+			if err := q.MarcarBonoUsado(ctx, db.MarcarBonoUsadoParams{ID: subID, BonoUsado: u.Monto}); err != nil {
 				return err
 			}
 		}
@@ -220,6 +287,64 @@ type ItemCliente struct {
 	Precio   *int64 `json:"precio"`
 	Acordado bool   `json:"acordado"`
 	IvaPct   int16  `json:"iva_pct"`
+	// Porcentaje de bono congelado al enviar (puntos básicos). nil = la línea no gana bono.
+	BonoBP *int32 `json:"bono_bp"`
+}
+
+// BonoSubpedido: saldo usado en el subpedido y bono que gana (docs/bonos.md).
+type BonoSubpedido struct {
+	Usado    int64  `json:"usado"`    // separado de la billetera al enviar
+	Aplicado *int64 `json:"aplicado"` // descontado al confirmar
+	Ganado   *int64 `json:"ganado"`   // abonado al entregar
+	// Bono que ganará al entregarse, con los precios que quien consulta puede ver.
+	// nil si alguna línea con bono todavía no tiene precio visible.
+	Estimado *int64 `json:"estimado"`
+	Lineas   int    `json:"lineas"` // líneas que ganan bono
+}
+
+// descontado: el saldo que restará del valor del subpedido. Lo aplicado si ya
+// se confirmó; si no, lo reservado (que se aplicará al confirmar).
+func (b BonoSubpedido) descontado() *int64 {
+	if b.Aplicado != nil {
+		return b.Aplicado
+	}
+	return &b.Usado
+}
+
+// estimarBono calcula el bono que ganará el subpedido con los precios que
+// quien consulta puede ver. ok=false si alguna línea con bono no tiene precio
+// visible todavía. n es el número de líneas que ganan bono.
+func estimarBono(n int, bp func(int) *int32, precio func(int) *int64, cant func(int) int32, aplicado *int64) (estimado int64, ok bool, lineas int) {
+	var total int64
+	var ganan []bonos.LineaGanada
+	ok = true
+	for i := 0; i < n; i++ {
+		pr := precio(i)
+		if pr != nil {
+			total += *pr * int64(cant(i))
+		}
+		b := bp(i)
+		if b == nil {
+			continue
+		}
+		lineas++
+		if pr == nil {
+			ok = false
+			continue
+		}
+		ganan = append(ganan, bonos.LineaGanada{BP: *b, Precio: *pr, Cant: cant(i)})
+	}
+	if !ok || lineas == 0 {
+		return 0, ok, lineas
+	}
+	var desc int64
+	if aplicado != nil {
+		desc = min(*aplicado, total)
+	}
+	for _, v := range bonos.CalcularGanado(ganan, total, desc) {
+		estimado += v
+	}
+	return estimado, true, lineas
 }
 
 type Evento struct {
@@ -232,6 +357,7 @@ type Evento struct {
 
 type SubpedidoCliente struct {
 	SubpedidoResumen
+	Bono          BonoSubpedido `json:"bono"`
 	MotivoEstado  *string       `json:"motivo_estado"`
 	ActualizadoEn time.Time     `json:"actualizado_en"`
 	PuedeCancelar bool          `json:"puede_cancelar"`
@@ -325,6 +451,17 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 		res.Subpedidos[i].Items = append(res.Subpedidos[i].Items,
 			itemCliente(d, subs[i].VisibilidadPrecios))
 	}
+	for i, sp := range subs {
+		it := res.Subpedidos[i].Items
+		b := BonoSubpedido{Usado: sp.BonoUsado, Aplicado: ptrInt8(sp.BonoAplicado), Ganado: ptrInt8(sp.BonoGanado)}
+		est, ok, n := estimarBono(len(it), func(j int) *int32 { return it[j].BonoBP }, func(j int) *int64 { return it[j].Precio },
+			func(j int) int32 { return it[j].Cantidad }, b.descontado())
+		b.Lineas = n
+		if ok && n > 0 {
+			b.Estimado = &est
+		}
+		res.Subpedidos[i].Bono = b
+	}
 	for _, e := range eventos {
 		i := pos[e.PedidoProveedorID]
 		res.Subpedidos[i].Eventos = append(res.Subpedidos[i].Eventos, eventoDe(e))
@@ -337,7 +474,7 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 func itemCliente(d db.DetallesDeSubpedidosRow, vis db.VisibilidadPrecios) ItemCliente {
 	it := ItemCliente{
 		ProductoID: d.ProductoID, SKU: d.Sku, Nombre: d.Nombre, UnidadVenta: d.UnidadVenta,
-		Cantidad: d.Cantidad, IvaPct: d.IvaPct,
+		Cantidad: d.Cantidad, IvaPct: d.IvaPct, BonoBP: ptrInt4(d.BonoBp),
 	}
 	switch {
 	case d.PrecioAcordado.Valid:
@@ -375,6 +512,9 @@ func (s *Service) CancelarMio(ctx context.Context, actor auth.Sesion, subpedidoI
 		}
 		if !cancelable(sp.Estado) {
 			return ErrTransicionInvalida
+		}
+		if err := devolverTodo(ctx, q, sp.ID, actor.UsuarioID, "Pedido cancelado"); err != nil {
+			return err
 		}
 		return s.cambiar(ctx, q, actor, sp, db.EstadoPedidoCancelado, motivo, auditoria.PedidoCancelado, m, false)
 	})
@@ -508,6 +648,7 @@ type ItemPanel struct {
 	PrecioEstandar *int64 `json:"precio_estandar"`
 	PrecioAcordado *int64 `json:"precio_acordado"`
 	IvaPct         int16  `json:"iva_pct"`
+	BonoBP         *int32 `json:"bono_bp"`
 	// Stock actual. Solo se ve en el dashboard; se calcula al consultar.
 	Stock             int32 `json:"stock"`
 	StockInsuficiente bool  `json:"stock_insuficiente"`
@@ -538,6 +679,7 @@ type SubpedidoPanel struct {
 	Eventos          []Evento          `json:"eventos"`
 	Transiciones     []db.EstadoPedido `json:"transiciones"`
 	PreciosEditables bool              `json:"precios_editables"`
+	Bono             BonoSubpedido     `json:"bono"`
 }
 
 func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64) (SubpedidoPanel, error) {
@@ -582,8 +724,23 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 		res.Items[i] = ItemPanel{
 			ID: d.ID, ProductoID: d.ProductoID, SKU: d.Sku, Nombre: d.Nombre, UnidadVenta: d.UnidadVenta,
 			Cantidad: d.Cantidad, PrecioEstandar: ptrInt8(d.PrecioEstandar), PrecioAcordado: ptrInt8(d.PrecioAcordado),
-			IvaPct: d.IvaPct, Stock: d.Stock, StockInsuficiente: d.Cantidad > d.Stock,
+			IvaPct: d.IvaPct, BonoBP: ptrInt4(d.BonoBp), Stock: d.Stock, StockInsuficiente: d.Cantidad > d.Stock,
 		}
+	}
+	// La distribuidora ve sus propios precios: el estimado usa el acordado o el estándar.
+	res.Bono = BonoSubpedido{Usado: p.BonoUsado, Aplicado: ptrInt8(p.BonoAplicado), Ganado: ptrInt8(p.BonoGanado)}
+	it := res.Items
+	precioVisible := func(j int) *int64 {
+		if it[j].PrecioAcordado != nil {
+			return it[j].PrecioAcordado
+		}
+		return it[j].PrecioEstandar
+	}
+	est, ok, n := estimarBono(len(it), func(j int) *int32 { return it[j].BonoBP }, precioVisible,
+		func(j int) int32 { return it[j].Cantidad }, res.Bono.descontado())
+	res.Bono.Lineas = n
+	if ok && n > 0 {
+		res.Bono.Estimado = &est
 	}
 	for i, e := range eventos {
 		res.Eventos[i] = eventoDe(e)
@@ -630,6 +787,19 @@ func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64
 				return ErrFaltanPrecios
 			}
 			if err := q.FijarPreciosAlConfirmar(ctx, sp.ID); err != nil {
+				return err
+			}
+			if err := aplicarBono(ctx, q, sp.ID, actor.UsuarioID); err != nil {
+				return err
+			}
+		}
+		if nuevo == db.EstadoPedidoRechazado {
+			if err := devolverTodo(ctx, q, sp.ID, actor.UsuarioID, "Pedido rechazado"); err != nil {
+				return err
+			}
+		}
+		if nuevo == db.EstadoPedidoEntregado {
+			if err := ganarBono(ctx, q, sp.ID, actor.UsuarioID); err != nil {
 				return err
 			}
 		}
@@ -706,4 +876,144 @@ func pgInt8(v *int64) pgtype.Int8 {
 		return pgtype.Int8{}
 	}
 	return pgtype.Int8{Int64: *v, Valid: true}
+}
+
+// ---------------------------------------------------------------------------
+// Bonos en el flujo del pedido (docs/bonos.md)
+// ---------------------------------------------------------------------------
+
+// aplicarBono, al confirmar: descuenta el saldo separado hasta el total del
+// subpedido y devuelve el sobrante a la billetera.
+func aplicarBono(ctx context.Context, q *db.Queries, subID, usuarioID int64) error {
+	b, err := q.SubpedidoBono(ctx, subID)
+	if err != nil {
+		return err
+	}
+	if b.BonoUsado == 0 {
+		return q.AplicarBonoSubpedido(ctx, db.AplicarBonoSubpedidoParams{ID: subID, BonoAplicado: pgtype.Int8{Int64: 0, Valid: true}})
+	}
+	total, err := q.TotalSubpedido(ctx, subID)
+	if err != nil {
+		return err
+	}
+	aplicado := min(b.BonoUsado, total)
+	if err := bonos.Devolver(ctx, q, b.ProveedorID, b.ClienteID, subID, b.BonoUsado-aplicado, &usuarioID,
+		"Sobrante: el bono no puede superar el total del pedido"); err != nil {
+		return err
+	}
+	return q.AplicarBonoSubpedido(ctx, db.AplicarBonoSubpedidoParams{ID: subID, BonoAplicado: pgtype.Int8{Int64: aplicado, Valid: true}})
+}
+
+// devolverTodo, al cancelar o rechazar antes de confirmar: el saldo separado vuelve a la billetera.
+func devolverTodo(ctx context.Context, q *db.Queries, subID, usuarioID int64, nota string) error {
+	b, err := q.SubpedidoBono(ctx, subID)
+	if err != nil {
+		return err
+	}
+	if b.BonoUsado == 0 || b.BonoAplicado.Valid {
+		return nil
+	}
+	return bonos.Devolver(ctx, q, b.ProveedorID, b.ClienteID, subID, b.BonoUsado, &usuarioID, nota)
+}
+
+// ganarBono, al entregar: calcula el bono sobre el precio acordado sin IVA
+// (menos el saldo usado, proporcional) y lo abona, un lote por regla.
+// Los subpedidos enviados antes del congelamiento se evalúan con las reglas
+// vigentes en la fecha del pedido.
+func ganarBono(ctx context.Context, q *db.Queries, subID, usuarioID int64) error {
+	b, err := q.SubpedidoBono(ctx, subID)
+	if err != nil {
+		return err
+	}
+	if b.BonoGanado.Valid {
+		return nil // ya se abonó
+	}
+	detalles, err := q.DetallesParaBono(ctx, subID)
+	if err != nil {
+		return err
+	}
+	if !b.BonoEvaluado {
+		if err := congelarTarde(ctx, q, b, detalles); err != nil {
+			return err
+		}
+		if detalles, err = q.DetallesParaBono(ctx, subID); err != nil {
+			return err
+		}
+	}
+	total, err := q.TotalSubpedido(ctx, subID)
+	if err != nil {
+		return err
+	}
+	var lineas []bonos.LineaGanada
+	for _, d := range detalles {
+		if d.BonoReglaID.Valid && d.BonoBp.Valid {
+			lineas = append(lineas, bonos.LineaGanada{ReglaID: d.BonoReglaID.Int64, BP: d.BonoBp.Int32, Precio: d.Precio, Cant: d.Cantidad})
+		}
+	}
+	var aplicado int64
+	if b.BonoAplicado.Valid {
+		aplicado = b.BonoAplicado.Int64
+	}
+	var ganado int64
+	for reglaID, monto := range bonos.CalcularGanado(lineas, total, aplicado) {
+		regla, err := q.ObtenerReglaBono(ctx, db.ObtenerReglaBonoParams{ID: reglaID})
+		if err != nil {
+			return err
+		}
+		var vence *int32
+		if regla.VenceDias.Valid {
+			v := regla.VenceDias.Int32
+			vence = &v
+		}
+		if err := bonos.Abonar(ctx, q, b.ProveedorID, b.ClienteID, subID, reglaID, monto, vence, &usuarioID); err != nil {
+			return err
+		}
+		ganado += monto
+	}
+	return q.GanarBonoSubpedido(ctx, db.GanarBonoSubpedidoParams{ID: subID, BonoGanado: pgtype.Int8{Int64: ganado, Valid: true}})
+}
+
+// congelarTarde asigna las reglas vigentes en la fecha del pedido a un
+// subpedido enviado antes de que existiera el congelamiento.
+func congelarTarde(ctx context.Context, q *db.Queries, b db.SubpedidoBonoRow, detalles []db.DetallesParaBonoRow) error {
+	reglas, err := bonos.ReglasEn(ctx, q, b.ProveedorID, b.CreadoEn.Time)
+	if err != nil {
+		return err
+	}
+	ids := make([]int64, len(detalles))
+	for i, d := range detalles {
+		ids[i] = d.ProductoID
+	}
+	cats, err := q.CategoriasDeProductos(ctx, ids)
+	if err != nil {
+		return err
+	}
+	porProducto := map[int64]db.CategoriasDeProductosRow{}
+	for _, c := range cats {
+		porProducto[c.ID] = c
+	}
+	lineas := make([]bonos.Linea, len(detalles))
+	for i, d := range detalles {
+		c := porProducto[d.ProductoID]
+		lineas[i] = bonos.Linea{ProductoID: d.ProductoID, CategoriaID: ptrInt8(c.CategoriaID), PadreID: ptrInt8(c.PadreID), Cantidad: d.Cantidad}
+	}
+	for i, r := range bonos.ElegirReglas(lineas, reglas) {
+		if r.Aplicada == nil {
+			continue
+		}
+		if err := q.FijarBonoDetalle(ctx, db.FijarBonoDetalleParams{
+			ID: detalles[i].ID, BonoReglaID: pgtype.Int8{Int64: r.Aplicada.ID, Valid: true},
+			BonoBp: pgtype.Int4{Int32: r.Aplicada.PorcentajeBP, Valid: true},
+		}); err != nil {
+			return err
+		}
+	}
+	return q.MarcarBonoEvaluado(ctx, b.ID)
+}
+
+func ptrInt4(v pgtype.Int4) *int32 {
+	if !v.Valid {
+		return nil
+	}
+	return &v.Int32
 }

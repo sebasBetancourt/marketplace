@@ -33,7 +33,7 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
 | Descuento e IVA | El bono es un **descuento comercial antes del IVA**: reduce la base gravable y el IVA se calcula sobre el valor ya descontado. |
 | Ajuste manual | La distribuidora puede sumar o restar saldo con un motivo obligatorio, registrado en la auditoría. |
 
-## Modelo de datos (migración `00007_bonos.sql`)
+## Modelo de datos (migraciones `00007_bonos.sql` y `00008_bono_evaluado.sql`)
 
 - **`reglas_bono`**: `proveedor_id`, `nombre`, `alcance` (`producto` | `categoria` | `catalogo`), `producto_id` o
   `categoria_id` según el alcance, `cantidad_minima`, `porcentaje_bp` (puntos básicos: 1500 = 15 %),
@@ -46,9 +46,27 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
   sobrante al confirmar), `vencimiento` (−) y `ajuste` (±), con lote, subpedido, usuario y nota.
   **El saldo es la suma de `bonos.monto_disponible` no vencidos; nunca se escribe a mano.**
 - **`detalle_pedido`**: `bono_regla_id` y `bono_bp`, congelados al enviar.
-- **`pedidos_proveedor`**: `bono_usado` (separado al enviar), `bono_aplicado` (al confirmar) y `bono_ganado` (al entregar).
+- **`pedidos_proveedor`**: `bono_usado` (separado al enviar), `bono_aplicado` (al confirmar), `bono_ganado` (al entregar)
+  y `bono_evaluado` (ya se le asignaron reglas). Los subpedidos enviados antes de que existiera el congelamiento
+  (`bono_evaluado = false`) se evalúan al entregar con las reglas vigentes en la fecha del pedido.
 - Montos en COP como `bigint`. Al reservar se bloquean con `FOR UPDATE` los lotes de esa ferretería con esa
   distribuidora, para que dos pedidos simultáneos no gasten el mismo saldo.
+
+## API
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /bonos/productos?ids=` | Público | Escalones "desde N und., X %" de cada producto, ya resueltos con la precedencia. Alimenta el aviso del carrito y, en la fase 4, las insignias. |
+| `POST /pedidos` con `bonos: [{proveedor, monto}]` | Ferretería | Reserva saldo por distribuidora (slug). 422 `saldo_insuficiente`, o campo `bonos` si supera el valor visible del pedido. |
+| `GET /billetera`, `GET /billetera/movimientos` | Ferretería | Saldo, por vencer y pendiente por distribuidora; historial paginado. |
+| `GET /bonos/clientes/{id}` | `bonos:ver` | Billetera de un cliente (la distribuidora solo ve la de sus clientes con ella). |
+| `POST /bonos/clientes/{id}/ajustes` | Solo `proveedor` | Suma (`monto` > 0) o resta saldo con motivo obligatorio; queda en la auditoría (`billetera_ajuste`). |
+
+Las respuestas de subpedido (tienda y panel) traen `bono: {usado, aplicado, ganado, estimado, lineas}` y cada línea
+su `bono_bp`. El `estimado` usa solo precios visibles para quien consulta y descuenta lo reservado o aplicado.
+
+La lógica vive en `api/internal/bonos/billetera.go` (elegir regla, calcular, abonar, usar, devolver) y corre dentro
+de la transacción del pedido en `api/internal/pedidos/service.go`.
 
 ## Pantallas
 
@@ -71,7 +89,24 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
 4. Visibilidad: insignias en tarjeta y ficha, y aviso en el carrito.
 5. Vencimiento y reporte: tarea diaria que registra los vencidos y reporte de saldos.
 
+Las cinco fases están hechas (11 de diciembre de 2026).
+
+- **Visibilidad (fase 4)**: el catálogo (`/catalogo/productos`, la ficha e `/catalogo/items`) trae `bono`, los
+  escalones vigentes de cada producto. `GET /catalogo/con-bono` alimenta la fila de la portada: primero los
+  productos con regla propia y luego por porcentaje. La tienda cachea el catálogo unos minutos, así que un cambio de
+  regla tarda eso en verse en las tarjetas (el carrito y el pedido siempre usan la regla vigente).
+- **Vencimiento (fase 5)**: `bonos.IniciarVencimiento` corre al arrancar la API y cada hora. Deja en 0 los lotes
+  vencidos y registra un movimiento `vencimiento`; es idempotente y usa `SKIP LOCKED`. El saldo ya excluía lo
+  vencido por fecha, así que la tarea solo cuadra el historial. Si un lote vencido se devuelve (pedido cancelado o
+  rechazado) antes de que pase la tarea, primero se registra lo vencido y solo lo devuelto recibe los 7 días.
+  Cuando se monte River, pasa a ser un trabajo periódico.
+- **Reporte (fase 5)**: `GET /bonos/reporte?desde&hasta` (por defecto, el mes en curso; máximo un año) y la pantalla
+  *Bonos → Reporte*: hoy (saldo que se debe, por vencer en 15 días, reservado) y en el periodo (entregado, usado
+  neto de devoluciones, vencido y ajustes), más los 10 clientes con más saldo.
+
 ## Pendiente
 
+- El "pendiente por ganar" de *Mi billetera* no descuenta el saldo reservado en esos pedidos (el estimado de cada
+  pedido sí). Es una guía.
 - Confirmar con el contador de la distribuidora cómo debe verse el descuento por bono en la factura cuando llegue la
   facturación electrónica (DIAN).

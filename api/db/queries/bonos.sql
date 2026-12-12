@@ -48,3 +48,240 @@ WHERE id = @id AND proveedor_id = @proveedor_id;
 -- El producto debe ser de la distribuidora (aunque esté inactivo).
 -- name: ProductoEsDeProveedor :one
 SELECT EXISTS (SELECT 1 FROM productos WHERE id = @id AND proveedor_id = @proveedor_id);
+
+-- ---------------------------------------------------------------------------
+-- Cálculo del bono
+-- ---------------------------------------------------------------------------
+
+-- Reglas que daban bono en una fecha (en Colombia).
+-- name: ReglasVigentesEn :many
+SELECT id, alcance, producto_id, categoria_id, cantidad_minima, porcentaje_bp, vence_dias, vigente_hasta
+FROM reglas_bono
+WHERE proveedor_id = @proveedor_id AND activa
+  AND vigente_desde <= @fecha::date AND (vigente_hasta IS NULL OR vigente_hasta >= @fecha::date);
+
+-- Categoría y categoría padre de varios productos (para reglas por categoría).
+-- name: CategoriasDeProductos :many
+SELECT p.id, p.categoria_id, c.padre_id
+FROM productos p
+LEFT JOIN categorias c ON c.id = p.categoria_id
+WHERE p.id = ANY(@ids::bigint[]);
+
+-- name: FijarBonoDetalle :exec
+UPDATE detalle_pedido SET bono_regla_id = sqlc.narg('bono_regla_id'), bono_bp = sqlc.narg('bono_bp')
+WHERE id = @id;
+
+-- Líneas de un subpedido para calcular el bono al entregar.
+-- name: DetallesParaBono :many
+SELECT id, producto_id, cantidad, coalesce(precio_acordado, precio_estandar, 0)::bigint AS precio,
+       bono_regla_id, bono_bp
+FROM detalle_pedido
+WHERE pedido_proveedor_id = @pedido_proveedor_id
+ORDER BY id;
+
+-- name: SubpedidoBono :one
+SELECT pp.id, pp.proveedor_id, p.cliente_id, p.creado_en, pp.bono_usado, pp.bono_aplicado, pp.bono_ganado, pp.bono_evaluado
+FROM pedidos_proveedor pp
+JOIN pedidos p ON p.id = pp.pedido_id
+WHERE pp.id = @id;
+
+-- name: MarcarBonoUsado :exec
+UPDATE pedidos_proveedor SET bono_usado = @bono_usado, bono_evaluado = true WHERE id = @id;
+
+-- name: MarcarBonoEvaluado :exec
+UPDATE pedidos_proveedor SET bono_evaluado = true WHERE id = @id;
+
+-- name: AplicarBonoSubpedido :exec
+UPDATE pedidos_proveedor SET bono_aplicado = @bono_aplicado WHERE id = @id;
+
+-- name: GanarBonoSubpedido :exec
+UPDATE pedidos_proveedor SET bono_ganado = @bono_ganado WHERE id = @id;
+
+-- Total sin IVA del subpedido con los precios acordados (después de confirmar).
+-- name: TotalSubpedido :one
+SELECT coalesce(sum(coalesce(precio_acordado, precio_estandar, 0) * cantidad), 0)::bigint
+FROM detalle_pedido WHERE pedido_proveedor_id = @pedido_proveedor_id;
+
+-- ---------------------------------------------------------------------------
+-- Billetera
+-- ---------------------------------------------------------------------------
+
+-- Lotes con saldo, primero los que vencen antes. Se bloquean para que dos
+-- pedidos simultáneos no gasten el mismo saldo.
+-- name: LotesParaUsar :many
+SELECT id, monto_disponible
+FROM bonos
+WHERE proveedor_id = @proveedor_id AND cliente_id = @cliente_id AND monto_disponible > 0
+  AND (vence_en IS NULL OR vence_en > now())
+ORDER BY vence_en NULLS LAST, id
+FOR UPDATE;
+
+-- name: DescontarLote :exec
+UPDATE bonos SET monto_disponible = monto_disponible - @monto WHERE id = @id;
+
+-- name: RegistrarUsoBono :exec
+INSERT INTO bono_usos (pedido_proveedor_id, bono_id, monto) VALUES (@pedido_proveedor_id, @bono_id, @monto);
+
+-- Usos aún no devueltos de un subpedido. Se devuelve primero a los lotes que vencen más tarde.
+-- name: UsosPendientes :many
+SELECT u.id, u.bono_id, (u.monto - u.devuelto)::bigint AS pendiente
+FROM bono_usos u
+JOIN bonos b ON b.id = u.bono_id
+WHERE u.pedido_proveedor_id = @pedido_proveedor_id AND u.monto > u.devuelto
+ORDER BY b.vence_en DESC NULLS FIRST, u.id DESC
+FOR UPDATE OF u, b;
+
+-- name: MarcarUsoDevuelto :exec
+UPDATE bono_usos SET devuelto = devuelto + @monto WHERE id = @id;
+
+-- Un bono que vuelve ya vencido recibe 7 días más (docs/bonos.md).
+-- name: ReintegrarLote :exec
+UPDATE bonos
+SET monto_disponible = monto_disponible + @monto,
+    vence_en = CASE WHEN vence_en IS NOT NULL AND vence_en <= now() THEN now() + interval '7 days' ELSE vence_en END
+WHERE id = @id;
+
+-- name: CrearBono :one
+INSERT INTO bonos (proveedor_id, cliente_id, pedido_proveedor_id, regla_bono_id, monto_inicial, monto_disponible, vence_en)
+VALUES (@proveedor_id, @cliente_id, sqlc.narg('pedido_proveedor_id'), sqlc.narg('regla_bono_id'), @monto, @monto, sqlc.narg('vence_en'))
+RETURNING id;
+
+-- name: RegistrarMovimientoBilletera :exec
+INSERT INTO movimientos_billetera (proveedor_id, cliente_id, tipo, monto, bono_id, pedido_proveedor_id, usuario_id, nota)
+VALUES (@proveedor_id, @cliente_id, @tipo, @monto, sqlc.narg('bono_id'), sqlc.narg('pedido_proveedor_id'),
+        sqlc.narg('usuario_id'), sqlc.narg('nota'));
+
+-- Saldo por distribuidora de una ferretería. Con proveedor_id, solo esa.
+-- name: SaldosCliente :many
+SELECT pr.id AS proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       coalesce(sum(b.monto_disponible) FILTER (WHERE b.vence_en IS NULL OR b.vence_en > now()), 0)::bigint AS saldo,
+       coalesce(sum(b.monto_disponible) FILTER (WHERE b.vence_en > now() AND b.vence_en <= now() + interval '15 days'), 0)::bigint AS por_vencer,
+       min(b.vence_en) FILTER (WHERE b.monto_disponible > 0 AND b.vence_en > now())::timestamptz AS proximo_vencimiento
+FROM bonos b
+JOIN proveedores pr ON pr.id = b.proveedor_id
+WHERE b.cliente_id = @cliente_id
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR b.proveedor_id = sqlc.narg('proveedor_id'))
+GROUP BY pr.id, pr.slug, pr.nombre
+ORDER BY pr.nombre;
+
+-- Bonos que la ferretería ganará cuando le entreguen sus pedidos abiertos.
+-- El estimado solo usa precios que la ferretería puede ver (acordado, o el
+-- estándar si la distribuidora no oculta sus precios).
+-- name: BonosPendientesCliente :many
+SELECT pr.id AS proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       coalesce(sum(floor(coalesce(d.precio_acordado,
+                 CASE WHEN pr.visibilidad_precios <> 'oculto' THEN d.precio_estandar END) * d.cantidad * d.bono_bp / 10000.0)), 0)::bigint AS estimado,
+       count(*) FILTER (WHERE d.precio_acordado IS NULL AND (pr.visibilidad_precios = 'oculto' OR d.precio_estandar IS NULL)) AS sin_precio
+FROM detalle_pedido d
+JOIN pedidos_proveedor pp ON pp.id = d.pedido_proveedor_id
+JOIN pedidos p ON p.id = pp.pedido_id
+JOIN proveedores pr ON pr.id = pp.proveedor_id
+WHERE p.cliente_id = @cliente_id AND d.bono_bp IS NOT NULL
+  AND pp.estado IN ('pendiente', 'en_negociacion', 'confirmado')
+GROUP BY pr.id, pr.slug, pr.nombre;
+
+-- name: MovimientosBilletera :many
+SELECT m.id, m.tipo, m.monto, m.nota, m.creado_en, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       pp.pedido_id, m.pedido_proveedor_id, b.vence_en
+FROM movimientos_billetera m
+JOIN proveedores pr ON pr.id = m.proveedor_id
+LEFT JOIN pedidos_proveedor pp ON pp.id = m.pedido_proveedor_id
+LEFT JOIN bonos b ON b.id = m.bono_id
+WHERE m.cliente_id = @cliente_id
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR m.proveedor_id = sqlc.narg('proveedor_id'))
+ORDER BY m.creado_en DESC, m.id DESC
+LIMIT @limite OFFSET @desplazamiento;
+
+-- name: ClienteEsDeProveedor :one
+SELECT EXISTS (SELECT 1 FROM proveedor_clientes WHERE proveedor_id = @proveedor_id AND cliente_id = @cliente_id);
+
+-- Productos visibles en la tienda con lo necesario para saber qué reglas les aplican.
+-- name: ProductosParaBono :many
+SELECT p.id, p.proveedor_id, p.categoria_id, c.padre_id
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+LEFT JOIN categorias c ON c.id = p.categoria_id
+WHERE p.id = ANY(@ids::bigint[]) AND p.activo AND p.bloqueado_en IS NULL;
+
+-- ---------------------------------------------------------------------------
+-- Vencimiento y reporte (fase 5)
+-- ---------------------------------------------------------------------------
+
+-- Lotes vencidos que aún tienen saldo. SKIP LOCKED: si otra instancia o un
+-- pedido los tiene bloqueados, se procesan en la siguiente vuelta.
+-- name: LotesPorVencer :many
+SELECT id FROM bonos
+WHERE monto_disponible > 0 AND vence_en <= now()
+ORDER BY vence_en, id
+LIMIT @limite
+FOR UPDATE SKIP LOCKED;
+
+-- Deja en 0 un lote vencido y devuelve cuánto venció (0 filas si no corresponde).
+-- name: VencerLote :one
+WITH v AS (
+    SELECT l.id AS lote_id, l.monto_disponible FROM bonos l
+    WHERE l.id = @id AND l.monto_disponible > 0 AND l.vence_en <= now()
+    FOR UPDATE
+)
+UPDATE bonos b SET monto_disponible = 0
+FROM v WHERE b.id = v.lote_id
+RETURNING b.proveedor_id, b.cliente_id, v.monto_disponible::bigint AS vencido;
+
+-- Movimientos de la billetera por tipo en un rango. Con proveedor_id, solo esa distribuidora.
+-- name: ReporteMovimientosBonos :many
+SELECT tipo, coalesce(sum(monto), 0)::bigint AS total, count(*) AS cantidad
+FROM movimientos_billetera
+WHERE creado_en >= @desde AND creado_en < @hasta
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id'))
+GROUP BY tipo;
+
+-- Lo que la distribuidora debe hoy a sus clientes en bonos.
+-- name: ReporteSaldosBonos :one
+SELECT coalesce(sum(monto_disponible) FILTER (WHERE vence_en IS NULL OR vence_en > now()), 0)::bigint AS saldo,
+       coalesce(sum(monto_disponible) FILTER (WHERE vence_en > now() AND vence_en <= now() + interval '15 days'), 0)::bigint AS por_vencer,
+       count(DISTINCT cliente_id) FILTER (WHERE monto_disponible > 0 AND (vence_en IS NULL OR vence_en > now())) AS clientes
+FROM bonos
+WHERE sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id');
+
+-- Saldo reservado en pedidos que aún no se confirman.
+-- name: ReporteReservadoBonos :one
+SELECT coalesce(sum(bono_usado), 0)::bigint AS reservado
+FROM pedidos_proveedor
+WHERE bono_aplicado IS NULL AND bono_usado > 0 AND estado IN ('pendiente', 'en_negociacion')
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id'));
+
+-- Clientes con más saldo.
+-- name: ReporteClientesBonos :many
+SELECT c.id, c.razon_social, pr.nombre AS proveedor_nombre,
+       sum(b.monto_disponible)::bigint AS saldo,
+       min(b.vence_en)::timestamptz AS proximo_vencimiento
+FROM bonos b
+JOIN clientes c ON c.id = b.cliente_id
+JOIN proveedores pr ON pr.id = b.proveedor_id
+WHERE b.monto_disponible > 0 AND (b.vence_en IS NULL OR b.vence_en > now())
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR b.proveedor_id = sqlc.narg('proveedor_id'))
+GROUP BY c.id, c.razon_social, pr.id, pr.nombre
+ORDER BY saldo DESC, c.id
+LIMIT @limite;
+
+-- ---------------------------------------------------------------------------
+-- Visibilidad en la tienda (fase 4)
+-- ---------------------------------------------------------------------------
+
+-- Productos visibles con bono vigente hoy: primero los que tienen regla propia,
+-- luego por porcentaje.
+-- name: ProductosConBono :many
+SELECT p.id
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+LEFT JOIN categorias c ON c.id = p.categoria_id
+JOIN reglas_bono r ON r.proveedor_id = p.proveedor_id AND r.activa
+     AND r.vigente_desde <= (now() AT TIME ZONE 'America/Bogota')::date
+     AND (r.vigente_hasta IS NULL OR r.vigente_hasta >= (now() AT TIME ZONE 'America/Bogota')::date)
+     AND (r.alcance = 'catalogo'
+          OR (r.alcance = 'producto' AND r.producto_id = p.id)
+          OR (r.alcance = 'categoria' AND (r.categoria_id = p.categoria_id OR r.categoria_id = c.padre_id)))
+WHERE p.activo AND p.bloqueado_en IS NULL
+GROUP BY p.id
+ORDER BY bool_or(r.alcance = 'producto') DESC, max(r.porcentaje_bp) DESC, p.id DESC
+LIMIT @limite;

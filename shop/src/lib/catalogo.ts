@@ -48,6 +48,14 @@ export async function listarCatalogo(f: FiltroCatalogo): Promise<PaginaCatalogo>
   );
 }
 
+// Productos con bono vigente, para la fila de la portada.
+export async function productosConBono(limite = 12): Promise<ProductoCatalogo[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("catalogo");
+  return llamar(api.GET("/catalogo/con-bono", { params: { query: { limite } } }));
+}
+
 // null si el producto no existe o no está visible.
 export async function obtenerProducto(proveedor: string, producto: string): Promise<FichaCatalogo | null> {
   "use cache";

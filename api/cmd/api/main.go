@@ -99,6 +99,9 @@ func run() error {
 		MaxHeaderBytes:    64 << 10, // 64 KiB: suficiente para cookies y cabeceras normales
 	}
 
+	// Registra los bonos vencidos al arrancar y cada hora (docs/bonos.md).
+	bonos.IniciarVencimiento(ctx, pool, logger)
+
 	serveErr := make(chan error, 1)
 	go func() {
 		logger.Info("servidor escuchando", "addr", srv.Addr, "env", cfg.Env)

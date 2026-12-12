@@ -6,7 +6,7 @@ import { beneficios } from "@/components/FranjaBeneficios";
 import { SegunSesion } from "@/components/SegunSesion";
 import { TituloFila } from "@/components/TituloFila";
 import { GrillaProductos } from "@/features/catalogo/GrillaProductos";
-import { listarCatalogo, type ProductoCatalogo } from "@/lib/catalogo";
+import { listarCatalogo, productosConBono, type ProductoCatalogo } from "@/lib/catalogo";
 import { obtenerCategorias, principales } from "@/lib/categorias";
 
 // Cómo funciona, en tres pasos (tarjetas bajo el banner).
@@ -20,8 +20,9 @@ const pasos: { icono: LucideIcon; titulo: string; texto: string }[] = [
 const maxFilasCategoria = 4;
 
 export default async function InicioPage() {
-  const [recientes, filasCategoria, marcas] = await Promise.all([
+  const [recientes, conBono, filasCategoria, marcas] = await Promise.all([
     productos({ orden: "recientes", porPagina: 14 }),
+    productosConBonoSeguro(),
     filasPorCategoria(),
     marcasPopulares(),
   ]);
@@ -113,6 +114,13 @@ export default async function InicioPage() {
         </section>
       )}
 
+      {conBono.length > 0 && (
+        <section>
+          <TituloFila titulo="Productos con bono para tu próxima compra" />
+          <GrillaProductos productos={conBono} fila etiqueta="Productos con bono" />
+        </section>
+      )}
+
       {filasCategoria.slice(0, 1).map((f) => (
         <FilaCategoria key={f.slug} {...f} />
       ))}
@@ -189,6 +197,15 @@ async function productos(f: Parameters<typeof listarCatalogo>[0]): Promise<Produ
     return (await listarCatalogo(f)).items;
   } catch (e) {
     console.error("No se pudieron cargar productos de la portada", e);
+    return [];
+  }
+}
+
+async function productosConBonoSeguro(): Promise<ProductoCatalogo[]> {
+  try {
+    return await productosConBono(14);
+  } catch (e) {
+    console.error("No se pudieron cargar los productos con bono", e);
     return [];
   }
 }

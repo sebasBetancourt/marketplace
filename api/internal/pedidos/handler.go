@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
 )
@@ -53,7 +54,10 @@ func (h *Handler) Routes(r chi.Router) {
 
 func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err error) {
 	var noDisp *NoDisponiblesError
+	var sinSaldo *bonos.SaldoInsuficienteError
 	switch {
+	case errors.As(err, &sinSaldo):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "saldo_insuficiente", sinSaldo.Error())
 	case errors.As(err, &noDisp):
 		httpx.WriteJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{
 			"code":      "productos_no_disponibles",
@@ -113,6 +117,11 @@ func entero(v string, defecto, minimo, maximo int32) int32 {
 type crearRequest struct {
 	DireccionEntrega string `json:"direccion_entrega"`
 	Notas            string `json:"notas"`
+	// Saldo de la billetera que se usa con cada distribuidora (por slug).
+	Bonos []struct {
+		Proveedor string `json:"proveedor"`
+		Monto     int64  `json:"monto"`
+	} `json:"bonos"`
 }
 
 func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +134,11 @@ func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
 		return
 	}
-	id, err := h.svc.Crear(r.Context(), s, req.DireccionEntrega, req.Notas, auth.MetaDe(r))
+	usos := make([]UsoBono, len(req.Bonos))
+	for i, b := range req.Bonos {
+		usos[i] = UsoBono{Proveedor: b.Proveedor, Monto: b.Monto}
+	}
+	id, err := h.svc.Crear(r.Context(), s, req.DireccionEntrega, req.Notas, usos, auth.MetaDe(r))
 	if err != nil {
 		h.responderError(w, r, err)
 		return

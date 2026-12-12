@@ -98,6 +98,7 @@ func New(d Deps) http.Handler {
 		}
 		if d.Bonos != nil {
 			r.Route("/bonos", d.Bonos.Routes)
+			r.Route("/billetera", d.Bonos.RoutesBilletera)
 		}
 		if d.Archivos != nil {
 			r.Get("/archivos/{nombre}", d.Archivos.Servir)

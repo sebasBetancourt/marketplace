@@ -703,6 +703,7 @@ type PedidoProveedor struct {
 	BonoUsado     int64
 	BonoAplicado  pgtype.Int8
 	BonoGanado    pgtype.Int8
+	BonoEvaluado  bool
 }
 
 type Producto struct {

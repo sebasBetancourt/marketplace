@@ -34,6 +34,9 @@ export async function Header() {
             <Link href="/mis-pedidos" className="hover:text-marca">
               Mis pedidos
             </Link>
+            <Link href="/billetera" className="hover:text-marca">
+              Mi billetera
+            </Link>
           </nav>
           <p className="mx-auto truncate text-center md:mx-0">
             <SegunSesion

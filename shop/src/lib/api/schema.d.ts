@@ -745,6 +745,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalogo/con-bono": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Productos con bono vigente (fila de la portada; cacheable)
+         * @description Primero los que tienen una regla propia, luego por porcentaje.
+         */
+        get: operations["catalogoConBono"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/carrito": {
         parameters: {
             query?: never;
@@ -822,8 +842,10 @@ export interface paths {
         put?: never;
         /**
          * Enviar el carrito como pedido (ferretería; permiso pedidos:crear)
-         * @description Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy y vacía el carrito,
-         *     todo en una transacción. 409 productos_no_disponibles trae los ids que hay que quitar del carrito.
+         * @description Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy, congela la regla de
+         *     bono de cada línea, separa el saldo de bonos elegido y vacía el carrito, todo en una transacción.
+         *     409 productos_no_disponibles trae los ids que hay que quitar del carrito. 422 saldo_insuficiente si el saldo
+         *     con una distribuidora no alcanza.
          */
         post: operations["crearPedido"];
         delete?: never;
@@ -1272,6 +1294,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bonos/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Escalones de bono vigentes de varios productos (público)
+         * @description Para cada producto con bono, la escalera "desde N unidades, X %" ya resuelta con la precedencia de reglas.
+         *     La tienda toma el último escalón alcanzado y el siguiente. Los productos sin bono no aparecen.
+         */
+        get: operations["escalonesBono"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bonos/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Billetera de un cliente (permiso bonos:ver)
+         * @description La distribuidora ve solo la billetera de sus clientes con ella; el superadmin, la de todas.
+         */
+        get: operations["billeteraCliente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bonos/reporte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reporte de bonos (permiso bonos:ver)
+         * @description Emitido, usado (neto de devoluciones), vencido y ajustes en el periodo; saldo, por vencer y reservado hoy;
+         *     y los 10 clientes con más saldo. Fechas de Colombia, inclusive. Por defecto, el mes en curso. Máximo un año.
+         */
+        get: operations["reporteBonos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bonos/clientes/{id}/ajustes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sumar o restar saldo a mano (permiso bonos:administrar; solo la distribuidora) */
+        post: operations["ajustarBilletera"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billetera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mi billetera (ferretería; permiso pedidos:crear) */
+        get: operations["miBilletera"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billetera/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historial de mi billetera (ferretería) */
+        get: operations["misMovimientosBilletera"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1437,6 +1576,8 @@ export interface components {
             };
             proveedor: components["schemas"]["ProveedorCatalogo"];
             precio: components["schemas"]["PrecioCatalogo"];
+            /** @description Escalones de bono vigentes hoy, de menor a mayor cantidad. Vacío si no tiene bono. */
+            bono: components["schemas"]["EscalonBono"][];
             /** @description Primera foto, ruta de la API (/archivos/…) */
             imagen_url?: string | null;
         };
@@ -1508,8 +1649,11 @@ export interface components {
             /** @description true si es el precio acordado con la distribuidora */
             acordado: boolean;
             iva_pct: number;
+            /** @description Bono congelado al enviar (puntos básicos). null = no gana bono */
+            bono_bp: number | null;
         };
         SubpedidoCliente: components["schemas"]["SubpedidoResumen"] & {
+            bono: components["schemas"]["BonoSubpedido"];
             motivo_estado: string | null;
             /** Format: date-time */
             actualizado_en: string;
@@ -1586,6 +1730,7 @@ export interface components {
             /** Format: int64 */
             precio_acordado: number | null;
             iva_pct: number;
+            bono_bp: number | null;
             stock: number;
             stock_insuficiente: boolean;
         };
@@ -1617,6 +1762,31 @@ export interface components {
             eventos: components["schemas"]["EventoPedido"][];
             transiciones: components["schemas"]["EstadoPedido"][];
             precios_editables: boolean;
+            bono: components["schemas"]["BonoSubpedido"];
+        };
+        BonoSubpedido: {
+            /**
+             * Format: int64
+             * @description Saldo separado de la billetera al enviar
+             */
+            usado: number;
+            /**
+             * Format: int64
+             * @description Descuento aplicado al confirmar (antes del IVA)
+             */
+            aplicado: number | null;
+            /**
+             * Format: int64
+             * @description Bono abonado al entregar
+             */
+            ganado: number | null;
+            /**
+             * Format: int64
+             * @description Bono a ganar con los precios visibles. null si falta algún precio
+             */
+            estimado: number | null;
+            /** @description Líneas que ganan bono */
+            lineas: number;
         };
         /**
          * @description pedido: le envió un pedido a la distribuidora; manual: la distribuidora la registró
@@ -1818,6 +1988,111 @@ export interface components {
             creado_en: string;
             /** Format: date-time */
             actualizado_en: string;
+        };
+        EscalonBono: {
+            cantidad_minima: number;
+            porcentaje_bp: number;
+            vence_dias: number | null;
+        };
+        SaldoBilletera: {
+            proveedor_slug: string;
+            proveedor_nombre: string;
+            /** Format: int64 */
+            saldo: number;
+            /**
+             * Format: int64
+             * @description Vence en los próximos 15 días
+             */
+            por_vencer: number;
+            /** Format: date-time */
+            proximo_vencimiento: string | null;
+            /**
+             * Format: int64
+             * @description Bono a ganar cuando le entreguen sus pedidos abiertos
+             */
+            pendiente: number;
+            /** @description Líneas con bono sin precio visible aún */
+            pendiente_sin_precio: number;
+        };
+        /** @enum {string} */
+        TipoMovimientoBilletera: "abono" | "uso" | "devolucion" | "vencimiento" | "ajuste";
+        MovimientoBilletera: {
+            /** Format: int64 */
+            id: number;
+            tipo: components["schemas"]["TipoMovimientoBilletera"];
+            /**
+             * Format: int64
+             * @description Cambio en el saldo (+/−)
+             */
+            monto: number;
+            nota: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            proveedor_slug: string;
+            proveedor_nombre: string;
+            /** Format: int64 */
+            pedido_id: number | null;
+            /** Format: int64 */
+            subpedido_id: number | null;
+            /** Format: date-time */
+            vence_en: string | null;
+        };
+        ReporteBonos: {
+            /** Format: date */
+            desde: string;
+            /** Format: date */
+            hasta: string;
+            /**
+             * Format: int64
+             * @description Bonos ganados en el periodo
+             */
+            emitido: number;
+            /** @description Cantidad de bonos ganados */
+            bonos: number;
+            /**
+             * Format: int64
+             * @description Usado en pedidos, neto de devoluciones
+             */
+            usado: number;
+            /** Format: int64 */
+            vencido: number;
+            /**
+             * Format: int64
+             * @description Neto de ajustes manuales (+/−)
+             */
+            ajustes: number;
+            /**
+             * Format: int64
+             * @description Hoy: lo que se debe a los clientes en bonos
+             */
+            saldo: number;
+            /**
+             * Format: int64
+             * @description Hoy: vence en los próximos 15 días
+             */
+            por_vencer: number;
+            /**
+             * Format: int64
+             * @description Hoy: separado en pedidos sin confirmar
+             */
+            reservado: number;
+            clientes_con_saldo: number;
+            clientes: {
+                /** Format: int64 */
+                id: number;
+                razon_social: string;
+                proveedor_nombre: string;
+                /** Format: int64 */
+                saldo: number;
+                /** Format: date-time */
+                proximo_vencimiento: string | null;
+            }[];
+        };
+        BilleteraPanel: {
+            saldos: components["schemas"]["SaldoBilletera"][];
+            movimientos: components["schemas"]["MovimientoBilletera"][];
+            pagina: number;
+            por_pagina: number;
         };
         Categoria: {
             /** Format: int64 */
@@ -3294,6 +3569,28 @@ export interface operations {
             400: components["responses"]["Error"];
         };
     };
+    catalogoConBono: {
+        parameters: {
+            query?: {
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductoCatalogo"][];
+                };
+            };
+        };
+    };
     verCarrito: {
         parameters: {
             query?: never;
@@ -3422,6 +3719,13 @@ export interface operations {
                 "application/json": {
                     direccion_entrega: string;
                     notas?: string;
+                    /** @description Saldo de la billetera que se usa con cada distribuidora del pedido. Se descuenta al confirmar. */
+                    bonos?: {
+                        /** @description Slug de la distribuidora */
+                        proveedor: string;
+                        /** Format: int64 */
+                        monto: number;
+                    }[];
                 };
             };
         };
@@ -4202,6 +4506,172 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    escalonesBono: {
+        parameters: {
+            query: {
+                /** @description Ids separados por coma (máximo 200) */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        productos: {
+                            [key: string]: components["schemas"]["EscalonBono"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    billeteraCliente: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BilleteraPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    reporteBonos: {
+        parameters: {
+            query?: {
+                desde?: string;
+                hasta?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporteBonos"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    ajustarBilletera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description Positivo suma, negativo resta
+                     */
+                    monto: number;
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Billetera actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BilleteraPanel"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    miBilletera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        saldos: components["schemas"]["SaldoBilletera"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    misMovimientosBilletera: {
+        parameters: {
+            query?: {
+                pagina?: number;
+                por_pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        movimientos: components["schemas"]["MovimientoBilletera"][];
+                        pagina: number;
+                        por_pagina: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
         };
     };
 }

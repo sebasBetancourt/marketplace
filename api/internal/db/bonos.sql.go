@@ -56,6 +56,150 @@ func (q *Queries) ActualizarReglaBono(ctx context.Context, arg ActualizarReglaBo
 	return result.RowsAffected(), nil
 }
 
+const aplicarBonoSubpedido = `-- name: AplicarBonoSubpedido :exec
+UPDATE pedidos_proveedor SET bono_aplicado = $1 WHERE id = $2
+`
+
+type AplicarBonoSubpedidoParams struct {
+	BonoAplicado pgtype.Int8
+	ID           int64
+}
+
+func (q *Queries) AplicarBonoSubpedido(ctx context.Context, arg AplicarBonoSubpedidoParams) error {
+	_, err := q.db.Exec(ctx, aplicarBonoSubpedido, arg.BonoAplicado, arg.ID)
+	return err
+}
+
+const bonosPendientesCliente = `-- name: BonosPendientesCliente :many
+SELECT pr.id AS proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       coalesce(sum(floor(coalesce(d.precio_acordado,
+                 CASE WHEN pr.visibilidad_precios <> 'oculto' THEN d.precio_estandar END) * d.cantidad * d.bono_bp / 10000.0)), 0)::bigint AS estimado,
+       count(*) FILTER (WHERE d.precio_acordado IS NULL AND (pr.visibilidad_precios = 'oculto' OR d.precio_estandar IS NULL)) AS sin_precio
+FROM detalle_pedido d
+JOIN pedidos_proveedor pp ON pp.id = d.pedido_proveedor_id
+JOIN pedidos p ON p.id = pp.pedido_id
+JOIN proveedores pr ON pr.id = pp.proveedor_id
+WHERE p.cliente_id = $1 AND d.bono_bp IS NOT NULL
+  AND pp.estado IN ('pendiente', 'en_negociacion', 'confirmado')
+GROUP BY pr.id, pr.slug, pr.nombre
+`
+
+type BonosPendientesClienteRow struct {
+	ProveedorID     int64
+	ProveedorSlug   string
+	ProveedorNombre string
+	Estimado        int64
+	SinPrecio       int64
+}
+
+// Bonos que la ferretería ganará cuando le entreguen sus pedidos abiertos.
+// El estimado solo usa precios que la ferretería puede ver (acordado, o el
+// estándar si la distribuidora no oculta sus precios).
+func (q *Queries) BonosPendientesCliente(ctx context.Context, clienteID int64) ([]BonosPendientesClienteRow, error) {
+	rows, err := q.db.Query(ctx, bonosPendientesCliente, clienteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BonosPendientesClienteRow{}
+	for rows.Next() {
+		var i BonosPendientesClienteRow
+		if err := rows.Scan(
+			&i.ProveedorID,
+			&i.ProveedorSlug,
+			&i.ProveedorNombre,
+			&i.Estimado,
+			&i.SinPrecio,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const categoriasDeProductos = `-- name: CategoriasDeProductos :many
+SELECT p.id, p.categoria_id, c.padre_id
+FROM productos p
+LEFT JOIN categorias c ON c.id = p.categoria_id
+WHERE p.id = ANY($1::bigint[])
+`
+
+type CategoriasDeProductosRow struct {
+	ID          int64
+	CategoriaID pgtype.Int8
+	PadreID     pgtype.Int8
+}
+
+// Categoría y categoría padre de varios productos (para reglas por categoría).
+func (q *Queries) CategoriasDeProductos(ctx context.Context, ids []int64) ([]CategoriasDeProductosRow, error) {
+	rows, err := q.db.Query(ctx, categoriasDeProductos, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CategoriasDeProductosRow{}
+	for rows.Next() {
+		var i CategoriasDeProductosRow
+		if err := rows.Scan(&i.ID, &i.CategoriaID, &i.PadreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const clienteEsDeProveedor = `-- name: ClienteEsDeProveedor :one
+SELECT EXISTS (SELECT 1 FROM proveedor_clientes WHERE proveedor_id = $1 AND cliente_id = $2)
+`
+
+type ClienteEsDeProveedorParams struct {
+	ProveedorID int64
+	ClienteID   int64
+}
+
+func (q *Queries) ClienteEsDeProveedor(ctx context.Context, arg ClienteEsDeProveedorParams) (bool, error) {
+	row := q.db.QueryRow(ctx, clienteEsDeProveedor, arg.ProveedorID, arg.ClienteID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const crearBono = `-- name: CrearBono :one
+INSERT INTO bonos (proveedor_id, cliente_id, pedido_proveedor_id, regla_bono_id, monto_inicial, monto_disponible, vence_en)
+VALUES ($1, $2, $3, $4, $5, $5, $6)
+RETURNING id
+`
+
+type CrearBonoParams struct {
+	ProveedorID       int64
+	ClienteID         int64
+	PedidoProveedorID pgtype.Int8
+	ReglaBonoID       pgtype.Int8
+	Monto             int64
+	VenceEn           pgtype.Timestamptz
+}
+
+func (q *Queries) CrearBono(ctx context.Context, arg CrearBonoParams) (int64, error) {
+	row := q.db.QueryRow(ctx, crearBono,
+		arg.ProveedorID,
+		arg.ClienteID,
+		arg.PedidoProveedorID,
+		arg.ReglaBonoID,
+		arg.Monto,
+		arg.VenceEn,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const crearReglaBono = `-- name: CrearReglaBono :one
 INSERT INTO reglas_bono (proveedor_id, nombre, alcance, producto_id, categoria_id, cantidad_minima,
                          porcentaje_bp, vigente_desde, vigente_hasta, vence_dias, activa, creado_por)
@@ -97,6 +241,95 @@ func (q *Queries) CrearReglaBono(ctx context.Context, arg CrearReglaBonoParams) 
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const descontarLote = `-- name: DescontarLote :exec
+UPDATE bonos SET monto_disponible = monto_disponible - $1 WHERE id = $2
+`
+
+type DescontarLoteParams struct {
+	Monto int64
+	ID    int64
+}
+
+func (q *Queries) DescontarLote(ctx context.Context, arg DescontarLoteParams) error {
+	_, err := q.db.Exec(ctx, descontarLote, arg.Monto, arg.ID)
+	return err
+}
+
+const detallesParaBono = `-- name: DetallesParaBono :many
+SELECT id, producto_id, cantidad, coalesce(precio_acordado, precio_estandar, 0)::bigint AS precio,
+       bono_regla_id, bono_bp
+FROM detalle_pedido
+WHERE pedido_proveedor_id = $1
+ORDER BY id
+`
+
+type DetallesParaBonoRow struct {
+	ID          int64
+	ProductoID  int64
+	Cantidad    int32
+	Precio      int64
+	BonoReglaID pgtype.Int8
+	BonoBp      pgtype.Int4
+}
+
+// Líneas de un subpedido para calcular el bono al entregar.
+func (q *Queries) DetallesParaBono(ctx context.Context, pedidoProveedorID int64) ([]DetallesParaBonoRow, error) {
+	rows, err := q.db.Query(ctx, detallesParaBono, pedidoProveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DetallesParaBonoRow{}
+	for rows.Next() {
+		var i DetallesParaBonoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductoID,
+			&i.Cantidad,
+			&i.Precio,
+			&i.BonoReglaID,
+			&i.BonoBp,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const fijarBonoDetalle = `-- name: FijarBonoDetalle :exec
+UPDATE detalle_pedido SET bono_regla_id = $1, bono_bp = $2
+WHERE id = $3
+`
+
+type FijarBonoDetalleParams struct {
+	BonoReglaID pgtype.Int8
+	BonoBp      pgtype.Int4
+	ID          int64
+}
+
+func (q *Queries) FijarBonoDetalle(ctx context.Context, arg FijarBonoDetalleParams) error {
+	_, err := q.db.Exec(ctx, fijarBonoDetalle, arg.BonoReglaID, arg.BonoBp, arg.ID)
+	return err
+}
+
+const ganarBonoSubpedido = `-- name: GanarBonoSubpedido :exec
+UPDATE pedidos_proveedor SET bono_ganado = $1 WHERE id = $2
+`
+
+type GanarBonoSubpedidoParams struct {
+	BonoGanado pgtype.Int8
+	ID         int64
+}
+
+func (q *Queries) GanarBonoSubpedido(ctx context.Context, arg GanarBonoSubpedidoParams) error {
+	_, err := q.db.Exec(ctx, ganarBonoSubpedido, arg.BonoGanado, arg.ID)
+	return err
 }
 
 const listarReglasBono = `-- name: ListarReglasBono :many
@@ -176,6 +409,191 @@ func (q *Queries) ListarReglasBono(ctx context.Context, arg ListarReglasBonoPara
 			&i.CreadoEn,
 			&i.ActualizadoEn,
 			&i.Vigente,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lotesParaUsar = `-- name: LotesParaUsar :many
+
+SELECT id, monto_disponible
+FROM bonos
+WHERE proveedor_id = $1 AND cliente_id = $2 AND monto_disponible > 0
+  AND (vence_en IS NULL OR vence_en > now())
+ORDER BY vence_en NULLS LAST, id
+FOR UPDATE
+`
+
+type LotesParaUsarParams struct {
+	ProveedorID int64
+	ClienteID   int64
+}
+
+type LotesParaUsarRow struct {
+	ID              int64
+	MontoDisponible int64
+}
+
+// ---------------------------------------------------------------------------
+// Billetera
+// ---------------------------------------------------------------------------
+// Lotes con saldo, primero los que vencen antes. Se bloquean para que dos
+// pedidos simultáneos no gasten el mismo saldo.
+func (q *Queries) LotesParaUsar(ctx context.Context, arg LotesParaUsarParams) ([]LotesParaUsarRow, error) {
+	rows, err := q.db.Query(ctx, lotesParaUsar, arg.ProveedorID, arg.ClienteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LotesParaUsarRow{}
+	for rows.Next() {
+		var i LotesParaUsarRow
+		if err := rows.Scan(&i.ID, &i.MontoDisponible); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lotesPorVencer = `-- name: LotesPorVencer :many
+
+SELECT id FROM bonos
+WHERE monto_disponible > 0 AND vence_en <= now()
+ORDER BY vence_en, id
+LIMIT $1
+FOR UPDATE SKIP LOCKED
+`
+
+// ---------------------------------------------------------------------------
+// Vencimiento y reporte (fase 5)
+// ---------------------------------------------------------------------------
+// Lotes vencidos que aún tienen saldo. SKIP LOCKED: si otra instancia o un
+// pedido los tiene bloqueados, se procesan en la siguiente vuelta.
+func (q *Queries) LotesPorVencer(ctx context.Context, limite int32) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lotesPorVencer, limite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const marcarBonoEvaluado = `-- name: MarcarBonoEvaluado :exec
+UPDATE pedidos_proveedor SET bono_evaluado = true WHERE id = $1
+`
+
+func (q *Queries) MarcarBonoEvaluado(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, marcarBonoEvaluado, id)
+	return err
+}
+
+const marcarBonoUsado = `-- name: MarcarBonoUsado :exec
+UPDATE pedidos_proveedor SET bono_usado = $1, bono_evaluado = true WHERE id = $2
+`
+
+type MarcarBonoUsadoParams struct {
+	BonoUsado int64
+	ID        int64
+}
+
+func (q *Queries) MarcarBonoUsado(ctx context.Context, arg MarcarBonoUsadoParams) error {
+	_, err := q.db.Exec(ctx, marcarBonoUsado, arg.BonoUsado, arg.ID)
+	return err
+}
+
+const marcarUsoDevuelto = `-- name: MarcarUsoDevuelto :exec
+UPDATE bono_usos SET devuelto = devuelto + $1 WHERE id = $2
+`
+
+type MarcarUsoDevueltoParams struct {
+	Monto int64
+	ID    int64
+}
+
+func (q *Queries) MarcarUsoDevuelto(ctx context.Context, arg MarcarUsoDevueltoParams) error {
+	_, err := q.db.Exec(ctx, marcarUsoDevuelto, arg.Monto, arg.ID)
+	return err
+}
+
+const movimientosBilletera = `-- name: MovimientosBilletera :many
+SELECT m.id, m.tipo, m.monto, m.nota, m.creado_en, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       pp.pedido_id, m.pedido_proveedor_id, b.vence_en
+FROM movimientos_billetera m
+JOIN proveedores pr ON pr.id = m.proveedor_id
+LEFT JOIN pedidos_proveedor pp ON pp.id = m.pedido_proveedor_id
+LEFT JOIN bonos b ON b.id = m.bono_id
+WHERE m.cliente_id = $1
+  AND ($2::bigint IS NULL OR m.proveedor_id = $2)
+ORDER BY m.creado_en DESC, m.id DESC
+LIMIT $4 OFFSET $3
+`
+
+type MovimientosBilleteraParams struct {
+	ClienteID      int64
+	ProveedorID    pgtype.Int8
+	Desplazamiento int32
+	Limite         int32
+}
+
+type MovimientosBilleteraRow struct {
+	ID                int64
+	Tipo              TipoMovimientoBilletera
+	Monto             int64
+	Nota              pgtype.Text
+	CreadoEn          pgtype.Timestamptz
+	ProveedorSlug     string
+	ProveedorNombre   string
+	PedidoID          pgtype.Int8
+	PedidoProveedorID pgtype.Int8
+	VenceEn           pgtype.Timestamptz
+}
+
+func (q *Queries) MovimientosBilletera(ctx context.Context, arg MovimientosBilleteraParams) ([]MovimientosBilleteraRow, error) {
+	rows, err := q.db.Query(ctx, movimientosBilletera,
+		arg.ClienteID,
+		arg.ProveedorID,
+		arg.Desplazamiento,
+		arg.Limite,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MovimientosBilleteraRow{}
+	for rows.Next() {
+		var i MovimientosBilleteraRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Tipo,
+			&i.Monto,
+			&i.Nota,
+			&i.CreadoEn,
+			&i.ProveedorSlug,
+			&i.ProveedorNombre,
+			&i.PedidoID,
+			&i.PedidoProveedorID,
+			&i.VenceEn,
 		); err != nil {
 			return nil, err
 		}
@@ -273,4 +691,504 @@ func (q *Queries) ProductoEsDeProveedor(ctx context.Context, arg ProductoEsDePro
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const productosConBono = `-- name: ProductosConBono :many
+
+SELECT p.id
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+LEFT JOIN categorias c ON c.id = p.categoria_id
+JOIN reglas_bono r ON r.proveedor_id = p.proveedor_id AND r.activa
+     AND r.vigente_desde <= (now() AT TIME ZONE 'America/Bogota')::date
+     AND (r.vigente_hasta IS NULL OR r.vigente_hasta >= (now() AT TIME ZONE 'America/Bogota')::date)
+     AND (r.alcance = 'catalogo'
+          OR (r.alcance = 'producto' AND r.producto_id = p.id)
+          OR (r.alcance = 'categoria' AND (r.categoria_id = p.categoria_id OR r.categoria_id = c.padre_id)))
+WHERE p.activo AND p.bloqueado_en IS NULL
+GROUP BY p.id
+ORDER BY bool_or(r.alcance = 'producto') DESC, max(r.porcentaje_bp) DESC, p.id DESC
+LIMIT $1
+`
+
+// ---------------------------------------------------------------------------
+// Visibilidad en la tienda (fase 4)
+// ---------------------------------------------------------------------------
+// Productos visibles con bono vigente hoy: primero los que tienen regla propia,
+// luego por porcentaje.
+func (q *Queries) ProductosConBono(ctx context.Context, limite int32) ([]int64, error) {
+	rows, err := q.db.Query(ctx, productosConBono, limite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const productosParaBono = `-- name: ProductosParaBono :many
+SELECT p.id, p.proveedor_id, p.categoria_id, c.padre_id
+FROM productos p
+JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+LEFT JOIN categorias c ON c.id = p.categoria_id
+WHERE p.id = ANY($1::bigint[]) AND p.activo AND p.bloqueado_en IS NULL
+`
+
+type ProductosParaBonoRow struct {
+	ID          int64
+	ProveedorID int64
+	CategoriaID pgtype.Int8
+	PadreID     pgtype.Int8
+}
+
+// Productos visibles en la tienda con lo necesario para saber qué reglas les aplican.
+func (q *Queries) ProductosParaBono(ctx context.Context, ids []int64) ([]ProductosParaBonoRow, error) {
+	rows, err := q.db.Query(ctx, productosParaBono, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProductosParaBonoRow{}
+	for rows.Next() {
+		var i ProductosParaBonoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProveedorID,
+			&i.CategoriaID,
+			&i.PadreID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const registrarMovimientoBilletera = `-- name: RegistrarMovimientoBilletera :exec
+INSERT INTO movimientos_billetera (proveedor_id, cliente_id, tipo, monto, bono_id, pedido_proveedor_id, usuario_id, nota)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8)
+`
+
+type RegistrarMovimientoBilleteraParams struct {
+	ProveedorID       int64
+	ClienteID         int64
+	Tipo              TipoMovimientoBilletera
+	Monto             int64
+	BonoID            pgtype.Int8
+	PedidoProveedorID pgtype.Int8
+	UsuarioID         pgtype.Int8
+	Nota              pgtype.Text
+}
+
+func (q *Queries) RegistrarMovimientoBilletera(ctx context.Context, arg RegistrarMovimientoBilleteraParams) error {
+	_, err := q.db.Exec(ctx, registrarMovimientoBilletera,
+		arg.ProveedorID,
+		arg.ClienteID,
+		arg.Tipo,
+		arg.Monto,
+		arg.BonoID,
+		arg.PedidoProveedorID,
+		arg.UsuarioID,
+		arg.Nota,
+	)
+	return err
+}
+
+const registrarUsoBono = `-- name: RegistrarUsoBono :exec
+INSERT INTO bono_usos (pedido_proveedor_id, bono_id, monto) VALUES ($1, $2, $3)
+`
+
+type RegistrarUsoBonoParams struct {
+	PedidoProveedorID int64
+	BonoID            int64
+	Monto             int64
+}
+
+func (q *Queries) RegistrarUsoBono(ctx context.Context, arg RegistrarUsoBonoParams) error {
+	_, err := q.db.Exec(ctx, registrarUsoBono, arg.PedidoProveedorID, arg.BonoID, arg.Monto)
+	return err
+}
+
+const reglasVigentesEn = `-- name: ReglasVigentesEn :many
+
+SELECT id, alcance, producto_id, categoria_id, cantidad_minima, porcentaje_bp, vence_dias, vigente_hasta
+FROM reglas_bono
+WHERE proveedor_id = $1 AND activa
+  AND vigente_desde <= $2::date AND (vigente_hasta IS NULL OR vigente_hasta >= $2::date)
+`
+
+type ReglasVigentesEnParams struct {
+	ProveedorID int64
+	Fecha       pgtype.Date
+}
+
+type ReglasVigentesEnRow struct {
+	ID             int64
+	Alcance        AlcanceBono
+	ProductoID     pgtype.Int8
+	CategoriaID    pgtype.Int8
+	CantidadMinima int32
+	PorcentajeBp   int32
+	VenceDias      pgtype.Int4
+	VigenteHasta   pgtype.Date
+}
+
+// ---------------------------------------------------------------------------
+// Cálculo del bono
+// ---------------------------------------------------------------------------
+// Reglas que daban bono en una fecha (en Colombia).
+func (q *Queries) ReglasVigentesEn(ctx context.Context, arg ReglasVigentesEnParams) ([]ReglasVigentesEnRow, error) {
+	rows, err := q.db.Query(ctx, reglasVigentesEn, arg.ProveedorID, arg.Fecha)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReglasVigentesEnRow{}
+	for rows.Next() {
+		var i ReglasVigentesEnRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Alcance,
+			&i.ProductoID,
+			&i.CategoriaID,
+			&i.CantidadMinima,
+			&i.PorcentajeBp,
+			&i.VenceDias,
+			&i.VigenteHasta,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reintegrarLote = `-- name: ReintegrarLote :exec
+UPDATE bonos
+SET monto_disponible = monto_disponible + $1,
+    vence_en = CASE WHEN vence_en IS NOT NULL AND vence_en <= now() THEN now() + interval '7 days' ELSE vence_en END
+WHERE id = $2
+`
+
+type ReintegrarLoteParams struct {
+	Monto int64
+	ID    int64
+}
+
+// Un bono que vuelve ya vencido recibe 7 días más (docs/bonos.md).
+func (q *Queries) ReintegrarLote(ctx context.Context, arg ReintegrarLoteParams) error {
+	_, err := q.db.Exec(ctx, reintegrarLote, arg.Monto, arg.ID)
+	return err
+}
+
+const reporteClientesBonos = `-- name: ReporteClientesBonos :many
+SELECT c.id, c.razon_social, pr.nombre AS proveedor_nombre,
+       sum(b.monto_disponible)::bigint AS saldo,
+       min(b.vence_en)::timestamptz AS proximo_vencimiento
+FROM bonos b
+JOIN clientes c ON c.id = b.cliente_id
+JOIN proveedores pr ON pr.id = b.proveedor_id
+WHERE b.monto_disponible > 0 AND (b.vence_en IS NULL OR b.vence_en > now())
+  AND ($1::bigint IS NULL OR b.proveedor_id = $1)
+GROUP BY c.id, c.razon_social, pr.id, pr.nombre
+ORDER BY saldo DESC, c.id
+LIMIT $2
+`
+
+type ReporteClientesBonosParams struct {
+	ProveedorID pgtype.Int8
+	Limite      int32
+}
+
+type ReporteClientesBonosRow struct {
+	ID                 int64
+	RazonSocial        string
+	ProveedorNombre    string
+	Saldo              int64
+	ProximoVencimiento pgtype.Timestamptz
+}
+
+// Clientes con más saldo.
+func (q *Queries) ReporteClientesBonos(ctx context.Context, arg ReporteClientesBonosParams) ([]ReporteClientesBonosRow, error) {
+	rows, err := q.db.Query(ctx, reporteClientesBonos, arg.ProveedorID, arg.Limite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReporteClientesBonosRow{}
+	for rows.Next() {
+		var i ReporteClientesBonosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RazonSocial,
+			&i.ProveedorNombre,
+			&i.Saldo,
+			&i.ProximoVencimiento,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reporteMovimientosBonos = `-- name: ReporteMovimientosBonos :many
+SELECT tipo, coalesce(sum(monto), 0)::bigint AS total, count(*) AS cantidad
+FROM movimientos_billetera
+WHERE creado_en >= $1 AND creado_en < $2
+  AND ($3::bigint IS NULL OR proveedor_id = $3)
+GROUP BY tipo
+`
+
+type ReporteMovimientosBonosParams struct {
+	Desde       pgtype.Timestamptz
+	Hasta       pgtype.Timestamptz
+	ProveedorID pgtype.Int8
+}
+
+type ReporteMovimientosBonosRow struct {
+	Tipo     TipoMovimientoBilletera
+	Total    int64
+	Cantidad int64
+}
+
+// Movimientos de la billetera por tipo en un rango. Con proveedor_id, solo esa distribuidora.
+func (q *Queries) ReporteMovimientosBonos(ctx context.Context, arg ReporteMovimientosBonosParams) ([]ReporteMovimientosBonosRow, error) {
+	rows, err := q.db.Query(ctx, reporteMovimientosBonos, arg.Desde, arg.Hasta, arg.ProveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReporteMovimientosBonosRow{}
+	for rows.Next() {
+		var i ReporteMovimientosBonosRow
+		if err := rows.Scan(&i.Tipo, &i.Total, &i.Cantidad); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reporteReservadoBonos = `-- name: ReporteReservadoBonos :one
+SELECT coalesce(sum(bono_usado), 0)::bigint AS reservado
+FROM pedidos_proveedor
+WHERE bono_aplicado IS NULL AND bono_usado > 0 AND estado IN ('pendiente', 'en_negociacion')
+  AND ($1::bigint IS NULL OR proveedor_id = $1)
+`
+
+// Saldo reservado en pedidos que aún no se confirman.
+func (q *Queries) ReporteReservadoBonos(ctx context.Context, proveedorID pgtype.Int8) (int64, error) {
+	row := q.db.QueryRow(ctx, reporteReservadoBonos, proveedorID)
+	var reservado int64
+	err := row.Scan(&reservado)
+	return reservado, err
+}
+
+const reporteSaldosBonos = `-- name: ReporteSaldosBonos :one
+SELECT coalesce(sum(monto_disponible) FILTER (WHERE vence_en IS NULL OR vence_en > now()), 0)::bigint AS saldo,
+       coalesce(sum(monto_disponible) FILTER (WHERE vence_en > now() AND vence_en <= now() + interval '15 days'), 0)::bigint AS por_vencer,
+       count(DISTINCT cliente_id) FILTER (WHERE monto_disponible > 0 AND (vence_en IS NULL OR vence_en > now())) AS clientes
+FROM bonos
+WHERE $1::bigint IS NULL OR proveedor_id = $1
+`
+
+type ReporteSaldosBonosRow struct {
+	Saldo     int64
+	PorVencer int64
+	Clientes  int64
+}
+
+// Lo que la distribuidora debe hoy a sus clientes en bonos.
+func (q *Queries) ReporteSaldosBonos(ctx context.Context, proveedorID pgtype.Int8) (ReporteSaldosBonosRow, error) {
+	row := q.db.QueryRow(ctx, reporteSaldosBonos, proveedorID)
+	var i ReporteSaldosBonosRow
+	err := row.Scan(&i.Saldo, &i.PorVencer, &i.Clientes)
+	return i, err
+}
+
+const saldosCliente = `-- name: SaldosCliente :many
+SELECT pr.id AS proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       coalesce(sum(b.monto_disponible) FILTER (WHERE b.vence_en IS NULL OR b.vence_en > now()), 0)::bigint AS saldo,
+       coalesce(sum(b.monto_disponible) FILTER (WHERE b.vence_en > now() AND b.vence_en <= now() + interval '15 days'), 0)::bigint AS por_vencer,
+       min(b.vence_en) FILTER (WHERE b.monto_disponible > 0 AND b.vence_en > now())::timestamptz AS proximo_vencimiento
+FROM bonos b
+JOIN proveedores pr ON pr.id = b.proveedor_id
+WHERE b.cliente_id = $1
+  AND ($2::bigint IS NULL OR b.proveedor_id = $2)
+GROUP BY pr.id, pr.slug, pr.nombre
+ORDER BY pr.nombre
+`
+
+type SaldosClienteParams struct {
+	ClienteID   int64
+	ProveedorID pgtype.Int8
+}
+
+type SaldosClienteRow struct {
+	ProveedorID        int64
+	ProveedorSlug      string
+	ProveedorNombre    string
+	Saldo              int64
+	PorVencer          int64
+	ProximoVencimiento pgtype.Timestamptz
+}
+
+// Saldo por distribuidora de una ferretería. Con proveedor_id, solo esa.
+func (q *Queries) SaldosCliente(ctx context.Context, arg SaldosClienteParams) ([]SaldosClienteRow, error) {
+	rows, err := q.db.Query(ctx, saldosCliente, arg.ClienteID, arg.ProveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SaldosClienteRow{}
+	for rows.Next() {
+		var i SaldosClienteRow
+		if err := rows.Scan(
+			&i.ProveedorID,
+			&i.ProveedorSlug,
+			&i.ProveedorNombre,
+			&i.Saldo,
+			&i.PorVencer,
+			&i.ProximoVencimiento,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const subpedidoBono = `-- name: SubpedidoBono :one
+SELECT pp.id, pp.proveedor_id, p.cliente_id, p.creado_en, pp.bono_usado, pp.bono_aplicado, pp.bono_ganado, pp.bono_evaluado
+FROM pedidos_proveedor pp
+JOIN pedidos p ON p.id = pp.pedido_id
+WHERE pp.id = $1
+`
+
+type SubpedidoBonoRow struct {
+	ID           int64
+	ProveedorID  int64
+	ClienteID    int64
+	CreadoEn     pgtype.Timestamptz
+	BonoUsado    int64
+	BonoAplicado pgtype.Int8
+	BonoGanado   pgtype.Int8
+	BonoEvaluado bool
+}
+
+func (q *Queries) SubpedidoBono(ctx context.Context, id int64) (SubpedidoBonoRow, error) {
+	row := q.db.QueryRow(ctx, subpedidoBono, id)
+	var i SubpedidoBonoRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProveedorID,
+		&i.ClienteID,
+		&i.CreadoEn,
+		&i.BonoUsado,
+		&i.BonoAplicado,
+		&i.BonoGanado,
+		&i.BonoEvaluado,
+	)
+	return i, err
+}
+
+const totalSubpedido = `-- name: TotalSubpedido :one
+SELECT coalesce(sum(coalesce(precio_acordado, precio_estandar, 0) * cantidad), 0)::bigint
+FROM detalle_pedido WHERE pedido_proveedor_id = $1
+`
+
+// Total sin IVA del subpedido con los precios acordados (después de confirmar).
+func (q *Queries) TotalSubpedido(ctx context.Context, pedidoProveedorID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, totalSubpedido, pedidoProveedorID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const usosPendientes = `-- name: UsosPendientes :many
+SELECT u.id, u.bono_id, (u.monto - u.devuelto)::bigint AS pendiente
+FROM bono_usos u
+JOIN bonos b ON b.id = u.bono_id
+WHERE u.pedido_proveedor_id = $1 AND u.monto > u.devuelto
+ORDER BY b.vence_en DESC NULLS FIRST, u.id DESC
+FOR UPDATE OF u, b
+`
+
+type UsosPendientesRow struct {
+	ID        int64
+	BonoID    int64
+	Pendiente int64
+}
+
+// Usos aún no devueltos de un subpedido. Se devuelve primero a los lotes que vencen más tarde.
+func (q *Queries) UsosPendientes(ctx context.Context, pedidoProveedorID int64) ([]UsosPendientesRow, error) {
+	rows, err := q.db.Query(ctx, usosPendientes, pedidoProveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsosPendientesRow{}
+	for rows.Next() {
+		var i UsosPendientesRow
+		if err := rows.Scan(&i.ID, &i.BonoID, &i.Pendiente); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vencerLote = `-- name: VencerLote :one
+WITH v AS (
+    SELECT l.id AS lote_id, l.monto_disponible FROM bonos l
+    WHERE l.id = $1 AND l.monto_disponible > 0 AND l.vence_en <= now()
+    FOR UPDATE
+)
+UPDATE bonos b SET monto_disponible = 0
+FROM v WHERE b.id = v.lote_id
+RETURNING b.proveedor_id, b.cliente_id, v.monto_disponible::bigint AS vencido
+`
+
+type VencerLoteRow struct {
+	ProveedorID int64
+	ClienteID   int64
+	Vencido     int64
+}
+
+// Deja en 0 un lote vencido y devuelve cuánto venció (0 filas si no corresponde).
+func (q *Queries) VencerLote(ctx context.Context, id int64) (VencerLoteRow, error) {
+	row := q.db.QueryRow(ctx, vencerLote, id)
+	var i VencerLoteRow
+	err := row.Scan(&i.ProveedorID, &i.ClienteID, &i.Vencido)
+	return i, err
 }

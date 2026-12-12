@@ -798,6 +798,23 @@ paths:
                 items: { $ref: "#/components/schemas/ProductoCatalogo" }
         "400": { $ref: "#/components/responses/Error" }
 
+  /catalogo/con-bono:
+    get:
+      tags: [catalogo]
+      summary: Productos con bono vigente (fila de la portada; cacheable)
+      description: Primero los que tienen una regla propia, luego por porcentaje.
+      operationId: catalogoConBono
+      parameters:
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 24, default: 12 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProductoCatalogo" }
+
   /carrito:
     get:
       tags: [carrito]
@@ -879,8 +896,10 @@ paths:
       tags: [pedidos]
       summary: Enviar el carrito como pedido (ferretería; permiso pedidos:crear)
       description: |
-        Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy y vacía el carrito,
-        todo en una transacción. 409 productos_no_disponibles trae los ids que hay que quitar del carrito.
+        Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy, congela la regla de
+        bono de cada línea, separa el saldo de bonos elegido y vacía el carrito, todo en una transacción.
+        409 productos_no_disponibles trae los ids que hay que quitar del carrito. 422 saldo_insuficiente si el saldo
+        con una distribuidora no alcanza.
       operationId: crearPedido
       requestBody:
         required: true
@@ -892,6 +911,15 @@ paths:
               properties:
                 direccion_entrega: { type: string, maxLength: 300 }
                 notas: { type: string, maxLength: 1000 }
+                bonos:
+                  type: array
+                  description: Saldo de la billetera que se usa con cada distribuidora del pedido. Se descuenta al confirmar.
+                  items:
+                    type: object
+                    required: [proveedor, monto]
+                    properties:
+                      proveedor: { type: string, description: "Slug de la distribuidora" }
+                      monto: { type: integer, format: int64, minimum: 0 }
       responses:
         "201":
           description: Creado
@@ -1498,6 +1526,135 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /bonos/productos:
+    get:
+      tags: [bonos]
+      summary: Escalones de bono vigentes de varios productos (público)
+      description: |
+        Para cada producto con bono, la escalera "desde N unidades, X %" ya resuelta con la precedencia de reglas.
+        La tienda toma el último escalón alcanzado y el siguiente. Los productos sin bono no aparecen.
+      operationId: escalonesBono
+      parameters:
+        - { name: ids, in: query, required: true, schema: { type: string }, description: "Ids separados por coma (máximo 200)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [productos]
+                properties:
+                  productos:
+                    type: object
+                    additionalProperties: { type: array, items: { $ref: "#/components/schemas/EscalonBono" } }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /bonos/clientes/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [bonos]
+      summary: Billetera de un cliente (permiso bonos:ver)
+      description: La distribuidora ve solo la billetera de sus clientes con ella; el superadmin, la de todas.
+      operationId: billeteraCliente
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BilleteraPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /bonos/reporte:
+    get:
+      tags: [bonos]
+      summary: Reporte de bonos (permiso bonos:ver)
+      description: |
+        Emitido, usado (neto de devoluciones), vencido y ajustes en el periodo; saldo, por vencer y reservado hoy;
+        y los 10 clientes con más saldo. Fechas de Colombia, inclusive. Por defecto, el mes en curso. Máximo un año.
+      operationId: reporteBonos
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReporteBonos" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /bonos/clientes/{id}/ajustes:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [bonos]
+      summary: Sumar o restar saldo a mano (permiso bonos:administrar; solo la distribuidora)
+      operationId: ajustarBilletera
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [monto, motivo]
+              properties:
+                monto: { type: integer, format: int64, description: "Positivo suma, negativo resta" }
+                motivo: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: Billetera actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BilleteraPanel" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /billetera:
+    get:
+      tags: [bonos]
+      summary: Mi billetera (ferretería; permiso pedidos:crear)
+      operationId: miBilletera
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saldos]
+                properties:
+                  saldos: { type: array, items: { $ref: "#/components/schemas/SaldoBilletera" } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /billetera/movimientos:
+    get:
+      tags: [bonos]
+      summary: Historial de mi billetera (ferretería)
+      operationId: misMovimientosBilletera
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [movimientos, pagina, por_pagina]
+                properties:
+                  movimientos: { type: array, items: { $ref: "#/components/schemas/MovimientoBilletera" } }
+                  pagina: { type: integer }
+                  por_pagina: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+
 components:
   parameters:
     Id:
@@ -1678,7 +1835,7 @@ components:
 
     ProductoCatalogo:
       type: object
-      required: [id, slug, nombre, sku, marca, unidad_venta, categoria, proveedor, precio]
+      required: [id, slug, nombre, sku, marca, unidad_venta, categoria, proveedor, precio, bono]
       properties:
         id: { type: integer, format: int64 }
         slug: { type: string }
@@ -1697,6 +1854,10 @@ components:
                 nombre: { type: string }
         proveedor: { $ref: "#/components/schemas/ProveedorCatalogo" }
         precio: { $ref: "#/components/schemas/PrecioCatalogo" }
+        bono:
+          type: array
+          description: Escalones de bono vigentes hoy, de menor a mayor cantidad. Vacío si no tiene bono.
+          items: { $ref: "#/components/schemas/EscalonBono" }
         imagen_url: { type: [string, "null"], description: "Primera foto, ruta de la API (/archivos/…)" }
 
     FichaCatalogo:
@@ -1781,7 +1942,7 @@ components:
 
     ItemPedidoCliente:
       type: object
-      required: [producto_id, sku, nombre, unidad_venta, cantidad, precio, acordado, iva_pct]
+      required: [producto_id, sku, nombre, unidad_venta, cantidad, precio, acordado, iva_pct, bono_bp]
       properties:
         producto_id: { type: integer, format: int64 }
         sku: { type: string }
@@ -1791,13 +1952,15 @@ components:
         precio: { type: [integer, "null"], format: int64, description: "Unitario sin IVA. null = a convenir" }
         acordado: { type: boolean, description: "true si es el precio acordado con la distribuidora" }
         iva_pct: { type: integer }
+        bono_bp: { type: [integer, "null"], description: "Bono congelado al enviar (puntos básicos). null = no gana bono" }
 
     SubpedidoCliente:
       allOf:
         - { $ref: "#/components/schemas/SubpedidoResumen" }
         - type: object
-          required: [motivo_estado, actualizado_en, puede_cancelar, items, eventos]
+          required: [bono, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
           properties:
+            bono: { $ref: "#/components/schemas/BonoSubpedido" }
             motivo_estado: { type: [string, "null"] }
             actualizado_en: { type: string, format: date-time }
             puede_cancelar: { type: boolean }
@@ -1857,7 +2020,7 @@ components:
 
     ItemPedidoPanel:
       type: object
-      required: [id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, precio_acordado, iva_pct, stock, stock_insuficiente]
+      required: [id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, precio_acordado, iva_pct, bono_bp, stock, stock_insuficiente]
       properties:
         id: { type: integer, format: int64 }
         producto_id: { type: integer, format: int64 }
@@ -1868,12 +2031,13 @@ components:
         precio_estandar: { type: [integer, "null"], format: int64 }
         precio_acordado: { type: [integer, "null"], format: int64 }
         iva_pct: { type: integer }
+        bono_bp: { type: [integer, "null"] }
         stock: { type: integer }
         stock_insuficiente: { type: boolean }
 
     SubpedidoPanel:
       type: object
-      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, operador, cliente, items, eventos, transiciones, precios_editables]
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, operador, cliente, items, eventos, transiciones, precios_editables, bono]
       properties:
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -1902,6 +2066,17 @@ components:
         eventos: { type: array, items: { $ref: "#/components/schemas/EventoPedido" } }
         transiciones: { type: array, items: { $ref: "#/components/schemas/EstadoPedido" } }
         precios_editables: { type: boolean }
+        bono: { $ref: "#/components/schemas/BonoSubpedido" }
+
+    BonoSubpedido:
+      type: object
+      required: [usado, aplicado, ganado, estimado, lineas]
+      properties:
+        usado: { type: integer, format: int64, description: "Saldo separado de la billetera al enviar" }
+        aplicado: { type: [integer, "null"], format: int64, description: "Descuento aplicado al confirmar (antes del IVA)" }
+        ganado: { type: [integer, "null"], format: int64, description: "Bono abonado al entregar" }
+        estimado: { type: [integer, "null"], format: int64, description: "Bono a ganar con los precios visibles. null si falta algún precio" }
+        lineas: { type: integer, description: "Líneas que ganan bono" }
 
     OrigenCliente:
       type: string
@@ -2081,6 +2256,81 @@ components:
         vigente: { type: boolean, description: "Activa y dentro de las fechas hoy" }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
+
+    EscalonBono:
+      type: object
+      required: [cantidad_minima, porcentaje_bp, vence_dias]
+      properties:
+        cantidad_minima: { type: integer }
+        porcentaje_bp: { type: integer }
+        vence_dias: { type: [integer, "null"] }
+
+    SaldoBilletera:
+      type: object
+      required: [proveedor_slug, proveedor_nombre, saldo, por_vencer, proximo_vencimiento, pendiente, pendiente_sin_precio]
+      properties:
+        proveedor_slug: { type: string }
+        proveedor_nombre: { type: string }
+        saldo: { type: integer, format: int64 }
+        por_vencer: { type: integer, format: int64, description: "Vence en los próximos 15 días" }
+        proximo_vencimiento: { type: [string, "null"], format: date-time }
+        pendiente: { type: integer, format: int64, description: "Bono a ganar cuando le entreguen sus pedidos abiertos" }
+        pendiente_sin_precio: { type: integer, description: "Líneas con bono sin precio visible aún" }
+
+    TipoMovimientoBilletera:
+      type: string
+      enum: [abono, uso, devolucion, vencimiento, ajuste]
+
+    MovimientoBilletera:
+      type: object
+      required: [id, tipo, monto, nota, creado_en, proveedor_slug, proveedor_nombre, pedido_id, subpedido_id, vence_en]
+      properties:
+        id: { type: integer, format: int64 }
+        tipo: { $ref: "#/components/schemas/TipoMovimientoBilletera" }
+        monto: { type: integer, format: int64, description: "Cambio en el saldo (+/−)" }
+        nota: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        proveedor_slug: { type: string }
+        proveedor_nombre: { type: string }
+        pedido_id: { type: [integer, "null"], format: int64 }
+        subpedido_id: { type: [integer, "null"], format: int64 }
+        vence_en: { type: [string, "null"], format: date-time }
+
+    ReporteBonos:
+      type: object
+      required: [desde, hasta, emitido, bonos, usado, vencido, ajustes, saldo, por_vencer, reservado, clientes_con_saldo, clientes]
+      properties:
+        desde: { type: string, format: date }
+        hasta: { type: string, format: date }
+        emitido: { type: integer, format: int64, description: "Bonos ganados en el periodo" }
+        bonos: { type: integer, description: "Cantidad de bonos ganados" }
+        usado: { type: integer, format: int64, description: "Usado en pedidos, neto de devoluciones" }
+        vencido: { type: integer, format: int64 }
+        ajustes: { type: integer, format: int64, description: "Neto de ajustes manuales (+/−)" }
+        saldo: { type: integer, format: int64, description: "Hoy: lo que se debe a los clientes en bonos" }
+        por_vencer: { type: integer, format: int64, description: "Hoy: vence en los próximos 15 días" }
+        reservado: { type: integer, format: int64, description: "Hoy: separado en pedidos sin confirmar" }
+        clientes_con_saldo: { type: integer }
+        clientes:
+          type: array
+          items:
+            type: object
+            required: [id, razon_social, proveedor_nombre, saldo, proximo_vencimiento]
+            properties:
+              id: { type: integer, format: int64 }
+              razon_social: { type: string }
+              proveedor_nombre: { type: string }
+              saldo: { type: integer, format: int64 }
+              proximo_vencimiento: { type: [string, "null"], format: date-time }
+
+    BilleteraPanel:
+      type: object
+      required: [saldos, movimientos, pagina, por_pagina]
+      properties:
+        saldos: { type: array, items: { $ref: "#/components/schemas/SaldoBilletera" } }
+        movimientos: { type: array, items: { $ref: "#/components/schemas/MovimientoBilletera" } }
+        pagina: { type: integer }
+        por_pagina: { type: integer }
 
     Categoria:
       type: object

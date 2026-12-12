@@ -6,12 +6,29 @@ import { useEffect, useState } from "react";
 import { EstadoVacio } from "@/components/EstadoVacio";
 import { Seccion } from "@/components/Seccion";
 import { Alerta } from "@/components/ui/Alerta";
+import { AvisoBono } from "@/features/bonos/AvisoBono";
+import { escalonPara, useEscalones, type Escalon } from "@/features/bonos/bonos";
 import { useCarrito, type ItemCarrito } from "@/features/carrito/CarritoProvider";
 import { SelectorCantidad } from "@/features/carrito/SelectorCantidad";
 import { urlProducto } from "@/lib/urls";
 import { formatoCOP } from "@/lib/formato";
 
 type Grupo = { slug: string; nombre: string; ciudad: string; items: ItemCarrito[] };
+type Escalones = (id: number) => Escalon[] | undefined;
+
+// Bono estimado del carrito con los precios visibles (sin IVA). Es una guía:
+// el valor final se calcula al entregar, con el precio acordado.
+function bonoEstimado(items: ItemCarrito[], escalones: Escalones) {
+  let total = 0;
+  for (const it of items) {
+    const { actual } = escalonPara(escalones(it.producto.id), it.cantidad);
+    const { estado, valor } = it.producto.precio;
+    if (it.disponible && actual && estado === "visible" && valor !== null) {
+      total += Math.floor((valor * it.cantidad * actual.porcentaje_bp) / 10000);
+    }
+  }
+  return total;
+}
 
 // Un grupo por distribuidora, en el orden en que aparecen.
 function agrupar(items: ItemCarrito[]): Grupo[] {
@@ -45,6 +62,7 @@ function totales(items: ItemCarrito[]) {
 export function PaginaCarrito() {
   const carrito = useCarrito();
   const { modo, items, cargarDetalle } = carrito;
+  const escalones = useEscalones((items ?? []).map((i) => i.producto.id));
 
   // El carrito del navegador solo tiene ids: aquí se piden nombre y precio.
   useEffect(() => {
@@ -87,6 +105,7 @@ export function PaginaCarrito() {
   const monto = (v: number) =>
     resumen.total > 0 ? formatoCOP(v) : resumen.sinPrecio > 0 ? "Por definir" : "—";
   const noDisponibles = items.filter((i) => !i.disponible).length;
+  const bono = bonoEstimado(items, escalones);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
@@ -99,7 +118,7 @@ export function PaginaCarrito() {
           </Alerta>
         )}
         {grupos.map((g) => (
-          <GrupoProveedor key={g.slug} grupo={g} />
+          <GrupoProveedor key={g.slug} grupo={g} escalones={escalones} />
         ))}
         <BotonVaciar />
       </div>
@@ -120,6 +139,12 @@ export function PaginaCarrito() {
             <dd className="tabular-nums">{monto(resumen.total)}</dd>
           </div>
         </dl>
+        {bono > 0 && (
+          <p className="mt-3 rounded-lg bg-marca px-3 py-2 text-sm font-semibold text-marca-contraste">
+            Con este pedido ganas cerca de <span className="tabular-nums">{formatoCOP(bono)}</span> en bonos para tu
+            próxima compra.
+          </p>
+        )}
         {resumen.sinPrecio > 0 && (
           <p className="mt-2 text-xs text-zinc-600">
             {resumen.sinPrecio === 1 ? "1 producto no tiene" : `${resumen.sinPrecio} productos no tienen`} precio visible: el
@@ -169,7 +194,7 @@ export function PaginaCarrito() {
   );
 }
 
-function GrupoProveedor({ grupo }: { grupo: Grupo }) {
+function GrupoProveedor({ grupo, escalones }: { grupo: Grupo; escalones: Escalones }) {
   const { subtotal, sinPrecio } = totales(grupo.items);
   return (
     <Seccion>
@@ -186,7 +211,7 @@ function GrupoProveedor({ grupo }: { grupo: Grupo }) {
       </header>
       <ul className="divide-y divide-zinc-100">
         {grupo.items.map((it) => (
-          <FilaItem key={it.producto.id} item={it} />
+          <FilaItem key={it.producto.id} item={it} escalones={escalones(it.producto.id)} />
         ))}
       </ul>
       {subtotal > 0 && (
@@ -199,7 +224,7 @@ function GrupoProveedor({ grupo }: { grupo: Grupo }) {
   );
 }
 
-function FilaItem({ item }: { item: ItemCarrito }) {
+function FilaItem({ item, escalones }: { item: ItemCarrito; escalones: Escalon[] | undefined }) {
   const carrito = useCarrito();
   const [error, setError] = useState<string | null>(null);
   const p = item.producto;
@@ -224,6 +249,7 @@ function FilaItem({ item }: { item: ItemCarrito }) {
           <p className="text-xs text-zinc-600">
             {p.marca ? `${p.marca} · ` : ""}SKU {p.sku} · por {p.unidad_venta}
           </p>
+          {item.disponible && <AvisoBono escalones={escalones} cantidad={item.cantidad} />}
           {!item.disponible && (
             <span className="mt-1 inline-block rounded-full bg-zinc-200 px-2 py-0.5 text-xs font-medium text-zinc-800">
               Ya no está disponible

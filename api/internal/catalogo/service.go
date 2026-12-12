@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
@@ -75,6 +76,37 @@ type Producto struct {
 	Precio      Precio
 	ImagenURL   *string  // miniatura: la primera foto
 	Imagenes    []string // ficha: todas, en orden
+	// Escalones de bono vigentes hoy ("desde N und., X %"). Vacío si no tiene.
+	Bono []bonos.Escalon
+}
+
+// ponerBonos agrega los escalones de bono a cada producto. Las reglas son
+// promociones públicas, así que van también en la vista anónima.
+func (s *Service) ponerBonos(ctx context.Context, ps []Producto) error {
+	ids := make([]int64, len(ps))
+	for i, p := range ps {
+		ids[i] = p.ID
+	}
+	esc, err := bonos.EscalonesDe(ctx, s.q, ids)
+	if err != nil {
+		return err
+	}
+	for i := range ps {
+		ps[i].Bono = esc[ps[i].ID]
+	}
+	return nil
+}
+
+// ConBono: productos con bono vigente hoy, para la fila de la portada.
+func (s *Service) ConBono(ctx context.Context, limite int32) ([]Producto, error) {
+	ids, err := s.q.ProductosConBono(ctx, limite)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []Producto{}, nil
+	}
+	return s.Items(ctx, ids, false)
 }
 
 // PrecioPara aplica la visibilidad de la distribuidora. conSesion indica si
@@ -186,6 +218,9 @@ func (s *Service) Listar(ctx context.Context, f Filtro) ([]Producto, int64, erro
 			ImagenURL: strOpcional(f.ImagenUrl),
 		}
 	}
+	if err := s.ponerBonos(ctx, res); err != nil {
+		return nil, 0, err
+	}
 	return res, total, nil
 }
 
@@ -216,7 +251,11 @@ func (s *Service) Obtener(ctx context.Context, proveedorSlug, productoSlug strin
 	for _, img := range imgs {
 		p.Imagenes = append(p.Imagenes, img.Url)
 	}
-	return p, nil
+	uno := []Producto{p}
+	if err := s.ponerBonos(ctx, uno); err != nil {
+		return Producto{}, err
+	}
+	return uno[0], nil
 }
 
 // Precios aplica la visibilidad según la sesión de quien pregunta. No se
@@ -256,6 +295,9 @@ func (s *Service) Items(ctx context.Context, ids []int64, conSesion bool) ([]Pro
 		if p, ok := porID[id]; ok {
 			res = append(res, p)
 		}
+	}
+	if err := s.ponerBonos(ctx, res); err != nil {
+		return nil, err
 	}
 	return res, nil
 }

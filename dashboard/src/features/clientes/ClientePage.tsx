@@ -8,6 +8,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { Insignia } from '@/components/ui/Insignia'
 import { useUsuario } from '@/features/auth/contexto'
+import { BilleteraCliente } from '@/features/bonos/BilleteraCliente'
 import { useCliente, useEditarCliente, type ClienteDetalle } from '@/features/clientes/api'
 import { CamposCliente } from '@/features/clientes/CamposCliente'
 import type { ErroresCliente, ValoresCliente } from '@/features/clientes/valores'
@@ -149,6 +150,7 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
               )}
             </Tarjeta>
           )}
+          <BilleteraCliente clienteId={c.id} puedeAjustar={usuario.rol === 'proveedor'} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

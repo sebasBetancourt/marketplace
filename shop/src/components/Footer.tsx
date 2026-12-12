@@ -32,6 +32,7 @@ export function Footer() {
             }
           />
           <Link href="/mis-pedidos" className="hover:text-white">Mis pedidos</Link>
+          <Link href="/billetera" className="hover:text-white">Mi billetera</Link>
         </nav>
         <nav aria-label="Proveedores" className="flex flex-col gap-2">
           <p className="font-semibold text-white">¿Eres proveedor?</p>

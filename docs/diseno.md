@@ -115,6 +115,9 @@ populares → más filas por categoría.
 
 Sin precio: "Ingresa para ver el precio" o "Precio a convenir". Nunca estrellas ni reseñas (no existen).
 
+Con bono vigente: insignia amarilla con texto negro en la esquina de la foto, "🎁 10 % en bono · desde 12 und."
+(el escalón de mayor porcentaje). La única promoción que se muestra en la tarjeta es el bono.
+
 ### Ficha de producto
 
 ```
@@ -133,6 +136,9 @@ Descripción y detalles                  (texto + tabla de datos)
 - **Caja de compra** fija al desplazarse en escritorio. Mientras carga el precio, bloques grises; nunca un
   precio vacío o en cero.
 - "Disponible para pedir" **no** habla de existencias: el stock nunca se muestra en la tienda.
+- Con bono vigente, debajo de la caja de compra va el recuadro "Gana bono por cantidad" (borde amarillo) con la
+  escalera "Desde N unidades · X % en bono (vence en …)" y un enlace a *Mi billetera*.
+- La portada tiene la fila "Productos con bono para tu próxima compra" después de "Lo más nuevo".
 
 ### Estados vacíos
 

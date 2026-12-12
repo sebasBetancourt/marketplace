@@ -9,11 +9,14 @@
 
 -- Bloquea el carrito: un segundo envío simultáneo espera y lo encuentra vacío.
 -- name: CarritoParaPedido :many
-SELECT ci.producto_id, ci.cantidad, p.proveedor_id, p.sku, p.nombre, p.unidad_venta, p.precio, p.iva_pct,
+SELECT ci.producto_id, ci.cantidad, p.proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
+       pr.visibilidad_precios, p.sku, p.nombre, p.unidad_venta,
+       p.precio, p.iva_pct, p.categoria_id, c.padre_id AS categoria_padre_id,
        (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado')::boolean AS disponible
 FROM carrito_items ci
 JOIN productos p ON p.id = ci.producto_id
 JOIN proveedores pr ON pr.id = p.proveedor_id
+LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE ci.cliente_id = @cliente_id
 ORDER BY p.proveedor_id, ci.agregado_en, ci.producto_id
 FOR UPDATE OF ci;
@@ -30,8 +33,10 @@ RETURNING id;
 INSERT INTO pedidos_proveedor (pedido_id, proveedor_id) VALUES (@pedido_id, @proveedor_id) RETURNING id;
 
 -- name: CrearDetallePedido :exec
-INSERT INTO detalle_pedido (pedido_proveedor_id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, iva_pct)
-VALUES (@pedido_proveedor_id, @producto_id, @sku, @nombre, @unidad_venta, @cantidad, sqlc.narg('precio_estandar'), @iva_pct);
+INSERT INTO detalle_pedido (pedido_proveedor_id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, iva_pct,
+                            bono_regla_id, bono_bp)
+VALUES (@pedido_proveedor_id, @producto_id, @sku, @nombre, @unidad_venta, @cantidad, sqlc.narg('precio_estandar'), @iva_pct,
+        sqlc.narg('bono_regla_id'), sqlc.narg('bono_bp'));
 
 -- name: RegistrarEventoPedido :exec
 INSERT INTO pedido_eventos (pedido_proveedor_id, estado_anterior, estado_nuevo, usuario_id, nota)
@@ -62,6 +67,7 @@ SELECT id, creado_en, direccion_entrega, notas FROM pedidos WHERE id = @id AND c
 -- Subpedidos de varios pedidos, con su distribuidora y cuántos productos llevan.
 -- name: SubpedidosDePedidos :many
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.actualizado_en,
+       pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
        pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
        pr.whatsapp AS proveedor_whatsapp, pr.visibilidad_precios,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
@@ -73,7 +79,7 @@ ORDER BY pp.pedido_id, pr.nombre, pp.id;
 
 -- name: DetallesDeSubpedidos :many
 SELECT id, pedido_proveedor_id, producto_id, sku, nombre, unidad_venta, cantidad,
-       precio_estandar, precio_acordado, iva_pct
+       precio_estandar, precio_acordado, iva_pct, bono_bp
 FROM detalle_pedido
 WHERE pedido_proveedor_id = ANY(@subpedido_ids::bigint[])
 ORDER BY pedido_proveedor_id, id;
@@ -164,6 +170,7 @@ GROUP BY pp.estado;
 
 -- name: ObtenerSubpedidoPanel :one
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.creado_en, pp.actualizado_en,
+       pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
        p.direccion_entrega, p.notas,
        pr.id AS proveedor_id, pr.nombre AS proveedor_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.nit AS cliente_nit, c.ciudad AS cliente_ciudad,
@@ -180,7 +187,7 @@ WHERE pp.id = @id
 -- Con el stock actual: el aviso de stock solo se ve en el dashboard.
 -- name: DetallesSubpedidoPanel :many
 SELECT d.id, d.producto_id, d.sku, d.nombre, d.unidad_venta, d.cantidad,
-       d.precio_estandar, d.precio_acordado, d.iva_pct, pr.stock
+       d.precio_estandar, d.precio_acordado, d.iva_pct, d.bono_bp, pr.stock
 FROM detalle_pedido d
 JOIN productos pr ON pr.id = d.producto_id
 WHERE d.pedido_proveedor_id = @pedido_proveedor_id

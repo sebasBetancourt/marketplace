@@ -55,6 +55,7 @@ const (
 	StockMovimiento      = "stock_movimiento"
 	ReglaBonoCreada      = "regla_bono_creada"
 	ReglaBonoEditada     = "regla_bono_editada"
+	BilleteraAjuste      = "billetera_ajuste"
 )
 
 type Evento struct {

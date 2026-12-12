@@ -6,6 +6,7 @@ import { RequiereSesion } from '@/features/auth/RequiereSesion'
 import { CategoriasPage } from '@/features/categorias/CategoriasPage'
 import { BonosPage } from '@/features/bonos/BonosPage'
 import { ReglaBonoPage } from '@/features/bonos/ReglaBonoPage'
+import { ReporteBonosPage } from '@/features/bonos/ReporteBonosPage'
 import { ClientePage } from '@/features/clientes/ClientePage'
 import { ClientesPage } from '@/features/clientes/ClientesPage'
 import { NuevoClientePage } from '@/features/clientes/NuevoClientePage'
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
           { path: 'stock/movimientos', element: <MovimientosPage /> },
           { path: 'stock/importar', element: <ImportarStockPage /> },
           { path: 'bonos', element: <BonosPage /> },
+          { path: 'bonos/reporte', element: <ReporteBonosPage /> },
           { path: 'bonos/:id', element: <ReglaBonoPage /> },
           { path: 'clientes', element: <ClientesPage /> },
           { path: 'clientes/nuevo', element: <NuevoClientePage /> },

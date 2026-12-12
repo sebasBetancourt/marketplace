@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
 )
 
@@ -35,6 +36,7 @@ func (h *Handler) Routes(r chi.Router) {
 	// Depende de la sesión: es lo único que la tienda NO debe cachear.
 	r.Get("/precios", h.precios)
 	r.Get("/items", h.items)
+	r.Get("/con-bono", h.conBono)
 }
 
 type referenciaResponse struct {
@@ -66,6 +68,7 @@ type ProductoResponse struct {
 	Proveedor   proveedorResponse   `json:"proveedor"`
 	Precio      precioResponse      `json:"precio"`
 	ImagenURL   *string             `json:"imagen_url"`
+	Bono        []bonos.Escalon     `json:"bono"`
 }
 
 type fichaResponse struct {
@@ -88,6 +91,10 @@ func Respuesta(p Producto) ProductoResponse {
 		Proveedor: proveedorResponse(p.Proveedor),
 		Precio:    precioResponse(p.Precio),
 		ImagenURL: p.ImagenURL,
+		Bono:      p.Bono,
+	}
+	if res.Bono == nil {
+		res.Bono = []bonos.Escalon{}
 	}
 	if p.Categoria != nil {
 		res.Categoria = &referenciaResponse{Slug: p.Categoria.Slug, Nombre: p.Categoria.Nombre}
@@ -189,6 +196,20 @@ func (h *Handler) items(w http.ResponseWriter, r *http.Request) {
 	}
 	_, conSesion := auth.SesionDe(r.Context())
 	ps, err := h.svc.Items(r.Context(), ids, conSesion)
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	res := make([]ProductoResponse, len(ps))
+	for i, p := range ps {
+		res[i] = Respuesta(p)
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// conBono: productos con bono vigente para la portada (?limite=, máximo 24).
+func (h *Handler) conBono(w http.ResponseWriter, r *http.Request) {
+	ps, err := h.svc.ConBono(r.Context(), entero(r.URL.Query().Get("limite"), 12, 1, 24))
 	if err != nil {
 		h.auth.ResponderError(w, r, err)
 		return
