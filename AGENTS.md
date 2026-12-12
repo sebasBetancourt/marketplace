@@ -106,7 +106,7 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - El precio lo pone el proveedor, y por producto decide si se le suma IVA.
 - Login con email o celular. Para enviar un pedido siempre hay que tener cuenta.
 - Los pedidos dependen de la temporada y de cuándo se les acaba el stock a las ferreterías.
-- El distribuidor maneja **bonos para clientes**. *Pendiente: cómo se calculan.*
+- El distribuidor maneja **bonos para clientes**: reglas por producto, categoría o catálogo que abonan un % a una billetera por distribuidora. Ver [`docs/bonos.md`](docs/bonos.md).
 - Moneda: COP. País: Colombia.
 
 ### Pendiente de aclarar con el distribuidor
@@ -115,7 +115,6 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - Formas y plazos de pago (¿contado, crédito, a cuántos días?).
 - Cómo maneja precios (¿lista única, precios por cliente, descuentos por volumen?).
 - Cómo controla el stock.
-- Reglas de los bonos.
 - Productos más vendidos y lista de clientes (para tener datos reales de semilla).
 
 > Si una tarea depende de alguna de estas reglas, **pregunta antes de inventarla**.
@@ -130,7 +129,7 @@ están en **[`docs/scope.md`](docs/scope.md)**. Esa es la fuente de verdad. Si a
 Resumen:
 
 - **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
-- **Sin comisión, sin crédito y sin bonos** por ahora.
+- **Sin comisión ni crédito** por ahora. Los bonos tienen el diseño cerrado en `docs/bonos.md` y están pendientes de construir.
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
