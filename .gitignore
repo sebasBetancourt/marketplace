@@ -33,3 +33,6 @@ api/tmp/
 
 # Fotos de producto en disco local
 api/data/
+
+# Destino de make release (servidor)
+deploy/release.env

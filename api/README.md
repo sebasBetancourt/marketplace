@@ -80,8 +80,11 @@ make up                # API + Postgres en Docker (migraciones al arrancar)
 make up                # construye la imagen y levanta db + api
 make logs              # sigue los logs de la API
 make down              # apaga los contenedores (el volumen de Postgres y las fotos se quedan)
-RELEASE_SSH=usuario@servidor make release   # sube la imagen al VPS y hace `docker compose up -d`
+make release           # pruebas, respaldo de la base, sube la imagen al VPS y `docker compose up -d`
 ```
+
+El servidor se configura una vez en `deploy/release.env` (copia `deploy/release.env.example`). Desde la raíz del
+repo, `make release` despliega la API, la tienda y el panel; ver la sección *Deploy* del README principal.
 
 En el servidor hace falta Docker con el plugin Compose v2, y un `.env` en `RELEASE_PATH` (por defecto `/opt/marketplace`) con `AUTH_ENCRYPTION_KEY`, `ENV=production` y `TRUSTED_PROXIES=1` si hay Nginx delante. `make release` no pisa ese `.env` ni el volumen de fotos.
 
