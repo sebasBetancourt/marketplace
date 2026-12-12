@@ -334,7 +334,7 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 
 // itemCliente nunca deja ver el precio estándar de una distribuidora que
 // oculta sus precios: ahí solo aparece el acordado, cuando exista.
-func itemCliente(d db.DetallePedido, vis db.VisibilidadPrecios) ItemCliente {
+func itemCliente(d db.DetallesDeSubpedidosRow, vis db.VisibilidadPrecios) ItemCliente {
 	it := ItemCliente{
 		ProductoID: d.ProductoID, SKU: d.Sku, Nombre: d.Nombre, UnidadVenta: d.UnidadVenta,
 		Cantidad: d.Cantidad, IvaPct: d.IvaPct,

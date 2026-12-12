@@ -17,7 +17,7 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
 | Tema | Regla |
 |---|---|
 | Quién crea las reglas | Solo la distribuidora (rol `proveedor`). El operador de pedidos y el superadmin solo las ven. |
-| A qué aplica una regla | Un producto, una categoría o todo el catálogo de la distribuidora. |
+| A qué aplica una regla | Un producto, una categoría (una principal incluye sus subcategorías) o todo el catálogo de la distribuidora. |
 | Qué se configura | Alcance, cantidad mínima, porcentaje, vigencia (desde/hasta) y vencimiento del saldo (en días). |
 | Cantidad mínima | **Por producto**: cuenta las unidades de una misma línea del pedido, incluso en reglas por categoría. |
 | Varias reglas aplican | Gana la más específica (producto > categoría > catálogo) y, empatadas, la de mayor porcentaje. No se suman. |
@@ -40,11 +40,13 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
   `vigente_desde`, `vigente_hasta`, `vence_dias`, `activa` y auditoría de creación.
 - **`bonos`** (lotes): uno por subpedido entregado y regla. Guarda `proveedor_id`, `cliente_id`,
   `pedido_proveedor_id`, `regla_bono_id`, `monto_inicial`, `monto_disponible` y `vence_en`.
-- **`movimientos_billetera`**: libro de solo inserción (con un trigger como el de `auditoria`). Tipos: `abono`,
-  `reserva`, `redencion`, `liberacion`, `vencimiento` y `ajuste`, con monto, lote, subpedido, usuario y nota.
-  **El saldo se calcula; nunca se escribe a mano.**
+- **`bono_usos`**: qué lotes se usaron en cada subpedido y cuánto se devolvió, para poder reintegrarlos.
+- **`movimientos_billetera`**: historial de solo inserción (con un trigger como el de `auditoria`). Cada fila es el
+  cambio en el saldo disponible: `abono` (+), `uso` (−, al enviar), `devolucion` (+, al cancelar, rechazar o por
+  sobrante al confirmar), `vencimiento` (−) y `ajuste` (±), con lote, subpedido, usuario y nota.
+  **El saldo es la suma de `bonos.monto_disponible` no vencidos; nunca se escribe a mano.**
 - **`detalle_pedido`**: `bono_regla_id` y `bono_bp`, congelados al enviar.
-- **`pedidos_proveedor`**: `bono_reservado` y `bono_aplicado`.
+- **`pedidos_proveedor`**: `bono_usado` (separado al enviar), `bono_aplicado` (al confirmar) y `bono_ganado` (al entregar).
 - Montos en COP como `bigint`. Al reservar se bloquean con `FOR UPDATE` los lotes de esa ferretería con esa
   distribuidora, para que dos pedidos simultáneos no gasten el mismo saldo.
 

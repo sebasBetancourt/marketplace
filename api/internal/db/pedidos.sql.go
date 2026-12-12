@@ -310,15 +310,28 @@ WHERE pedido_proveedor_id = ANY($1::bigint[])
 ORDER BY pedido_proveedor_id, id
 `
 
-func (q *Queries) DetallesDeSubpedidos(ctx context.Context, subpedidoIds []int64) ([]DetallePedido, error) {
+type DetallesDeSubpedidosRow struct {
+	ID                int64
+	PedidoProveedorID int64
+	ProductoID        int64
+	Sku               string
+	Nombre            string
+	UnidadVenta       string
+	Cantidad          int32
+	PrecioEstandar    pgtype.Int8
+	PrecioAcordado    pgtype.Int8
+	IvaPct            int16
+}
+
+func (q *Queries) DetallesDeSubpedidos(ctx context.Context, subpedidoIds []int64) ([]DetallesDeSubpedidosRow, error) {
 	rows, err := q.db.Query(ctx, detallesDeSubpedidos, subpedidoIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DetallePedido{}
+	items := []DetallesDeSubpedidosRow{}
 	for rows.Next() {
-		var i DetallePedido
+		var i DetallesDeSubpedidosRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.PedidoProveedorID,

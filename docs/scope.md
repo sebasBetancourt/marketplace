@@ -126,7 +126,8 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - **Venta a crédito** y plazos de pago.
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por distribuidora, bono al entregar,
-  redimible en el siguiente pedido). Pendiente de construir.
+  redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista
+  previa). Pendiente: ganar el bono al entregar, billetera y redimir.
 - **Comisión** de la plataforma por transacción (agregar `comision_pct` al proveedor y una copia en el subpedido).
 - Feed de catálogo para Meta, pautas y anuncios desde el sistema.
 - Pagos en línea (Wompi o MercadoPago).

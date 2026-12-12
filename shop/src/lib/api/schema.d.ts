@@ -1231,6 +1231,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bonos/reglas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reglas de bono (permiso bonos:ver)
+         * @description La distribuidora ve las suyas; el superadmin y el operador sin distribuidora, todas.
+         */
+        get: operations["listarReglasBono"];
+        put?: never;
+        /** Crear una regla de bono (permiso bonos:administrar; solo la distribuidora) */
+        post: operations["crearReglaBono"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bonos/reglas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de una regla de bono */
+        get: operations["obtenerReglaBono"];
+        /** Editar una regla (aplica a los pedidos que se envíen desde ahora) */
+        put: operations["editarReglaBono"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1711,6 +1752,72 @@ export interface components {
             usuarios: number;
             /** Format: int64 */
             clientes: number;
+        };
+        /** @enum {string} */
+        AlcanceBono: "producto" | "categoria" | "catalogo";
+        DatosReglaBono: {
+            nombre: string;
+            alcance: components["schemas"]["AlcanceBono"];
+            /**
+             * Format: int64
+             * @description Obligatorio si alcance = producto
+             */
+            producto_id?: number | null;
+            /**
+             * Format: int64
+             * @description Obligatorio si alcance = categoria
+             */
+            categoria_id?: number | null;
+            /** @description Unidades de un mismo producto en la línea */
+            cantidad_minima: number;
+            /** @description Puntos básicos: 1500 = 15 % */
+            porcentaje_bp: number;
+            /**
+             * Format: date
+             * @description Por defecto, hoy
+             */
+            vigente_desde?: string;
+            /** Format: date */
+            vigente_hasta?: string | null;
+            /** @description null = el bono ganado no vence */
+            vence_dias?: number | null;
+            /** @default true */
+            activa: boolean;
+        };
+        ReglaBono: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            proveedor_id: number;
+            proveedor_nombre: string;
+            nombre: string;
+            alcance: components["schemas"]["AlcanceBono"];
+            /** Format: int64 */
+            producto_id: number | null;
+            producto_nombre: string | null;
+            producto_sku: string | null;
+            /**
+             * Format: int64
+             * @description Sin IVA; para la vista previa
+             */
+            producto_precio: number | null;
+            /** Format: int64 */
+            categoria_id: number | null;
+            categoria_nombre: string | null;
+            cantidad_minima: number;
+            porcentaje_bp: number;
+            /** Format: date */
+            vigente_desde: string;
+            /** Format: date */
+            vigente_hasta: string | null;
+            vence_dias: number | null;
+            activa: boolean;
+            /** @description Activa y dentro de las fechas hoy */
+            vigente: boolean;
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date-time */
+            actualizado_en: string;
         };
         Categoria: {
             /** Format: int64 */
@@ -3993,6 +4100,107 @@ export interface operations {
                     "application/json": components["schemas"]["VistaImportacionStock"];
                 };
             };
+            422: components["responses"]["Error"];
+        };
+    };
+    listarReglasBono: {
+        parameters: {
+            query?: {
+                activa?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReglaBono"][];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    crearReglaBono: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosReglaBono"];
+            };
+        };
+        responses: {
+            /** @description Creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReglaBono"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerReglaBono: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReglaBono"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    editarReglaBono: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosReglaBono"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReglaBono"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };

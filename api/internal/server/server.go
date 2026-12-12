@@ -12,6 +12,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/archivos"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
@@ -56,6 +57,7 @@ type Deps struct {
 	Clientes          *clientes.Handler
 	Proveedores       *proveedores.Handler
 	Stock             *stock.Handler
+	Bonos             *bonos.Handler
 	Archivos          *archivos.Almacen
 }
 
@@ -93,6 +95,9 @@ func New(d Deps) http.Handler {
 		r.Route("/proveedores", d.Proveedores.Routes)
 		if d.Stock != nil {
 			r.Route("/stock", d.Stock.Routes)
+		}
+		if d.Bonos != nil {
+			r.Route("/bonos", d.Bonos.Routes)
 		}
 		if d.Archivos != nil {
 			r.Get("/archivos/{nombre}", d.Archivos.Servir)

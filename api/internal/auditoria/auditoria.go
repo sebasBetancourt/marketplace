@@ -53,6 +53,8 @@ const (
 	ProveedorSuspendido  = "proveedor_suspendido"
 	ProveedorReactivado  = "proveedor_reactivado"
 	StockMovimiento      = "stock_movimiento"
+	ReglaBonoCreada      = "regla_bono_creada"
+	ReglaBonoEditada     = "regla_bono_editada"
 )
 
 type Evento struct {

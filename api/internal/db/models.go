@@ -12,6 +12,59 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AlcanceBono string
+
+const (
+	AlcanceBonoProducto  AlcanceBono = "producto"
+	AlcanceBonoCategoria AlcanceBono = "categoria"
+	AlcanceBonoCatalogo  AlcanceBono = "catalogo"
+)
+
+func (e *AlcanceBono) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AlcanceBono(s)
+	case string:
+		*e = AlcanceBono(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AlcanceBono: %T", src)
+	}
+	return nil
+}
+
+type NullAlcanceBono struct {
+	AlcanceBono AlcanceBono
+	Valid       bool // Valid is true if AlcanceBono is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAlcanceBono) Scan(value interface{}) error {
+	if value == nil {
+		ns.AlcanceBono, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AlcanceBono.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAlcanceBono) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AlcanceBono), nil
+}
+
+func (e AlcanceBono) Valid() bool {
+	switch e {
+	case AlcanceBonoProducto,
+		AlcanceBonoCategoria,
+		AlcanceBonoCatalogo:
+		return true
+	}
+	return false
+}
+
 type CanalSesion string
 
 const (
@@ -393,6 +446,63 @@ func (e RolUsuario) Valid() bool {
 	return false
 }
 
+type TipoMovimientoBilletera string
+
+const (
+	TipoMovimientoBilleteraAbono       TipoMovimientoBilletera = "abono"
+	TipoMovimientoBilleteraUso         TipoMovimientoBilletera = "uso"
+	TipoMovimientoBilleteraDevolucion  TipoMovimientoBilletera = "devolucion"
+	TipoMovimientoBilleteraVencimiento TipoMovimientoBilletera = "vencimiento"
+	TipoMovimientoBilleteraAjuste      TipoMovimientoBilletera = "ajuste"
+)
+
+func (e *TipoMovimientoBilletera) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TipoMovimientoBilletera(s)
+	case string:
+		*e = TipoMovimientoBilletera(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TipoMovimientoBilletera: %T", src)
+	}
+	return nil
+}
+
+type NullTipoMovimientoBilletera struct {
+	TipoMovimientoBilletera TipoMovimientoBilletera
+	Valid                   bool // Valid is true if TipoMovimientoBilletera is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTipoMovimientoBilletera) Scan(value interface{}) error {
+	if value == nil {
+		ns.TipoMovimientoBilletera, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TipoMovimientoBilletera.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTipoMovimientoBilletera) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TipoMovimientoBilletera), nil
+}
+
+func (e TipoMovimientoBilletera) Valid() bool {
+	switch e {
+	case TipoMovimientoBilleteraAbono,
+		TipoMovimientoBilleteraUso,
+		TipoMovimientoBilleteraDevolucion,
+		TipoMovimientoBilleteraVencimiento,
+		TipoMovimientoBilleteraAjuste:
+		return true
+	}
+	return false
+}
+
 type VisibilidadPrecios string
 
 const (
@@ -460,6 +570,27 @@ type Auditoria struct {
 	CreadoEn      pgtype.Timestamptz
 }
 
+type Bono struct {
+	ID                int64
+	ProveedorID       int64
+	ClienteID         int64
+	PedidoProveedorID pgtype.Int8
+	ReglaBonoID       pgtype.Int8
+	MontoInicial      int64
+	MontoDisponible   int64
+	VenceEn           pgtype.Timestamptz
+	CreadoEn          pgtype.Timestamptz
+}
+
+type BonoUso struct {
+	ID                int64
+	PedidoProveedorID int64
+	BonoID            int64
+	Monto             int64
+	Devuelto          int64
+	CreadoEn          pgtype.Timestamptz
+}
+
 type CarritoItem struct {
 	ClienteID  int64
 	ProductoID int64
@@ -501,6 +632,8 @@ type DetallePedido struct {
 	PrecioEstandar    pgtype.Int8
 	PrecioAcordado    pgtype.Int8
 	IvaPct            int16
+	BonoReglaID       pgtype.Int8
+	BonoBp            pgtype.Int4
 }
 
 type IntentoLogin struct {
@@ -524,6 +657,19 @@ type MovimientoStock struct {
 	CostoUnitario pgtype.Int8
 	// Stock después del movimiento; el historial no lo recalcula.
 	StockResultante int32
+}
+
+type MovimientosBilletera struct {
+	ID                int64
+	ProveedorID       int64
+	ClienteID         int64
+	Tipo              TipoMovimientoBilletera
+	Monto             int64
+	BonoID            pgtype.Int8
+	PedidoProveedorID pgtype.Int8
+	UsuarioID         pgtype.Int8
+	Nota              pgtype.Text
+	CreadoEn          pgtype.Timestamptz
 }
 
 type Pedido struct {
@@ -554,6 +700,9 @@ type PedidoProveedor struct {
 	MotivoEstado  pgtype.Text
 	CreadoEn      pgtype.Timestamptz
 	ActualizadoEn pgtype.Timestamptz
+	BonoUsado     int64
+	BonoAplicado  pgtype.Int8
+	BonoGanado    pgtype.Int8
 }
 
 type Producto struct {
@@ -613,6 +762,24 @@ type ProveedorCliente struct {
 	Origen      OrigenCliente
 	CreadoPor   pgtype.Int8
 	CreadoEn    pgtype.Timestamptz
+}
+
+type ReglasBono struct {
+	ID             int64
+	ProveedorID    int64
+	Nombre         string
+	Alcance        AlcanceBono
+	ProductoID     pgtype.Int8
+	CategoriaID    pgtype.Int8
+	CantidadMinima int32
+	PorcentajeBp   int32
+	VigenteDesde   pgtype.Date
+	VigenteHasta   pgtype.Date
+	VenceDias      pgtype.Int4
+	Activa         bool
+	CreadoPor      int64
+	CreadoEn       pgtype.Timestamptz
+	ActualizadoEn  pgtype.Timestamptz
 }
 
 type Sesion struct {
