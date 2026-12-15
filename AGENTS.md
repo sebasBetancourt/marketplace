@@ -16,7 +16,7 @@ El objetivo a largo plazo es convertirlo en un **marketplace B2B multiproveedor*
 
 ### La lógica real del negocio (leer primero)
 
-**Sector:** gremio ferretero. Es el único sector por ahora. La visión multisector de más abajo es a largo plazo.
+**Sector:** gremio ferretero. Es el sector principal; un proveedor puede tener sucursales de otro rubro (la distribuidora piloto tiene una de comida). La visión multisector de más abajo es a largo plazo.
 
 **El dolor de la ferretería:** hoy tiene que pedir cada cosa en un lugar distinto, a varios proveedores.
 Eso le cuesta tiempo y gestión. Lo que quiere es simple: **rápido, confiable y con buena relación calidad-precio**.
@@ -106,13 +106,14 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - El precio lo pone el proveedor, y por producto decide si se le suma IVA.
 - Login con email o celular. Para enviar un pedido siempre hay que tener cuenta.
 - Los pedidos dependen de la temporada y de cuándo se les acaba el stock a las ferreterías.
-- El distribuidor maneja **bonos para clientes**: reglas por producto, categoría o catálogo que abonan un % a una billetera por distribuidora. Ver [`docs/bonos.md`](docs/bonos.md).
+- El distribuidor maneja **bonos para clientes**: reglas por producto, categoría o catálogo que abonan un % a una billetera (hoy por distribuidora; pasará a ser por sucursal). Ver [`docs/bonos.md`](docs/bonos.md).
+- Un proveedor tiene **sucursales** (ej.: Ferretería, Distribuidora de ferretería, Distribuidora de comida). Cada una divide catálogo, stock, pedidos, clientes, bonos y contabilidad, y en la tienda es un vendedor aparte. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
+- **Venta a crédito**: plazo y cupo por cliente, intereses de mora propuestos y aprobados a mano, saldo a favor. Facturación electrónica con **Factus**. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
 - Moneda: COP. País: Colombia.
 
 ### Pendiente de aclarar con el distribuidor
 
 - Flujo de un pedido paso a paso.
-- Formas y plazos de pago (¿contado, crédito, a cuántos días?).
 - Cómo maneja precios (¿lista única, precios por cliente, descuentos por volumen?).
 - Cómo controla el stock.
 - Productos más vendidos y lista de clientes (para tener datos reales de semilla).
@@ -129,7 +130,8 @@ están en **[`docs/scope.md`](docs/scope.md)**. Esa es la fuente de verdad. Si a
 Resumen:
 
 - **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
-- **Sin comisión ni crédito** por ahora. Los bonos están completos (reglas, billetera, redención, insignias, vencimiento y reporte); ver `docs/bonos.md`.
+- **Sin comisión** por ahora. Los bonos están completos (reglas, billetera, redención, insignias, vencimiento y reporte); ver `docs/bonos.md`.
+- Siguiente bloque: **sucursales y módulo contable** (permisos por módulo, cartera y recibos, guía de despacho, mostrador, caja, Factus). Alcance cerrado en `docs/contabilidad.md`.
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
@@ -178,7 +180,7 @@ Infraestructura prevista para la etapa inicial (costos bajos, del orden de decen
 
 - **Ley 1581 de 2012 (protección de datos personales)**: los datos de clientes requieren consentimiento, finalidad clara y control de acceso.
 - La plataforma actúa como **intermediario**: el proveedor sigue siendo quien vende.
-- La facturación electrónica (DIAN) queda para una fase futura. No diseñes nada que la bloquee.
+- La facturación electrónica (DIAN) se hace con **Factus** detrás de una interfaz `Facturador` en Go; quien factura es cada proveedor o sucursal, con su NIT. Ver `docs/contabilidad.md`.
 - Seguridad mínima: control de acceso por rol (admin, proveedor, cliente), backups y SSL.
 
 ---

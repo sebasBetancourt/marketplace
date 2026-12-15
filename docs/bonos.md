@@ -25,7 +25,7 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
 | Cuándo entra el bono | Al marcar el subpedido como **entregado**. Antes se muestra como "pendiente". |
 | Base del cálculo | Valor de la línea **sin IVA**, con el precio acordado (o el estándar si no hubo negociación), menos la parte proporcional del bono redimido en ese pedido. |
 | Redondeo | Hacia abajo, al peso. |
-| Billetera | **Una por distribuidora.** Lo ganado con una distribuidora solo se usa en pedidos a ella. |
+| Billetera | **Una por distribuidora.** Lo ganado con una distribuidora solo se usa en pedidos a ella. Con las sucursales pasa a ser **una por sucursal** (ver `contabilidad.md`). |
 | Vencimiento | Cada bono ganado vence por separado (`vence_dias` de su regla). Al redimir se gasta primero el que vence antes. |
 | Redimir | La ferretería elige cuánto usar al enviar el pedido. Queda **reservado**, se **aplica al confirmar** y se **libera** si el subpedido se cancela o se rechaza. |
 | Tope | El descuento no supera el total del subpedido confirmado. El sobrante vuelve a la billetera. |
@@ -108,5 +108,6 @@ Las cinco fases están hechas (11 de diciembre de 2026).
 
 - El "pendiente por ganar" de *Mi billetera* no descuenta el saldo reservado en esos pedidos (el estimado de cada
   pedido sí). Es una guía.
-- Confirmar con el contador de la distribuidora cómo debe verse el descuento por bono en la factura cuando llegue la
-  facturación electrónica (DIAN).
+- Con el módulo contable (`contabilidad.md`): billetera por sucursal, pérdida del bono ganado con una factura en
+  mora (`perdida_por_mora`) y reversión del bono cuando hay devolución con nota crédito. En la factura electrónica el
+  bono va como descuento comercial antes del IVA (decidido el 15 de diciembre de 2026).

@@ -123,7 +123,9 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 
 ## Futuro (sin fecha)
 
-- **Venta a crédito** y plazos de pago.
+- **Sucursales y módulo contable**: alcance cerrado en [`contabilidad.md`](contabilidad.md) (sucursales como
+  vendedores, permisos por módulo, crédito y cartera, recibos, guía de despacho, mostrador, caja y facturación
+  electrónica con Factus).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por distribuidora, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista
@@ -136,7 +138,6 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - Pagos en línea (Wompi o MercadoPago).
 - Rankings de proveedores, app móvil o PWA, logística.
 - Redis para caché, si una medición lo justifica.
-- Facturación electrónica (DIAN).
 
 ## Lo que se descartó
 

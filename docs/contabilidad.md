@@ -1,0 +1,362 @@
+# Módulo contable y sucursales
+
+**Versión 3, 15 de diciembre de 2026.** Alcance cerrado con Cristian en dos rondas de preguntas. Es la fuente de verdad
+del módulo, como `bonos.md` lo es de los bonos. Los detalles menores que se definen al implementar están en
+[Por confirmar al implementar](#por-confirmar-al-implementar).
+
+## Objetivo
+
+Que cada proveedor lleve toda su operación dentro de S.T.A.R, dividida en **sucursales**, sin pasar datos a mano a
+otro sistema (hoy usan **Siscontri**):
+
+1. **Facturar electrónicamente** a la DIAN por medio de **Factus**, con las líneas sacadas del pedido.
+2. **Vender a crédito** y llevar la **cartera** con abonos, intereses, cupos y saldo a favor.
+3. **Recibos**: de caja por cada pago y de pago final (paz y salvo) cuando la deuda queda en cero.
+4. **Despachar** con una guía de despacho firmada y, más adelante, con foto de entrega.
+5. **Vender en mostrador** (lo más común en la ferretería) descontando stock.
+6. Llevar la **caja completa**: ingresos, egresos y gastos deducibles, por cuenta bancaria.
+7. **Informes** por periodo y por sucursal.
+
+La contabilidad completa (plan de cuentas, asientos, estados financieros, declaraciones) **no** se construye: se
+exporta para el contador. Ver [Fuera de alcance](#fuera-de-alcance).
+
+## Decisiones
+
+| Tema | Decisión |
+|---|---|
+| Datos fiscales por sucursal | **Totalmente configurable** por cuenta: cada sucursal usa los datos de la cuenta (NIT, Factus, cuentas bancarias) o los suyos propios. |
+| Qué divide la sucursal | **Todo**: catálogo, stock, pedidos, ventas, clientes con su cartera y cupo, billetera de bonos y contabilidad. |
+| Sucursal en la tienda | Cada sucursal se ve como un **vendedor aparte**, con su nombre y su página. |
+| Permisos | El dueño de la cuenta crea usuarios y les asigna **módulos**, **nivel** y **sucursales**, con perfiles reutilizables (*Cajero*, *Cartera*, *Despachador*, *Contador*). |
+| Cuentas bancarias | Por sucursal o compartidas. Cada transferencia dice **a qué cuenta entró**. |
+| Medios de pago | **Efectivo y transferencia.** Los cheques quedan para otra versión. |
+| Plazo de crédito | Por cliente, **personalizable** en días (sugeridos: 15, 30 y 90). |
+| Cupo | Máximo por cliente y sucursal. Superarlo avisa, no bloquea. |
+| Intereses de mora | **Tasa personalizable.** Corren desde el día siguiente al vencimiento. El sistema **los propone y alguien los aprueba**. |
+| Pérdida de bonos por mora | Se pierde **solo el bono ganado con esa factura**, cuando la factura lleva **N días vencida**. N es **personalizable** (ej.: 5 o 6 días). |
+| Bloqueo de pedidos | **Manual**: existe la opción de bloquear a un cliente, nunca se activa sola. |
+| Aprobación del crédito | La distribuidora decide **en cada pedido** si va de contado o a crédito. |
+| Saldo a favor | Sí: un pago de más, un anticipo o una nota crédito sobre una factura pagada. |
+| Bono en la factura | **Descuento comercial antes del IVA**, como ya funciona en los pedidos. No cambia nada de lo construido. |
+| Billetera de bonos | **Una por sucursal** (hoy es una por proveedor). |
+| Guía de despacho | Recibo con productos, cantidades, descuento, totales, datos del cliente, enlace a Google Maps y dos firmas. Después, foto de entrega para pasar a *entregado*. |
+| Facturación | Al **confirmar** el pedido. Se puede facturar **una parte** o **varios pedidos** del mismo cliente en una factura. |
+| Ventas de mostrador | Cada venta lleva un **mini recibo interno**. Por ahora no van a la DIAN. Sin lector de código de barras ni impresora térmica. |
+| Devolución con nota crédito | El producto **vuelve al inventario** con un **aviso**, y el bono ganado con lo devuelto **se descuenta**. Si el cliente ya lo gastó, **se deja así**. |
+| Documento soporte | Para compras de mercancía **y** para gastos y servicios. |
+| Caja | Completa: ingresos, egresos y gastos deducibles. |
+| Factus | Cuenta y plan a cargo de Sebastián. |
+
+## Glosario
+
+| Término | Qué es |
+|---|---|
+| **Proveedor (cuenta)** | La empresa o persona que usa S.T.A.R. Ya existe (`proveedores`). |
+| **Sucursal** | Unidad de negocio de la cuenta, con su propio catálogo, stock, pedidos, clientes, bonos y contabilidad. En la tienda es un vendedor. Ej.: *Ferretería*, *Distribuidora de ferretería*, *Distribuidora de comida*. |
+| **Perfil fiscal** | NIT, razón social, régimen, conexión Factus y rango de numeración. Una sucursal usa el de la cuenta o uno propio. |
+| **Conexión Factus** | Credenciales de una cuenta de Factus. |
+| **Rango de numeración** | Prefijo y consecutivos autorizados por la DIAN, consultados en Factus. |
+| **Factura de venta** | Documento electrónico validado por la DIAN. Por ahora solo la **estándar**. |
+| **Nota crédito / débito** | Corrigen una factura validada: la crédito disminuye (devolución, anulación) y la débito aumenta (intereses, ajustes). |
+| **Documento soporte** | Lo que se emite al **comprar** a quien no factura. Tiene nota de ajuste. |
+| **Cuenta por cobrar** | Lo que un cliente debe por una venta a crédito. |
+| **Recibo de caja** | Constancia de un pago recibido, numerada por sucursal. |
+| **Recibo de pago final** | Paz y salvo de una cuenta por cobrar, con todos sus abonos. |
+| **Guía de despacho** | Documento de entrega de un pedido, con firmas. |
+| **Venta de mostrador** | Venta directa en el punto, sin pedido en la tienda, con mini recibo interno. |
+| **Egreso** | Salida de dinero: gasto, servicio, compra o pago a un proveedor de la distribuidora. |
+
+## 1. Sucursales
+
+### Qué divide
+
+- Una cuenta tiene **una o varias sucursales**. Al migrar, cada cuenta existente queda con una sucursal *Principal* y
+  todo lo actual pasa a ella.
+- **Cada producto pertenece a una sucursal**, con su stock, sus precios y sus reglas de bono.
+- **En la tienda, cada sucursal es un vendedor aparte**: su nombre, su página y su grupo en el carrito. El pedido de
+  una ferretería se divide en un subpedido **por sucursal**, igual que hoy entre proveedores.
+- **Clientes por sucursal**: cada sucursal tiene su propia relación con el cliente ("Mis clientes"), sus condiciones
+  de crédito, su cupo, su cartera y su **billetera de bonos**. Lo ganado en una sucursal solo se usa en esa sucursal.
+- Cada documento (factura, nota, recibo, guía, venta de mostrador, egreso) pertenece a **una sucursal**, con sus
+  propios **consecutivos**.
+- Los informes se ven por sucursal o consolidados para la cuenta.
+
+### Perfil fiscal configurable
+
+Cada sucursal elige, por separado:
+
+| Qué | Opciones |
+|---|---|
+| NIT y razón social | Los de la cuenta, o propios. |
+| Conexión Factus | La de la cuenta, otra compartida, o una propia. |
+| Rango de numeración de facturas | Siempre se elige por sucursal (mismo prefijo compartido o uno propio). |
+| Cuentas bancarias | Cuáles de las cuentas registradas recibe. Una cuenta bancaria puede servir a varias sucursales. |
+| Reglas de cartera | Tasa de interés de mora, días para perder el bono y plazo por defecto para clientes nuevos. |
+
+## 2. Usuarios y permisos por módulo
+
+Hoy los permisos son fijos por rol (`proveedor`, `operador_pedidos`). Con este módulo:
+
+- El **dueño** de la cuenta (rol `proveedor`) sigue teniendo todo.
+- El dueño crea **usuarios de su equipo** y les marca:
+  - **Módulos**: Pedidos, Catálogo, Stock, Clientes, Bonos, Facturación, Cartera y recibos, Caja y egresos,
+    Mostrador, Despacho, Informes, Configuración.
+  - **Nivel** en cada módulo: *ver* o *gestionar*.
+  - **Sucursales** a las que tiene acceso.
+- **Perfiles** que el dueño guarda y reutiliza. Vienen cuatro de partida, editables: *Cajero* (mostrador y caja),
+  *Cartera* (clientes, cartera y recibos), *Despachador* (pedidos y despacho) y *Contador* (facturación, caja e
+  informes).
+- La API valida módulo, nivel y sucursal en **cada** petición; el panel solo oculta lo que no corresponde.
+- El rol `operador_pedidos` actual pasa a ser un perfil.
+- Todo cambio de permisos queda en la auditoría.
+
+## 3. Clientes
+
+### Datos fiscales (de la ferretería, compartidos)
+
+Se completan una vez, en la ficha del cliente:
+
+- Tipo de persona, tipo y número de documento con **dígito de verificación** (calculado y validado).
+- Razón social o nombres y apellidos.
+- Responsabilidad fiscal y régimen (tablas de referencia de Factus/DIAN).
+- Municipio con **código DANE**, dirección y teléfono.
+- **Correo de facturación**.
+- **Ubicación en el mapa** (opcional): un punto que alimenta el enlace de Google Maps de la guía.
+
+Si faltan datos al facturar, la pantalla los pide ahí mismo.
+
+### Condiciones comerciales (por sucursal)
+
+- **Forma de pago habitual**: contado o crédito.
+- **Plazo** en días (personalizable).
+- **Cupo máximo**.
+- **Bloqueado para pedidos nuevos**: casilla manual con motivo. El cliente ve en la tienda que debe comunicarse con
+  esa sucursal.
+
+## 4. Facturas de venta
+
+### Desde pedidos
+
+1. En *Facturación → Nueva*, se busca por **número de pedido** o por **cliente**, que muestra sus pedidos
+   confirmados con lo pendiente por facturar.
+2. Se eligen uno o **varios pedidos del mismo cliente y sucursal**, y las líneas se llenan solas desde
+   `detalle_pedido`: producto, unidad, precio acordado sin IVA e IVA por producto.
+3. Se puede **facturar una parte**: por línea se ajusta la cantidad, sin pasar de lo pendiente. El sistema lleva por
+   línea cuánto se ha facturado.
+4. El **bono** aplicado al pedido va como **descuento comercial antes del IVA**, repartido en proporción a las líneas
+   (igual que hoy en el pedido). En una factura parcial va la parte proporcional.
+5. Se elige **forma de pago**:
+   - **Contado**, con el medio de pago (efectivo o transferencia, con su cuenta bancaria).
+   - **Crédito**, con vencimiento según el plazo del cliente. Si supera el **cupo**, avisa y pide confirmar.
+6. Vista previa con totales → **Emitir**. Se guardan número, CUFE, QR, PDF y XML.
+
+### Factura manual
+
+Para ventas que no vienen de la tienda: productos del catálogo de la sucursal (descuentan stock como una venta de
+mostrador) o conceptos libres. Una venta de mostrador también se puede convertir en factura.
+
+### Reglas
+
+- La factura **copia** los datos del cliente y de las líneas al emitir.
+- Estados: `borrador → enviando → validada` o `→ rechazada` (con los mensajes de la DIAN para corregir y reenviar).
+- Una factura validada **no se edita ni se borra**: se corrige con nota crédito o débito.
+- Cada envío lleva un **código de referencia único** (nuestro id): un reintento no crea dos facturas en la DIAN.
+- Si Factus no responde, la factura queda en `enviando` y un trabajo la reconsulta.
+- Se envía al correo de facturación del cliente y queda en *Mis pedidos* de la tienda.
+
+## 5. Notas crédito y débito
+
+- Siempre sobre una **factura validada** de la misma sucursal.
+- **Nota crédito**: devolución total o parcial (por línea y cantidad), descuento posterior o anulación.
+  - En devolución o anulación, el producto **vuelve al inventario** con un movimiento de stock, y se muestra el aviso
+    ("Volvieron 12 Martillo 16 oz al inventario de Ferretería").
+  - Si el pedido **ganó bono**, el bono de lo devuelto **se descuenta** de la billetera hasta donde alcance el saldo.
+    Si el cliente ya lo gastó, no se cobra la diferencia.
+  - Si la factura estaba a crédito, **disminuye la cuenta por cobrar**. Si ya estaba pagada, el valor queda como
+    **saldo a favor**.
+- **Nota débito**: intereses de mora (sección 6), fletes o ajustes de precio. Si estaba a crédito, **aumenta la
+  cuenta por cobrar**.
+
+## 6. Cartera (ventas a crédito)
+
+- Cada factura a crédito crea una **cuenta por cobrar** con valor, vencimiento y saldo.
+- El **saldo nunca se escribe a mano**: factura + notas débito − notas crédito − abonos. Cada cambio queda en un
+  **historial de solo inserción**.
+- Estados: `al día`, `vencida`, `pagada`, `anulada`.
+- **Saldo a favor**: pagos de más, anticipos y notas crédito sobre facturas pagadas. Se aplica a la siguiente factura
+  o abono, o se devuelve con un egreso.
+
+### Intereses de mora
+
+- **Tasa personalizable** por sucursal (porcentaje mensual), con opción de una tasa distinta por cliente. El sistema
+  no deja guardar una tasa por encima de la **tasa de usura** vigente, que se actualiza a mano en la configuración.
+- Corren desde el **día siguiente al vencimiento**, sobre el saldo vencido.
+- Una tarea diaria calcula los intereses y los deja como **propuestos**. En *Cartera → Intereses por aprobar*,
+  alguien con permiso los **aprueba** (se emite la nota débito) o los **descarta** con motivo.
+
+### Pérdida de bonos por mora
+
+- Cuando una factura lleva **N días vencida** (N personalizable por sucursal; ej.: 5 o 6), se pierde el **bono ganado
+  con esa factura** (el de los pedidos que incluye).
+- Se registra en la billetera como movimiento `perdida_por_mora`, hasta donde alcance el saldo.
+- Al cliente se le avisa antes, en su estado de cuenta: "Si no pagas antes del 20 de enero, pierdes $ 32.500 de bono".
+
+### Vistas
+
+- **Estado de cuenta por cliente**: facturas, abonos, notas, intereses, saldo y saldo a favor. Se descarga en PDF.
+- **Edades de cartera**: al día, 1–30, 31–60, 61–90 y más de 90 días vencidos.
+- **Cupo**: usado y disponible por cliente.
+- En la tienda, la ferretería ve su **estado de cuenta** con cada sucursal.
+
+## 7. Recibos de caja y recibo de pago final
+
+**Registrar un pago:**
+
+1. Desde la cartera del cliente → *Registrar pago*.
+2. Valor, fecha, **medio de pago** (efectivo o transferencia), **cuenta bancaria** de destino si es transferencia, y
+   referencia.
+3. Se aplica a una o varias facturas. Por defecto, primero a la que vence antes. Lo que sobra queda como saldo a favor.
+4. Se genera un **recibo de caja** numerado por sucursal (`RC-0001`) en PDF, con saldo antes y después.
+
+**Recibo de pago final**: cuando una cuenta por cobrar llega a cero, se genera solo un recibo con la factura, **cada
+abono con su fecha, valor, medio y cuenta**, las notas e intereses aplicados y la leyenda de pagada.
+
+Reglas:
+
+- Un recibo **no se borra**: se **anula** con motivo y se revierte su efecto. Queda en la auditoría.
+- Los pagos de contado también generan su recibo, para que el recaudo cuadre.
+
+## 8. Guía de despacho
+
+Un documento por subpedido (o por factura parcial) que sirve de recibo de entrega.
+
+**Contenido:**
+
+- Sucursal, número de guía (`GD-0001`), pedido y factura si existe, fecha.
+- **Cliente**: razón social, NIT, teléfono, dirección y **enlace a Google Maps** (por la ubicación marcada o, si no
+  hay, por la dirección).
+- **Tabla de productos**: producto, cantidad, precio unitario, descuento y total por línea.
+- **Totales**: subtotal, **total sin descuento**, el descuento por separado y el **total con descuento**.
+- **Dos firmas**: quien **despachó** y el **cliente** que recibe (nombre, cédula y firma).
+
+**Versión virtual** para quien reparte: la misma guía en el celular, con el botón de Google Maps para navegar hasta
+la entrega. Es un enlace, no un mapa incrustado, así que la CSP no cambia.
+
+**Prueba de entrega (fase posterior)**: quien entrega sube una **foto** de la guía firmada o de la mercancía recibida,
+y con eso el pedido pasa a **entregado**. Las fotos usan el almacenamiento de imágenes que ya existe.
+
+## 9. Ventas de mostrador
+
+El punto de venta de la sucursal, pensado para la *Ferretería*:
+
+- Pantalla rápida: buscar producto por nombre o SKU, cantidad, total y **medio de pago**. Cliente opcional.
+- Cada venta **descuenta el stock** de la sucursal y registra el ingreso en la caja.
+- Genera un **mini recibo interno** numerado (`VM-0001`) que se puede imprimir o descargar. No va a la DIAN.
+- Si el cliente pide factura, la venta se **convierte en factura electrónica** desde ahí mismo.
+- **Cierre de caja** por turno o día: ventas por medio de pago, efectivo esperado contra contado, y diferencia.
+
+El sistema queda preparado para que, cuando lo definan con el contador, estas ventas también puedan salir como
+documento equivalente electrónico (POS).
+
+## 10. Caja: ingresos y egresos
+
+- **Ingresos**: recibos de caja, ventas de mostrador y otros ingresos (con concepto).
+- **Egresos**: gastos, servicios, compras de mercancía y pagos a proveedores de la distribuidora. Cada egreso tiene:
+  - Sucursal, fecha, valor, medio de pago y cuenta bancaria de salida.
+  - **Categoría** (arriendo, servicios públicos, transporte, nómina, compras, etc.; configurable).
+  - **Deducible** sí/no, con su soporte: factura del proveedor adjunta o **documento soporte** emitido.
+  - Archivo adjunto (foto o PDF).
+- Saldo por **caja (efectivo)** y por **cuenta bancaria**.
+
+## 11. Documento soporte
+
+- Para compras a quien no factura: mercancía, gastos o servicios.
+- Se registra el vendedor (persona o empresa, con sus datos), concepto, valor y retenciones si aplican, y se envía a
+  Factus.
+- Si es **mercancía**, se eligen productos de la sucursal y cantidades: al emitir, entran al inventario como *entrada
+  por compra* con su costo.
+- Si es **gasto o servicio**, crea el **egreso** deducible correspondiente.
+- Tiene su **nota de ajuste**.
+
+## 12. Factus
+
+- Cada cuenta registra **una o varias conexiones** de Factus; cada sucursal elige cuál usa y su rango de numeración.
+- Credenciales OAuth2 de Factus **cifradas** con `AUTH_ENCRYPTION_KEY`; nunca vuelven al navegador.
+- Al guardar, se prueban las credenciales y se traen los rangos de numeración.
+- Ambientes: **pruebas** y **producción**, por conexión.
+- El token se renueva solo.
+- Documentos: factura de venta, nota crédito, nota débito, documento soporte y nota de ajuste.
+- Todo pasa por una interfaz `Facturador` en Go, para poder cambiar de proveedor sin tocar el resto.
+- Solo la API llama a Factus; el navegador no, así que la CSP no cambia.
+
+## 13. Informes
+
+Filtrables por **rango de fechas** y **sucursal** (o consolidado); exportables a CSV/Excel:
+
+| Informe | Qué muestra |
+|---|---|
+| **Ventas** | Facturas, notas y ventas de mostrador: subtotal, descuentos, IVA por tarifa y total. Por cliente, producto y vendedor. |
+| **Recaudo** | Ingresos por **medio de pago** y por **cuenta bancaria**. |
+| **Caja** | Ingresos, egresos y saldo por caja y por cuenta; cierres de caja. |
+| **Egresos** | Por categoría, deducibles y no deducibles. |
+| **Movimientos** | Todo en orden cronológico: facturas, notas, recibos, ventas, egresos y anulaciones. |
+| **Cartera** | Saldo por cliente, vencido y por vencer, edades, cupos, saldos a favor e intereses. |
+| **IVA** | IVA generado (ventas) y descontable (compras con soporte), por tarifa. |
+| **Documentos rechazados** | Facturas y notas con error de la DIAN. |
+
+## 14. Migración desde Siscontri
+
+- **Clientes** con datos fiscales: importación por CSV.
+- **Cartera abierta**: cada factura pendiente de Siscontri entra como cuenta por cobrar de *saldo inicial*, con su
+  número original, fecha, vencimiento y saldo. No se reenvía a la DIAN.
+- **Saldos a favor** iniciales.
+- **Productos y stock** por sucursal: ya existe la importación por CSV; se agrega la columna de sucursal.
+- Se define una **fecha de corte**: lo anterior queda en Siscontri, lo nuevo en S.T.A.R.
+
+## 15. Impacto en lo que ya existe
+
+| Módulo actual | Cambio |
+|---|---|
+| Productos y stock | Columna `sucursal_id`; movimientos e importaciones CSV por sucursal. |
+| Pedidos | El subpedido se divide por **sucursal**. La bandeja del panel filtra por sucursal. |
+| Tienda | Cada sucursal es un **vendedor**: página propia, agrupación en el carrito y en *Mis pedidos*. |
+| Clientes | "Mis clientes" pasa a ser por sucursal. Datos fiscales, ubicación, condiciones de crédito y bloqueo. |
+| Bonos | Reglas y **billetera por sucursal**. La billetera actual de cada proveedor pasa a su sucursal *Principal*. Nuevos movimientos: `perdida_por_mora` y reversión por devolución. |
+| Bono en el pedido | Sin cambios: sigue como descuento antes del IVA. |
+| Permisos | De roles fijos a módulos, niveles y sucursales por usuario. |
+| Despacho | La guía puede, a futuro, marcar el pedido como entregado con foto. |
+
+## 16. Fases
+
+Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mientras se configura Factus.
+
+1. **Sucursales y permisos por módulo.** Productos, stock, pedidos, clientes y bonos por sucursal; vendedor por
+   sucursal en la tienda. Es la base de todo lo demás.
+2. **Datos fiscales y condiciones de crédito del cliente**, y migración de clientes desde Siscontri.
+3. **Cartera, recibos de caja y saldo a favor**, con la cartera inicial migrada.
+4. **Guía de despacho** (impresa y virtual con Google Maps).
+5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
+6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
+7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
+8. **Documento soporte** para compras y gastos.
+9. **Informes y exportación.**
+10. **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.**
+
+## Fuera de alcance (por ahora)
+
+- Contabilidad completa: PUC, asientos, balances, estados financieros y declaraciones. Se exporta.
+- **Cheques** (otra versión).
+- Documento equivalente electrónico POS para mostrador (hasta que lo definan con el contador).
+- Lector de código de barras e impresora térmica.
+- Factura de exportación, nómina electrónica y RADIAN (factura como título valor y factoring).
+- Pagos en línea (Wompi, MercadoPago).
+- Conciliación bancaria automática.
+
+## Por confirmar al implementar
+
+Detalles que no cambian el diseño y se resuelven en la fase correspondiente:
+
+- Si el bono perdido por mora **se recupera** cuando el cliente paga (propuesta: no).
+- Si el cliente bloqueado puede seguir viendo precios y armando carrito (propuesta: sí, pero no enviar).
+- Qué datos del despachador lleva la guía (nombre y cédula, o también vehículo y placa).
+- Formato de numeración de los documentos internos (`RC`, `GD`, `VM`) y si cada sucursal puede elegir su prefijo.
