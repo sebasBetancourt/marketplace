@@ -209,6 +209,10 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		}); err != nil {
 			return auth.ErrorDeGuardado(err)
 		}
+		// Puente hasta el paso 4: la tienda lee los datos de vendedor de la cuenta.
+		if err := q.SincronizarPrincipalDesdeProveedor(ctx, id); err != nil {
+			return err
+		}
 		cambios := map[string]any{}
 		if antes.VisibilidadPrecios != in.VisibilidadPrecios {
 			cambios["visibilidad_precios"] = map[string]any{"antes": antes.VisibilidadPrecios, "ahora": in.VisibilidadPrecios}

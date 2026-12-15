@@ -223,11 +223,13 @@ Gracias a D3 y D4 casi no cambia:
 
 Cada paso deja el sistema funcionando y se puede subir por separado.
 
-1. **Migración y sqlc**: `00009_sucursales.sql`, ajustar consultas para que compilen con las columnas nuevas (todo
+1. ✅ **Migración y sqlc**: `00009_sucursales.sql`, ajustar consultas para que compilen con las columnas nuevas (todo
    en la sucursal principal). Sin cambios visibles.
-2. **Auth**: sesión con permisos y sucursales, `SucursalesVisibles`, `productos:ver`, perfiles y `/auth/me`. Pruebas
+2. ✅ **Auth**: sesión con permisos y sucursales, `SucursalesVisibles`, `productos:ver`, perfiles y `/auth/me`. Pruebas
    unitarias de `Puede` y `SucursalesVisibles`.
-3. **Sucursales**: API, pantalla de configuración y selector del panel.
+3. ✅ **Sucursales**: API, pantalla de configuración y selector del panel. Mientras la tienda lea los datos de
+   vendedor de `proveedores` (hasta el paso 4), la sucursal principal y "Mi distribuidora" se sincronizan en los
+   dos sentidos, y el slug de la principal no se puede cambiar.
 4. **Catálogo, productos y stock** por sucursal, en API y panel. Revisar la tienda con dos sucursales.
 5. **Carrito, pedidos y clientes** por sucursal.
 6. **Bonos** por sucursal (reglas, billetera, reporte, vencimiento).

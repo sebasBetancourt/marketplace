@@ -9,6 +9,6 @@ export type Rol = Exclude<components['schemas']['Rol'], 'cliente'>
 export const etiquetaRol: Record<components['schemas']['Rol'], string> = {
   superadmin: 'Superadmin',
   proveedor: 'Distribuidora',
-  operador_pedidos: 'Operador de pedidos',
+  operador_pedidos: 'Equipo',
   cliente: 'Ferretería',
 }

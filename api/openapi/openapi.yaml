@@ -476,6 +476,104 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /sucursales:
+    get:
+      tags: [sucursales]
+      summary: Sucursales que puede ver la sesión (alimenta el selector del panel)
+      description: El equipo ve solo las que tiene asignadas. El superadmin pasa proveedor_id.
+      operationId: listarSucursales
+      parameters:
+        - { name: proveedor_id, in: query, schema: { type: integer, format: int64 }, description: "Solo superadmin" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Sucursal" } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [sucursales]
+      summary: Crear una sucursal (solo el dueño de la cuenta)
+      operationId: crearSucursal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosSucursal" }
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /sucursales/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [sucursales]
+      summary: Detalle de una sucursal
+      operationId: obtenerSucursal
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [sucursales]
+      summary: Editar una sucursal (solo el dueño)
+      description: El slug solo cambia si la sucursal no tiene pedidos y no es la principal.
+      operationId: editarSucursal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosSucursal" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /sucursales/{id}/activar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [sucursales]
+      summary: Activar una sucursal
+      operationId: activarSucursal
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /sucursales/{id}/desactivar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [sucursales]
+      summary: Desactivar una sucursal (sus productos dejan de verse en la tienda; la principal no se desactiva)
+      operationId: desactivarSucursal
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /perfiles:
     get:
       tags: [usuarios]
@@ -2573,6 +2671,39 @@ components:
           type: array
           description: Vacío = todas las de su cuenta
           items: { type: integer, format: int64 }
+
+    Sucursal:
+      type: object
+      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, creado_en, actualizado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        proveedor_id: { type: integer, format: int64 }
+        nombre: { type: string }
+        slug: { type: string, description: "URL de su página en la tienda" }
+        ciudad: { type: string }
+        direccion: { type: [string, "null"] }
+        whatsapp: { type: [string, "null"], description: "E.164" }
+        email: { type: [string, "null"] }
+        visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
+        es_principal: { type: boolean }
+        activa: { type: boolean }
+        productos_activos: { type: integer }
+        pedidos: { type: integer }
+        slug_editable: { type: boolean }
+        creado_en: { type: string, format: date-time }
+        actualizado_en: { type: string, format: date-time }
+
+    DatosSucursal:
+      type: object
+      required: [nombre, ciudad, visibilidad_precios]
+      properties:
+        nombre: { type: string, maxLength: 120 }
+        slug: { type: string, maxLength: 80, description: "Opcional: si va vacío sale del nombre" }
+        ciudad: { type: string, maxLength: 100 }
+        direccion: { type: string, maxLength: 300 }
+        whatsapp: { type: string, description: "Se normaliza a E.164" }
+        email: { type: string, maxLength: 254 }
+        visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
 
     Modulo:
       type: object

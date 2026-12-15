@@ -476,6 +476,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sucursales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sucursales que puede ver la sesión (alimenta el selector del panel)
+         * @description El equipo ve solo las que tiene asignadas. El superadmin pasa proveedor_id.
+         */
+        get: operations["listarSucursales"];
+        put?: never;
+        /** Crear una sucursal (solo el dueño de la cuenta) */
+        post: operations["crearSucursal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sucursales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de una sucursal */
+        get: operations["obtenerSucursal"];
+        /**
+         * Editar una sucursal (solo el dueño)
+         * @description El slug solo cambia si la sucursal no tiene pedidos y no es la principal.
+         */
+        put: operations["editarSucursal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sucursales/{id}/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activar una sucursal */
+        post: operations["activarSucursal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sucursales/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desactivar una sucursal (sus productos dejan de verse en la tienda; la principal no se desactiva) */
+        post: operations["desactivarSucursal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/perfiles": {
         parameters: {
             query?: never;
@@ -2314,6 +2396,41 @@ export interface components {
             /** @description Vacío = todas las de su cuenta */
             sucursales: number[];
         };
+        Sucursal: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            proveedor_id: number;
+            nombre: string;
+            /** @description URL de su página en la tienda */
+            slug: string;
+            ciudad: string;
+            direccion: string | null;
+            /** @description E.164 */
+            whatsapp: string | null;
+            email: string | null;
+            visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
+            es_principal: boolean;
+            activa: boolean;
+            productos_activos: number;
+            pedidos: number;
+            slug_editable: boolean;
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date-time */
+            actualizado_en: string;
+        };
+        DatosSucursal: {
+            nombre: string;
+            /** @description Opcional: si va vacío sale del nombre */
+            slug?: string;
+            ciudad: string;
+            direccion?: string;
+            /** @description Se normaliza a E.164 */
+            whatsapp?: string;
+            email?: string;
+            visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
+        };
         Modulo: {
             /** @example stock */
             clave: string;
@@ -3240,6 +3357,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarSucursales: {
+        parameters: {
+            query?: {
+                /** @description Solo superadmin */
+                proveedor_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sucursal"][];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    crearSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosSucursal"];
+            };
+        };
+        responses: {
+            /** @description Creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sucursal"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sucursal"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    editarSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosSucursal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sucursal"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    activarSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sucursal"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    desactivarSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sucursal"];
                 };
             };
             404: components["responses"]["Error"];
