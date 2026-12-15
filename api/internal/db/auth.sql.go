@@ -54,9 +54,15 @@ func (q *Queries) AvanzarPasoTOTP(ctx context.Context, arg AvanzarPasoTOTPParams
 
 const buscarSesionPorToken = `-- name: BuscarSesionPorToken :one
 SELECT s.id, s.usuario_id, s.canal, s.pendiente_2fa, s.expira_en, s.ultimo_uso_en, s.revocada_en,
-       u.nombre, u.rol, u.proveedor_id, u.cliente_id, u.activo, u.debe_cambiar_password
+       u.nombre, u.rol, u.proveedor_id, u.cliente_id, u.activo, u.debe_cambiar_password,
+       -- Perfil del miembro del equipo (solo si es de su misma cuenta) y sus sucursales.
+       (pp.id IS NOT NULL)::boolean AS tiene_perfil,
+       coalesce(pp.permisos, '{}')::text[] AS perfil_permisos,
+       (SELECT coalesce(array_agg(us.sucursal_id ORDER BY us.sucursal_id), '{}')
+        FROM usuario_sucursales us WHERE us.usuario_id = u.id)::bigint[] AS sucursales
 FROM sesiones s
 JOIN usuarios u ON u.id = s.usuario_id
+LEFT JOIN perfiles_permiso pp ON pp.id = u.perfil_id AND pp.proveedor_id = u.proveedor_id
 WHERE s.token_hash = $1
 `
 
@@ -74,6 +80,9 @@ type BuscarSesionPorTokenRow struct {
 	ClienteID           pgtype.Int8
 	Activo              bool
 	DebeCambiarPassword bool
+	TienePerfil         bool
+	PerfilPermisos      []string
+	Sucursales          []int64
 }
 
 func (q *Queries) BuscarSesionPorToken(ctx context.Context, tokenHash []byte) (BuscarSesionPorTokenRow, error) {
@@ -93,6 +102,9 @@ func (q *Queries) BuscarSesionPorToken(ctx context.Context, tokenHash []byte) (B
 		&i.ClienteID,
 		&i.Activo,
 		&i.DebeCambiarPassword,
+		&i.TienePerfil,
+		&i.PerfilPermisos,
+		&i.Sucursales,
 	)
 	return i, err
 }

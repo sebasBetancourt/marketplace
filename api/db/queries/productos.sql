@@ -46,8 +46,8 @@ LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE p.id = @id;
 
 -- name: CrearProducto :one
-INSERT INTO productos (proveedor_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
-VALUES (@proveedor_id, @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @precio, @iva_pct, @stock, @activo)
+INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
+VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @precio, @iva_pct, @stock, @activo)
 RETURNING id;
 
 -- El slug no cambia al editar: es la URL pública y la que usan las pautas.

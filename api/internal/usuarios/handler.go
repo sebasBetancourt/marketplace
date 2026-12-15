@@ -48,6 +48,109 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Post("/{id}/password", h.resetearPassword)
 	r.Post("/{id}/sesiones/revocar", h.revocarSesiones)
 	r.Post("/{id}/2fa/desactivar", h.desactivar2FA)
+	r.Put("/{id}/permisos", h.asignarPermisos)
+}
+
+// RoutesPerfiles se monta en /perfiles: perfiles de permisos del equipo de la cuenta.
+func (h *Handler) RoutesPerfiles(r chi.Router) {
+	r.Use(h.auth.RequerirPermiso(auth.PermUsuariosAdministrar))
+	r.Get("/", h.listarPerfiles)
+	r.Get("/modulos", h.modulos)
+	r.Post("/", h.crearPerfil)
+	r.Get("/{id}", h.obtenerPerfil)
+	r.Put("/{id}", h.editarPerfil)
+}
+
+type perfilRequest struct {
+	Nombre   string         `json:"nombre"`
+	Permisos []auth.Permiso `json:"permisos"`
+}
+
+// modulos: la tabla de módulos asignables (para armar el editor de perfiles).
+func (h *Handler) modulos(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, http.StatusOK, auth.Modulos)
+}
+
+func (h *Handler) listarPerfiles(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	ps, err := h.svc.ListarPerfiles(r.Context(), s)
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, ps)
+}
+
+func (h *Handler) obtenerPerfil(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	p, err := h.svc.ObtenerPerfil(r.Context(), s, id)
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, p)
+}
+
+func (h *Handler) crearPerfil(w http.ResponseWriter, r *http.Request) {
+	var req perfilRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	p, err := h.svc.CrearPerfil(r.Context(), s, req.Nombre, req.Permisos, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, p)
+}
+
+func (h *Handler) editarPerfil(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req perfilRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	p, err := h.svc.EditarPerfil(r.Context(), s, id, req.Nombre, req.Permisos, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, p)
+}
+
+type permisosRequest struct {
+	PerfilID    *int64  `json:"perfil_id"`
+	SucursalIDs []int64 `json:"sucursal_ids"`
+}
+
+func (h *Handler) asignarPermisos(w http.ResponseWriter, r *http.Request) {
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req permisosRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	s, _ := auth.SesionDe(r.Context())
+	u, err := h.svc.AsignarPermisos(r.Context(), s, id, req.PerfilID, req.SucursalIDs, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, respuesta(u))
 }
 
 // ---------------------------------------------------------------------------
@@ -67,6 +170,9 @@ type usuarioResponse struct {
 	DebeCambiarPassword bool          `json:"debe_cambiar_password"`
 	UltimoAccesoEn      *time.Time    `json:"ultimo_acceso_en"`
 	CreadoEn            time.Time     `json:"creado_en"`
+	PerfilID            *int64        `json:"perfil_id"`
+	PerfilNombre        *string       `json:"perfil_nombre"`
+	Sucursales          []int64       `json:"sucursales"`
 }
 
 func respuesta(u Usuario) usuarioResponse {

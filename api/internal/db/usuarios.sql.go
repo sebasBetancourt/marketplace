@@ -34,6 +34,60 @@ func (q *Queries) ActualizarDatosUsuario(ctx context.Context, arg ActualizarDato
 	return err
 }
 
+const actualizarPerfil = `-- name: ActualizarPerfil :execrows
+UPDATE perfiles_permiso SET nombre = $1, permisos = $2::text[], actualizado_en = now()
+WHERE id = $3 AND proveedor_id = $4
+`
+
+type ActualizarPerfilParams struct {
+	Nombre      string
+	Permisos    []string
+	ID          int64
+	ProveedorID int64
+}
+
+func (q *Queries) ActualizarPerfil(ctx context.Context, arg ActualizarPerfilParams) (int64, error) {
+	result, err := q.db.Exec(ctx, actualizarPerfil,
+		arg.Nombre,
+		arg.Permisos,
+		arg.ID,
+		arg.ProveedorID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const agregarSucursalesUsuario = `-- name: AgregarSucursalesUsuario :exec
+INSERT INTO usuario_sucursales (usuario_id, sucursal_id)
+SELECT $1, unnest($2::bigint[])
+`
+
+type AgregarSucursalesUsuarioParams struct {
+	UsuarioID   int64
+	SucursalIds []int64
+}
+
+func (q *Queries) AgregarSucursalesUsuario(ctx context.Context, arg AgregarSucursalesUsuarioParams) error {
+	_, err := q.db.Exec(ctx, agregarSucursalesUsuario, arg.UsuarioID, arg.SucursalIds)
+	return err
+}
+
+const asignarPerfilUsuario = `-- name: AsignarPerfilUsuario :exec
+UPDATE usuarios SET perfil_id = $1, actualizado_en = now() WHERE id = $2
+`
+
+type AsignarPerfilUsuarioParams struct {
+	PerfilID pgtype.Int8
+	ID       int64
+}
+
+func (q *Queries) AsignarPerfilUsuario(ctx context.Context, arg AsignarPerfilUsuarioParams) error {
+	_, err := q.db.Exec(ctx, asignarPerfilUsuario, arg.PerfilID, arg.ID)
+	return err
+}
+
 const bloquearSuperadminsActivos = `-- name: BloquearSuperadminsActivos :many
 SELECT id FROM usuarios WHERE rol = 'superadmin' AND activo FOR UPDATE
 `
@@ -98,6 +152,23 @@ func (q *Queries) CambiarRolUsuario(ctx context.Context, arg CambiarRolUsuarioPa
 	return err
 }
 
+const contarSucursalesDeProveedor = `-- name: ContarSucursalesDeProveedor :one
+SELECT count(*) FROM sucursales WHERE proveedor_id = $1 AND id = ANY($2::bigint[])
+`
+
+type ContarSucursalesDeProveedorParams struct {
+	ProveedorID int64
+	Ids         []int64
+}
+
+// Cuántas de esas sucursales son de la cuenta (para validar antes de asignar).
+func (q *Queries) ContarSucursalesDeProveedor(ctx context.Context, arg ContarSucursalesDeProveedorParams) (int64, error) {
+	row := q.db.QueryRow(ctx, contarSucursalesDeProveedor, arg.ProveedorID, arg.Ids)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const contarUsuarios = `-- name: ContarUsuarios :one
 SELECT count(*)
 FROM usuarios
@@ -129,19 +200,90 @@ func (q *Queries) ContarUsuarios(ctx context.Context, arg ContarUsuariosParams) 
 	return count, err
 }
 
+const crearPerfil = `-- name: CrearPerfil :one
+INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
+VALUES ($1, $2, $3::text[])
+RETURNING id
+`
+
+type CrearPerfilParams struct {
+	ProveedorID int64
+	Nombre      string
+	Permisos    []string
+}
+
+func (q *Queries) CrearPerfil(ctx context.Context, arg CrearPerfilParams) (int64, error) {
+	row := q.db.QueryRow(ctx, crearPerfil, arg.ProveedorID, arg.Nombre, arg.Permisos)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listarPerfiles = `-- name: ListarPerfiles :many
+
+SELECT pp.id, pp.nombre, pp.permisos, pp.creado_en, pp.actualizado_en,
+       (SELECT count(*) FROM usuarios u WHERE u.perfil_id = pp.id) AS usuarios
+FROM perfiles_permiso pp
+WHERE pp.proveedor_id = $1
+ORDER BY pp.nombre
+`
+
+type ListarPerfilesRow struct {
+	ID            int64
+	Nombre        string
+	Permisos      []string
+	CreadoEn      pgtype.Timestamptz
+	ActualizadoEn pgtype.Timestamptz
+	Usuarios      int64
+}
+
+// ---------------------------------------------------------------------------
+// Perfiles de permisos y sucursales del equipo
+// ---------------------------------------------------------------------------
+func (q *Queries) ListarPerfiles(ctx context.Context, proveedorID int64) ([]ListarPerfilesRow, error) {
+	rows, err := q.db.Query(ctx, listarPerfiles, proveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListarPerfilesRow{}
+	for rows.Next() {
+		var i ListarPerfilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.Permisos,
+			&i.CreadoEn,
+			&i.ActualizadoEn,
+			&i.Usuarios,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listarUsuarios = `-- name: ListarUsuarios :many
-SELECT id, nombre, email, telefono, rol, proveedor_id, cliente_id, activo,
-       (totp_activado_en IS NOT NULL)::boolean AS dos_pasos, debe_cambiar_password,
-       ultimo_acceso_en, creado_en
+SELECT usuarios.id, usuarios.nombre, usuarios.email, usuarios.telefono, usuarios.rol, usuarios.proveedor_id,
+       usuarios.cliente_id, usuarios.activo, (usuarios.totp_activado_en IS NOT NULL)::boolean AS dos_pasos,
+       usuarios.debe_cambiar_password, usuarios.ultimo_acceso_en, usuarios.creado_en,
+       usuarios.perfil_id, pf.nombre AS perfil_nombre,
+       (SELECT coalesce(array_agg(us.sucursal_id ORDER BY us.sucursal_id), '{}')
+        FROM usuario_sucursales us WHERE us.usuario_id = usuarios.id)::bigint[] AS sucursales
 FROM usuarios
-WHERE rol::text = ANY($1::text[])
-  AND ($2::bigint IS NULL OR proveedor_id = $2)
-  AND ($3::boolean IS NULL OR activo = $3)
+LEFT JOIN perfiles_permiso pf ON pf.id = usuarios.perfil_id
+WHERE usuarios.rol::text = ANY($1::text[])
+  AND ($2::bigint IS NULL OR usuarios.proveedor_id = $2)
+  AND ($3::boolean IS NULL OR usuarios.activo = $3)
   AND ($4::text IS NULL
-       OR nombre ILIKE '%' || $4 || '%'
-       OR email ILIKE '%' || $4 || '%'
-       OR telefono LIKE '%' || $4 || '%')
-ORDER BY nombre, id
+       OR usuarios.nombre ILIKE '%' || $4 || '%'
+       OR usuarios.email ILIKE '%' || $4 || '%'
+       OR usuarios.telefono LIKE '%' || $4 || '%')
+ORDER BY usuarios.nombre, usuarios.id
 LIMIT $6 OFFSET $5
 `
 
@@ -167,6 +309,9 @@ type ListarUsuariosRow struct {
 	DebeCambiarPassword bool
 	UltimoAccesoEn      pgtype.Timestamptz
 	CreadoEn            pgtype.Timestamptz
+	PerfilID            pgtype.Int8
+	PerfilNombre        pgtype.Text
+	Sucursales          []int64
 }
 
 // Filtros opcionales: un NULL no filtra. roles limita a esos roles (el
@@ -200,6 +345,9 @@ func (q *Queries) ListarUsuarios(ctx context.Context, arg ListarUsuariosParams) 
 			&i.DebeCambiarPassword,
 			&i.UltimoAccesoEn,
 			&i.CreadoEn,
+			&i.PerfilID,
+			&i.PerfilNombre,
+			&i.Sucursales,
 		); err != nil {
 			return nil, err
 		}
@@ -211,12 +359,51 @@ func (q *Queries) ListarUsuarios(ctx context.Context, arg ListarUsuariosParams) 
 	return items, nil
 }
 
+const obtenerPerfil = `-- name: ObtenerPerfil :one
+SELECT pp.id, pp.nombre, pp.permisos, pp.creado_en, pp.actualizado_en,
+       (SELECT count(*) FROM usuarios u WHERE u.perfil_id = pp.id) AS usuarios
+FROM perfiles_permiso pp
+WHERE pp.id = $1 AND pp.proveedor_id = $2
+`
+
+type ObtenerPerfilParams struct {
+	ID          int64
+	ProveedorID int64
+}
+
+type ObtenerPerfilRow struct {
+	ID            int64
+	Nombre        string
+	Permisos      []string
+	CreadoEn      pgtype.Timestamptz
+	ActualizadoEn pgtype.Timestamptz
+	Usuarios      int64
+}
+
+func (q *Queries) ObtenerPerfil(ctx context.Context, arg ObtenerPerfilParams) (ObtenerPerfilRow, error) {
+	row := q.db.QueryRow(ctx, obtenerPerfil, arg.ID, arg.ProveedorID)
+	var i ObtenerPerfilRow
+	err := row.Scan(
+		&i.ID,
+		&i.Nombre,
+		&i.Permisos,
+		&i.CreadoEn,
+		&i.ActualizadoEn,
+		&i.Usuarios,
+	)
+	return i, err
+}
+
 const obtenerUsuarioDetalle = `-- name: ObtenerUsuarioDetalle :one
-SELECT id, nombre, email, telefono, rol, proveedor_id, cliente_id, activo,
-       (totp_activado_en IS NOT NULL)::boolean AS dos_pasos, debe_cambiar_password,
-       ultimo_acceso_en, creado_en
+SELECT usuarios.id, usuarios.nombre, usuarios.email, usuarios.telefono, usuarios.rol, usuarios.proveedor_id,
+       usuarios.cliente_id, usuarios.activo, (usuarios.totp_activado_en IS NOT NULL)::boolean AS dos_pasos,
+       usuarios.debe_cambiar_password, usuarios.ultimo_acceso_en, usuarios.creado_en,
+       usuarios.perfil_id, pf.nombre AS perfil_nombre,
+       (SELECT coalesce(array_agg(us.sucursal_id ORDER BY us.sucursal_id), '{}')
+        FROM usuario_sucursales us WHERE us.usuario_id = usuarios.id)::bigint[] AS sucursales
 FROM usuarios
-WHERE id = $1
+LEFT JOIN perfiles_permiso pf ON pf.id = usuarios.perfil_id
+WHERE usuarios.id = $1
 `
 
 type ObtenerUsuarioDetalleRow struct {
@@ -232,6 +419,9 @@ type ObtenerUsuarioDetalleRow struct {
 	DebeCambiarPassword bool
 	UltimoAccesoEn      pgtype.Timestamptz
 	CreadoEn            pgtype.Timestamptz
+	PerfilID            pgtype.Int8
+	PerfilNombre        pgtype.Text
+	Sucursales          []int64
 }
 
 func (q *Queries) ObtenerUsuarioDetalle(ctx context.Context, id int64) (ObtenerUsuarioDetalleRow, error) {
@@ -250,8 +440,20 @@ func (q *Queries) ObtenerUsuarioDetalle(ctx context.Context, id int64) (ObtenerU
 		&i.DebeCambiarPassword,
 		&i.UltimoAccesoEn,
 		&i.CreadoEn,
+		&i.PerfilID,
+		&i.PerfilNombre,
+		&i.Sucursales,
 	)
 	return i, err
+}
+
+const quitarSucursalesUsuario = `-- name: QuitarSucursalesUsuario :exec
+DELETE FROM usuario_sucursales WHERE usuario_id = $1
+`
+
+func (q *Queries) QuitarSucursalesUsuario(ctx context.Context, usuarioID int64) error {
+	_, err := q.db.Exec(ctx, quitarSucursalesUsuario, usuarioID)
+	return err
 }
 
 const resetearPassword = `-- name: ResetearPassword :exec

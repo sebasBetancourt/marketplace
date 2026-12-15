@@ -172,8 +172,8 @@ func (q *Queries) ClienteEsDeProveedor(ctx context.Context, arg ClienteEsDeProve
 }
 
 const crearBono = `-- name: CrearBono :one
-INSERT INTO bonos (proveedor_id, cliente_id, pedido_proveedor_id, regla_bono_id, monto_inicial, monto_disponible, vence_en)
-VALUES ($1, $2, $3, $4, $5, $5, $6)
+INSERT INTO bonos (proveedor_id, sucursal_id, cliente_id, pedido_proveedor_id, regla_bono_id, monto_inicial, monto_disponible, vence_en)
+VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4, $5, $5, $6)
 RETURNING id
 `
 
@@ -201,9 +201,9 @@ func (q *Queries) CrearBono(ctx context.Context, arg CrearBonoParams) (int64, er
 }
 
 const crearReglaBono = `-- name: CrearReglaBono :one
-INSERT INTO reglas_bono (proveedor_id, nombre, alcance, producto_id, categoria_id, cantidad_minima,
+INSERT INTO reglas_bono (proveedor_id, sucursal_id, nombre, alcance, producto_id, categoria_id, cantidad_minima,
                          porcentaje_bp, vigente_desde, vigente_hasta, vence_dias, activa, creado_por)
-VALUES ($1, $2, $3, $4, $5, $6,
+VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11, $12)
 RETURNING id
 `
@@ -778,8 +778,8 @@ func (q *Queries) ProductosParaBono(ctx context.Context, ids []int64) ([]Product
 }
 
 const registrarMovimientoBilletera = `-- name: RegistrarMovimientoBilletera :exec
-INSERT INTO movimientos_billetera (proveedor_id, cliente_id, tipo, monto, bono_id, pedido_proveedor_id, usuario_id, nota)
-VALUES ($1, $2, $3, $4, $5, $6,
+INSERT INTO movimientos_billetera (proveedor_id, sucursal_id, cliente_id, tipo, monto, bono_id, pedido_proveedor_id, usuario_id, nota)
+VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4, $5, $6,
         $7, $8)
 `
 

@@ -120,8 +120,8 @@ func (q *Queries) ContarProductos(ctx context.Context, arg ContarProductosParams
 }
 
 const crearProducto = `-- name: CrearProducto :one
-INSERT INTO productos (proveedor_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
+VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id
 `
 

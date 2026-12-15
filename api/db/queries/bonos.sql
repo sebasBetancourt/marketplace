@@ -31,9 +31,9 @@ WHERE r.id = @id
   AND (sqlc.narg('proveedor_id')::bigint IS NULL OR r.proveedor_id = sqlc.narg('proveedor_id'));
 
 -- name: CrearReglaBono :one
-INSERT INTO reglas_bono (proveedor_id, nombre, alcance, producto_id, categoria_id, cantidad_minima,
+INSERT INTO reglas_bono (proveedor_id, sucursal_id, nombre, alcance, producto_id, categoria_id, cantidad_minima,
                          porcentaje_bp, vigente_desde, vigente_hasta, vence_dias, activa, creado_por)
-VALUES (@proveedor_id, @nombre, @alcance, sqlc.narg('producto_id'), sqlc.narg('categoria_id'), @cantidad_minima,
+VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @nombre, @alcance, sqlc.narg('producto_id'), sqlc.narg('categoria_id'), @cantidad_minima,
         @porcentaje_bp, @vigente_desde, sqlc.narg('vigente_hasta'), sqlc.narg('vence_dias'), @activa, @creado_por)
 RETURNING id;
 
@@ -142,13 +142,13 @@ SET monto_disponible = monto_disponible + @monto,
 WHERE id = @id;
 
 -- name: CrearBono :one
-INSERT INTO bonos (proveedor_id, cliente_id, pedido_proveedor_id, regla_bono_id, monto_inicial, monto_disponible, vence_en)
-VALUES (@proveedor_id, @cliente_id, sqlc.narg('pedido_proveedor_id'), sqlc.narg('regla_bono_id'), @monto, @monto, sqlc.narg('vence_en'))
+INSERT INTO bonos (proveedor_id, sucursal_id, cliente_id, pedido_proveedor_id, regla_bono_id, monto_inicial, monto_disponible, vence_en)
+VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @cliente_id, sqlc.narg('pedido_proveedor_id'), sqlc.narg('regla_bono_id'), @monto, @monto, sqlc.narg('vence_en'))
 RETURNING id;
 
 -- name: RegistrarMovimientoBilletera :exec
-INSERT INTO movimientos_billetera (proveedor_id, cliente_id, tipo, monto, bono_id, pedido_proveedor_id, usuario_id, nota)
-VALUES (@proveedor_id, @cliente_id, @tipo, @monto, sqlc.narg('bono_id'), sqlc.narg('pedido_proveedor_id'),
+INSERT INTO movimientos_billetera (proveedor_id, sucursal_id, cliente_id, tipo, monto, bono_id, pedido_proveedor_id, usuario_id, nota)
+VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @cliente_id, @tipo, @monto, sqlc.narg('bono_id'), sqlc.narg('pedido_proveedor_id'),
         sqlc.narg('usuario_id'), sqlc.narg('nota'));
 
 -- Saldo por distribuidora de una ferretería. Con proveedor_id, solo esa.

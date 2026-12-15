@@ -450,6 +450,105 @@ paths:
         "204": { description: 2FA desactivado }
         "404": { $ref: "#/components/responses/Error" }
 
+  /usuarios/{id}/permisos:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [usuarios]
+      summary: Perfil y sucursales de un miembro del equipo (solo el dueño de la cuenta)
+      description: Aplica desde la siguiente petición del usuario, sin cerrar su sesión.
+      operationId: asignarPermisosUsuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                perfil_id: { type: [integer, "null"], format: int64, description: "null = permisos fijos del rol" }
+                sucursal_ids: { type: array, items: { type: integer, format: int64 }, description: "Vacío = todas" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioAdmin" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /perfiles:
+    get:
+      tags: [usuarios]
+      summary: Perfiles de permisos de la cuenta (solo el dueño)
+      operationId: listarPerfiles
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Perfil" } }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [usuarios]
+      summary: Crear un perfil
+      operationId: crearPerfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosPerfil" }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Perfil" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /perfiles/modulos:
+    get:
+      tags: [usuarios]
+      summary: Módulos y permisos que se pueden asignar a un perfil
+      operationId: modulosPerfil
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Modulo" } }
+
+  /perfiles/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [usuarios]
+      summary: Detalle de un perfil
+      operationId: obtenerPerfil
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Perfil" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [usuarios]
+      summary: Editar un perfil (aplica a todos sus usuarios en la siguiente petición)
+      operationId: editarPerfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosPerfil" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Perfil" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /categorias:
     get:
       tags: [categorias]
@@ -1731,7 +1830,7 @@ components:
 
     Usuario:
       type: object
-      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, dos_pasos, debe_cambiar_password, permisos]
+      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, dos_pasos, debe_cambiar_password, permisos, sucursales]
       properties:
         id: { type: integer, format: int64 }
         nombre: { type: string }
@@ -1746,7 +1845,12 @@ components:
           description: Un administrador reseteó la contraseña; hasta cambiarla solo funcionan /auth/me, /auth/password y /auth/logout.
         permisos:
           type: array
+          description: Permisos efectivos. Para un miembro del equipo con perfil, los de su perfil.
           items: { type: string, example: "pedidos:ver" }
+        sucursales:
+          type: array
+          description: Sucursales a las que tiene acceso. Vacío = todas las de su cuenta.
+          items: { type: integer, format: int64 }
 
     Sesion:
       type: object
@@ -2449,7 +2553,7 @@ components:
 
     UsuarioAdmin:
       type: object
-      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, activo, dos_pasos, debe_cambiar_password, ultimo_acceso_en, creado_en]
+      required: [id, nombre, email, telefono, rol, proveedor_id, cliente_id, activo, dos_pasos, debe_cambiar_password, ultimo_acceso_en, creado_en, perfil_id, perfil_nombre, sucursales]
       properties:
         id: { type: integer, format: int64 }
         nombre: { type: string }
@@ -2463,6 +2567,42 @@ components:
         debe_cambiar_password: { type: boolean }
         ultimo_acceso_en: { type: [string, "null"], format: date-time }
         creado_en: { type: string, format: date-time }
+        perfil_id: { type: [integer, "null"], format: int64, description: "Solo equipo. null = permisos fijos del rol" }
+        perfil_nombre: { type: [string, "null"] }
+        sucursales:
+          type: array
+          description: Vacío = todas las de su cuenta
+          items: { type: integer, format: int64 }
+
+    Modulo:
+      type: object
+      required: [clave, nombre, ver, gestionar]
+      properties:
+        clave: { type: string, example: stock }
+        nombre: { type: string, example: Stock }
+        ver: { type: string, example: "stock:ver" }
+        gestionar: { type: string, example: "stock:ajustar" }
+
+    Perfil:
+      type: object
+      required: [id, nombre, permisos, usuarios, creado_en, actualizado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        permisos: { type: array, items: { type: string } }
+        usuarios: { type: integer, description: "Cuántos usuarios lo usan" }
+        creado_en: { type: string, format: date-time }
+        actualizado_en: { type: string, format: date-time }
+
+    DatosPerfil:
+      type: object
+      required: [nombre, permisos]
+      properties:
+        nombre: { type: string, maxLength: 60 }
+        permisos:
+          type: array
+          description: Solo permisos de /perfiles/modulos. "Gestionar" agrega "ver".
+          items: { type: string }
 
     PaginaUsuarios:
       type: object

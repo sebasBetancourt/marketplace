@@ -294,6 +294,8 @@ type usuarioResponse struct {
 	DosPasos            bool          `json:"dos_pasos"`
 	DebeCambiarPassword bool          `json:"debe_cambiar_password"`
 	Permisos            []Permiso     `json:"permisos"`
+	// Sucursales a las que tiene acceso. Vacío = todas las de su cuenta.
+	Sucursales []int64 `json:"sucursales"`
 }
 
 func nuevoUsuarioResponse(u db.ObtenerUsuarioRow) usuarioResponse {
@@ -308,6 +310,7 @@ func nuevoUsuarioResponse(u db.ObtenerUsuarioRow) usuarioResponse {
 		DosPasos:            u.TotpActivadoEn.Valid,
 		DebeCambiarPassword: u.DebeCambiarPassword,
 		Permisos:            PermisosDe(u.Rol),
+		Sucursales:          []int64{},
 	}
 }
 
@@ -318,7 +321,13 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		h.responderError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, nuevoUsuarioResponse(u))
+	res := nuevoUsuarioResponse(u)
+	// Permisos y sucursales efectivos: con perfil, los del perfil.
+	res.Permisos = s.Permisos()
+	if len(s.Sucursales) > 0 {
+		res.Sucursales = s.Sucursales
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
 type cambiarPasswordRequest struct {

@@ -28,18 +28,23 @@ func NuevoHandler(svc *Service, authHandler *auth.Handler) *Handler {
 
 // Routes se monta en /productos.
 func (h *Handler) Routes(r chi.Router) {
-	r.Use(h.auth.RequerirPermiso(auth.PermProductosEditar))
+	// Ver el catálogo (un perfil puede tener solo "ver").
+	r.Group(func(r chi.Router) {
+		r.Use(h.auth.RequerirAlgunPermiso(auth.PermProductosVer, auth.PermProductosEditar))
+		r.Get("/", h.listar)
+		r.Get("/{id}", h.obtener)
+	})
+	r.Group(func(r chi.Router) {
+		r.Use(h.auth.RequerirPermiso(auth.PermProductosEditar))
+		r.Post("/", h.crear)
+		r.Post("/importar", h.importar)
+		r.Put("/{id}", h.editar)
+		r.Post("/{id}/imagenes", h.subirImagen)
+		r.Delete("/{id}/imagenes/{imagen_id}", h.quitarImagen)
 
-	r.Get("/", h.listar)
-	r.Post("/", h.crear)
-	r.Post("/importar", h.importar)
-	r.Get("/{id}", h.obtener)
-	r.Put("/{id}", h.editar)
-	r.Post("/{id}/imagenes", h.subirImagen)
-	r.Delete("/{id}/imagenes/{imagen_id}", h.quitarImagen)
-
-	r.With(h.auth.RequerirPermiso(auth.PermProductosBloquear)).Post("/{id}/bloquear", h.bloquear)
-	r.With(h.auth.RequerirPermiso(auth.PermProductosBloquear)).Post("/{id}/desbloquear", h.desbloquear)
+		r.With(h.auth.RequerirPermiso(auth.PermProductosBloquear)).Post("/{id}/bloquear", h.bloquear)
+		r.With(h.auth.RequerirPermiso(auth.PermProductosBloquear)).Post("/{id}/desbloquear", h.desbloquear)
+	})
 }
 
 // ---------------------------------------------------------------------------

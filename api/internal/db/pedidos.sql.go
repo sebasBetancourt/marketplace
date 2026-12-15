@@ -289,7 +289,8 @@ func (q *Queries) CrearPedido(ctx context.Context, arg CrearPedidoParams) (int64
 }
 
 const crearSubpedido = `-- name: CrearSubpedido :one
-INSERT INTO pedidos_proveedor (pedido_id, proveedor_id) VALUES ($1, $2) RETURNING id
+INSERT INTO pedidos_proveedor (pedido_id, proveedor_id, sucursal_id)
+VALUES ($1, $2, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $2 AND s.es_principal)) RETURNING id
 `
 
 type CrearSubpedidoParams struct {
@@ -846,9 +847,9 @@ func (q *Queries) SubpedidosDePedidos(ctx context.Context, pedidoIds []int64) ([
 }
 
 const vincularClienteProveedor = `-- name: VincularClienteProveedor :exec
-INSERT INTO proveedor_clientes (proveedor_id, cliente_id, origen, creado_por)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (proveedor_id, cliente_id) DO NOTHING
+INSERT INTO proveedor_clientes (proveedor_id, sucursal_id, cliente_id, origen, creado_por)
+VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4)
+ON CONFLICT (sucursal_id, cliente_id) DO NOTHING
 `
 
 type VincularClienteProveedorParams struct {

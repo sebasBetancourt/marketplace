@@ -454,6 +454,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usuarios/{id}/permisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Perfil y sucursales de un miembro del equipo (solo el dueño de la cuenta)
+         * @description Aplica desde la siguiente petición del usuario, sin cerrar su sesión.
+         */
+        put: operations["asignarPermisosUsuario"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perfiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Perfiles de permisos de la cuenta (solo el dueño) */
+        get: operations["listarPerfiles"];
+        put?: never;
+        /** Crear un perfil */
+        post: operations["crearPerfil"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perfiles/modulos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Módulos y permisos que se pueden asignar a un perfil */
+        get: operations["modulosPerfil"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perfiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de un perfil */
+        get: operations["obtenerPerfil"];
+        /** Editar un perfil (aplica a todos sus usuarios en la siguiente petición) */
+        put: operations["editarPerfil"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categorias": {
         parameters: {
             query?: never;
@@ -1470,7 +1547,10 @@ export interface components {
             dos_pasos: boolean;
             /** @description Un administrador reseteó la contraseña; hasta cambiarla solo funcionan /auth/me, /auth/password y /auth/logout. */
             debe_cambiar_password: boolean;
+            /** @description Permisos efectivos. Para un miembro del equipo con perfil, los de su perfil. */
             permisos: string[];
+            /** @description Sucursales a las que tiene acceso. Vacío = todas las de su cuenta. */
+            sucursales: number[];
         };
         Sesion: {
             /** Format: int64 */
@@ -2225,6 +2305,41 @@ export interface components {
             ultimo_acceso_en: string | null;
             /** Format: date-time */
             creado_en: string;
+            /**
+             * Format: int64
+             * @description Solo equipo. null = permisos fijos del rol
+             */
+            perfil_id: number | null;
+            perfil_nombre: string | null;
+            /** @description Vacío = todas las de su cuenta */
+            sucursales: number[];
+        };
+        Modulo: {
+            /** @example stock */
+            clave: string;
+            /** @example Stock */
+            nombre: string;
+            /** @example stock:ver */
+            ver: string;
+            /** @example stock:ajustar */
+            gestionar: string;
+        };
+        Perfil: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            permisos: string[];
+            /** @description Cuántos usuarios lo usan */
+            usuarios: number;
+            /** Format: date-time */
+            creado_en: string;
+            /** Format: date-time */
+            actualizado_en: string;
+        };
+        DatosPerfil: {
+            nombre: string;
+            /** @description Solo permisos de /perfiles/modulos. "Gestionar" agrega "ver". */
+            permisos: string[];
         };
         PaginaUsuarios: {
             items: components["schemas"]["UsuarioAdmin"][];
@@ -3093,6 +3208,159 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    asignarPermisosUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description null = permisos fijos del rol
+                     */
+                    perfil_id?: number | null;
+                    /** @description Vacío = todas */
+                    sucursal_ids?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAdmin"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarPerfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perfil"][];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    crearPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosPerfil"];
+            };
+        };
+        responses: {
+            /** @description Creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perfil"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    modulosPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Modulo"][];
+                };
+            };
+        };
+    };
+    obtenerPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perfil"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    editarPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosPerfil"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perfil"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listarCategorias: {

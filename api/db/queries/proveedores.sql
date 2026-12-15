@@ -3,8 +3,29 @@ INSERT INTO proveedores (nombre, slug, nit, ciudad, direccion, whatsapp, email)
 VALUES (@nombre, @slug, @nit, @ciudad, @direccion, @whatsapp, @email)
 RETURNING id;
 
+-- El slug de la tienda es el de la sucursal; se revisa también en proveedores
+-- porque la principal hereda el de su cuenta.
 -- name: ExisteSlugProveedor :one
-SELECT EXISTS (SELECT 1 FROM proveedores WHERE slug = @slug);
+SELECT (EXISTS (SELECT 1 FROM proveedores p WHERE p.slug = @slug)
+     OR EXISTS (SELECT 1 FROM sucursales s WHERE s.slug = @slug))::boolean AS existe;
+
+-- Sucursal principal de una cuenta nueva, con los datos de vendedor de la cuenta.
+-- name: CrearSucursalPrincipal :one
+INSERT INTO sucursales (proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal)
+SELECT p.id, p.nombre, p.slug, p.ciudad, p.direccion, p.whatsapp, p.email, p.visibilidad_precios, true
+FROM proveedores p WHERE p.id = @proveedor_id
+RETURNING id;
+
+-- Perfiles de permisos de partida de una cuenta nueva (los mismos de la migración 00009).
+-- name: CrearPerfilesPartida :exec
+INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
+SELECT @proveedor_id, v.nombre, v.permisos
+FROM (VALUES
+    ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver']),
+    ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver']),
+    ('Cajero',      ARRAY['productos:ver', 'stock:ver']),
+    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver'])
+) AS v (nombre, permisos);
 
 -- ---------------------------------------------------------------------------
 -- Administración (superadmin) y "Mi distribuidora"

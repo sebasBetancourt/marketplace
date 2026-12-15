@@ -30,7 +30,8 @@ VALUES (@cliente_id, @usuario_id, @direccion_entrega, sqlc.narg('notas'))
 RETURNING id;
 
 -- name: CrearSubpedido :one
-INSERT INTO pedidos_proveedor (pedido_id, proveedor_id) VALUES (@pedido_id, @proveedor_id) RETURNING id;
+INSERT INTO pedidos_proveedor (pedido_id, proveedor_id, sucursal_id)
+VALUES (@pedido_id, @proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal)) RETURNING id;
 
 -- name: CrearDetallePedido :exec
 INSERT INTO detalle_pedido (pedido_proveedor_id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, iva_pct,
@@ -44,9 +45,9 @@ VALUES (@pedido_proveedor_id, sqlc.narg('estado_anterior'), @estado_nuevo, sqlc.
 
 -- La ferretería queda en "Mis clientes" de la distribuidora.
 -- name: VincularClienteProveedor :exec
-INSERT INTO proveedor_clientes (proveedor_id, cliente_id, origen, creado_por)
-VALUES (@proveedor_id, @cliente_id, @origen, sqlc.narg('creado_por'))
-ON CONFLICT (proveedor_id, cliente_id) DO NOTHING;
+INSERT INTO proveedor_clientes (proveedor_id, sucursal_id, cliente_id, origen, creado_por)
+VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @cliente_id, @origen, sqlc.narg('creado_por'))
+ON CONFLICT (sucursal_id, cliente_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
 -- "Mis pedidos" de la ferretería

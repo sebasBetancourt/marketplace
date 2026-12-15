@@ -16,6 +16,7 @@ const (
 	PermPedidosGestionar Permiso = "pedidos:gestionar" // cambiar estado, precio acordado
 	PermPedidosCrear     Permiso = "pedidos:crear"     // enviar un pedido desde la tienda
 
+	PermProductosVer      Permiso = "productos:ver"
 	PermProductosEditar   Permiso = "productos:editar"
 	PermProductosBloquear Permiso = "productos:bloquear" // solo la plataforma
 	PermStockAjustar      Permiso = "stock:ajustar"      // registrar movimientos (distribuidora)
@@ -29,6 +30,7 @@ const (
 	PermClientesVer             Permiso = "clientes:ver"
 	PermClientesAdministrar     Permiso = "clientes:administrar"     // registrar ferreterías a mano
 	PermDistribuidoraConfigurar Permiso = "distribuidora:configurar" // "Mi distribuidora": datos y visibilidad
+	PermSucursalesAdministrar   Permiso = "sucursales:administrar"   // crear, editar y desactivar sucursales (solo el dueño)
 	PermProveedoresAdministrar  Permiso = "proveedores:administrar"
 	PermCategoriasAdministrar   Permiso = "categorias:administrar"
 	PermUsuariosAdministrar     Permiso = "usuarios:administrar" // superadmin: todos; proveedor: su equipo
@@ -38,15 +40,15 @@ const (
 var permisosPorRol = map[db.RolUsuario][]Permiso{
 	db.RolUsuarioSuperadmin: {
 		PermPedidosVer, PermPedidosGestionar,
-		PermProductosEditar, PermProductosBloquear, PermStockVer, PermBonosVer,
+		PermProductosVer, PermProductosEditar, PermProductosBloquear, PermStockVer, PermBonosVer,
 		PermClientesVer, PermClientesAdministrar, PermProveedoresAdministrar, PermCategoriasAdministrar,
 		PermUsuariosAdministrar, PermAuditoriaVer,
 	},
 	db.RolUsuarioProveedor: {
 		PermPedidosVer, PermPedidosGestionar,
-		PermProductosEditar, PermStockAjustar, PermStockVer, PermBonosVer, PermBonosAdministrar,
+		PermProductosVer, PermProductosEditar, PermStockAjustar, PermStockVer, PermBonosVer, PermBonosAdministrar,
 		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
-		PermDistribuidoraConfigurar,
+		PermDistribuidoraConfigurar, PermSucursalesAdministrar,
 	},
 	db.RolUsuarioOperadorPedidos: {
 		PermPedidosVer, PermPedidosGestionar, PermStockVer, PermBonosVer,
@@ -54,6 +56,59 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 	db.RolUsuarioCliente: {
 		PermCarritoUsar, PermPedidosCrear,
 	},
+}
+
+// Módulo de permisos que el dueño puede asignar a su equipo con un perfil.
+// "Gestionar" incluye "ver". Debe coincidir con el CHECK de perfiles_permiso
+// (migración 00009); cada fase que agregue módulos amplía ambos.
+type Modulo struct {
+	Clave     string  `json:"clave"`
+	Nombre    string  `json:"nombre"`
+	Ver       Permiso `json:"ver"`
+	Gestionar Permiso `json:"gestionar"`
+}
+
+var Modulos = []Modulo{
+	{"pedidos", "Pedidos", PermPedidosVer, PermPedidosGestionar},
+	{"catalogo", "Catálogo", PermProductosVer, PermProductosEditar},
+	{"stock", "Stock", PermStockVer, PermStockAjustar},
+	{"clientes", "Clientes", PermClientesVer, PermClientesAdministrar},
+	{"bonos", "Bonos", PermBonosVer, PermBonosAdministrar},
+}
+
+// Asignable dice si un permiso puede ir en un perfil. Usuarios, configuración
+// de la cuenta y sucursales quedan siempre en manos del dueño.
+func Asignable(p Permiso) bool {
+	for _, m := range Modulos {
+		if p == m.Ver || p == m.Gestionar {
+			return true
+		}
+	}
+	return false
+}
+
+// NormalizarPerfil valida los permisos de un perfil, quita repetidos y agrega
+// "ver" donde haya "gestionar". Devuelve el primer permiso no asignable, si hay.
+func NormalizarPerfil(ps []Permiso) ([]Permiso, *Permiso) {
+	set := map[Permiso]bool{}
+	for _, p := range ps {
+		if !Asignable(p) {
+			return nil, &p
+		}
+		set[p] = true
+	}
+	var res []Permiso
+	for _, m := range Modulos {
+		if set[m.Gestionar] {
+			set[m.Ver] = true
+		}
+		for _, p := range []Permiso{m.Ver, m.Gestionar} {
+			if set[p] {
+				res = append(res, p)
+			}
+		}
+	}
+	return res, nil
 }
 
 func Puede(rol db.RolUsuario, p Permiso) bool {

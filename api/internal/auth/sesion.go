@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
@@ -51,10 +52,53 @@ type Sesion struct {
 	// Tras un reset de contraseña por un administrador: hasta cambiarla, la
 	// sesión solo sirve para /auth/me, /auth/password y /auth/logout.
 	DebeCambiarPassword bool
+
+	// Miembro del equipo con perfil: sus permisos reemplazan los fijos del rol.
+	TienePerfil    bool
+	PermisosPerfil []Permiso
+	// Sucursales a las que tiene acceso. Vacío = todas las de su cuenta.
+	Sucursales []int64
+}
+
+// conPerfil: solo el equipo de una cuenta (operador_pedidos con proveedor) usa
+// perfiles. El dueño, el superadmin y la ferretería siguen con su rol.
+func (s Sesion) conPerfil() bool {
+	return s.TienePerfil && s.Rol == db.RolUsuarioOperadorPedidos && s.ProveedorID != nil
 }
 
 func (s Sesion) Puede(p Permiso) bool {
+	if s.conPerfil() {
+		return slices.Contains(s.PermisosPerfil, p)
+	}
 	return Puede(s.Rol, p)
+}
+
+// Permisos efectivos de la sesión (los que ve el panel en /auth/me).
+func (s Sesion) Permisos() []Permiso {
+	if s.conPerfil() {
+		return slices.Clone(s.PermisosPerfil)
+	}
+	return PermisosDe(s.Rol)
+}
+
+// SucursalesVisibles decide qué sucursales puede tocar la sesión.
+//   - nil: todas las de su cuenta (o todas, si es de la plataforma).
+//   - pedida != nil: solo esa, si está permitida; si no, ErrNoEncontrado
+//     (como con otra cuenta: no se revela que existe).
+//
+// Que la sucursal sea de la cuenta lo garantiza cada consulta, que filtra
+// también por proveedor_id.
+func (s Sesion) SucursalesVisibles(pedida *int64) ([]int64, error) {
+	if pedida == nil {
+		if len(s.Sucursales) == 0 || s.Rol != db.RolUsuarioOperadorPedidos {
+			return nil, nil
+		}
+		return slices.Clone(s.Sucursales), nil
+	}
+	if s.Rol == db.RolUsuarioOperadorPedidos && len(s.Sucursales) > 0 && !slices.Contains(s.Sucursales, *pedida) {
+		return nil, ErrNoEncontrado
+	}
+	return []int64{*pedida}, nil
 }
 
 type claveContexto struct{}

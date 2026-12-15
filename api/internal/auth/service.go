@@ -288,6 +288,11 @@ func (s *Service) ValidarToken(ctx context.Context, token string) (sesion Sesion
 		Canal:       fila.Canal,
 
 		DebeCambiarPassword: fila.DebeCambiarPassword,
+		TienePerfil:         fila.TienePerfil,
+		Sucursales:          fila.Sucursales,
+	}
+	for _, p := range fila.PerfilPermisos {
+		sesion.PermisosPerfil = append(sesion.PermisosPerfil, Permiso(p))
 	}
 	if fila.Pendiente2fa {
 		return sesion, true, nil
@@ -981,6 +986,13 @@ func (s *Service) RegistrarProveedor(ctx context.Context, in RegistroProveedor, 
 		})
 		if err != nil {
 			return ErrorDeGuardado(err)
+		}
+		// Toda cuenta nace con su sucursal principal y los perfiles de permisos de partida.
+		if _, err := q.CrearSucursalPrincipal(ctx, proveedorID); err != nil {
+			return err
+		}
+		if err := q.CrearPerfilesPartida(ctx, proveedorID); err != nil {
+			return err
 		}
 		usuarioID, err = s.CrearUsuarioCon(ctx, q, NuevoUsuario{
 			Nombre: in.Persona, Email: in.Email, Telefono: in.Celular, Password: in.Password,

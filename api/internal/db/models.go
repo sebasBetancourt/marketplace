@@ -580,6 +580,7 @@ type Bono struct {
 	MontoDisponible   int64
 	VenceEn           pgtype.Timestamptz
 	CreadoEn          pgtype.Timestamptz
+	SucursalID        int64
 }
 
 type BonoUso struct {
@@ -670,6 +671,7 @@ type MovimientosBilletera struct {
 	UsuarioID         pgtype.Int8
 	Nota              pgtype.Text
 	CreadoEn          pgtype.Timestamptz
+	SucursalID        int64
 }
 
 type Pedido struct {
@@ -704,6 +706,16 @@ type PedidoProveedor struct {
 	BonoAplicado  pgtype.Int8
 	BonoGanado    pgtype.Int8
 	BonoEvaluado  bool
+	SucursalID    int64
+}
+
+type PerfilesPermiso struct {
+	ID            int64
+	ProveedorID   int64
+	Nombre        string
+	Permisos      []string
+	CreadoEn      pgtype.Timestamptz
+	ActualizadoEn pgtype.Timestamptz
 }
 
 type Producto struct {
@@ -729,6 +741,7 @@ type Producto struct {
 	StockMinimo int32
 	// Promedio ponderado; se recalcula en cada entrada con costo.
 	CostoPromedio pgtype.Int8
+	SucursalID    int64
 }
 
 type ProductoImagen struct {
@@ -763,6 +776,7 @@ type ProveedorCliente struct {
 	Origen      OrigenCliente
 	CreadoPor   pgtype.Int8
 	CreadoEn    pgtype.Timestamptz
+	SucursalID  int64
 }
 
 type ReglasBono struct {
@@ -781,6 +795,7 @@ type ReglasBono struct {
 	CreadoPor      int64
 	CreadoEn       pgtype.Timestamptz
 	ActualizadoEn  pgtype.Timestamptz
+	SucursalID     int64
 }
 
 type Sesion struct {
@@ -797,6 +812,22 @@ type Sesion struct {
 	RevocadaEn       pgtype.Timestamptz
 	RevocadaPor      pgtype.Int8
 	MotivoRevocacion pgtype.Text
+}
+
+type Sucursale struct {
+	ID                 int64
+	ProveedorID        int64
+	Nombre             string
+	Slug               string
+	Ciudad             string
+	Direccion          pgtype.Text
+	Whatsapp           pgtype.Text
+	Email              pgtype.Text
+	VisibilidadPrecios VisibilidadPrecios
+	EsPrincipal        bool
+	Activa             bool
+	CreadoEn           pgtype.Timestamptz
+	ActualizadoEn      pgtype.Timestamptz
 }
 
 type Usuario struct {
@@ -816,4 +847,10 @@ type Usuario struct {
 	TotpActivadoEn      pgtype.Timestamptz
 	TotpUltimoPaso      pgtype.Int8
 	DebeCambiarPassword bool
+	PerfilID            pgtype.Int8
+}
+
+type UsuarioSucursale struct {
+	UsuarioID  int64
+	SucursalID int64
 }

@@ -58,6 +58,9 @@ type Usuario struct {
 	DebeCambiarPassword bool
 	UltimoAccesoEn      *time.Time
 	CreadoEn            time.Time
+	PerfilID            *int64
+	PerfilNombre        *string
+	Sucursales          []int64 // vacío = todas las de su cuenta
 }
 
 // ---------------------------------------------------------------------------
@@ -75,7 +78,7 @@ type Rol struct {
 var descripciones = map[db.RolUsuario]string{
 	db.RolUsuarioSuperadmin:      "Administra toda la plataforma",
 	db.RolUsuarioProveedor:       "Administra su distribuidora: productos, stock, pedidos y su equipo",
-	db.RolUsuarioOperadorPedidos: "Gestiona pedidos",
+	db.RolUsuarioOperadorPedidos: "Equipo: usa los módulos y sucursales que le asigne el dueño (sin perfil, gestiona pedidos)",
 	db.RolUsuarioCliente:         "Ferretería que compra en la tienda",
 }
 
@@ -280,6 +283,15 @@ func (s *Service) CambiarRol(ctx context.Context, actor auth.Sesion, id int64, r
 		if err != nil {
 			return auth.ErrorDeGuardado(err)
 		}
+		// El perfil y las sucursales son de una cuenta y del rol de equipo.
+		if rol != db.RolUsuarioOperadorPedidos || !mismoID(proveedorID, u.ProveedorID) {
+			if err := q.AsignarPerfilUsuario(ctx, db.AsignarPerfilUsuarioParams{ID: u.ID}); err != nil {
+				return err
+			}
+			if err := q.QuitarSucursalesUsuario(ctx, u.ID); err != nil {
+				return err
+			}
+		}
 		s.registrarCon(ctx, q, actor, u, auditoria.UsuarioRol, m, map[string]any{"antes": u.Rol, "despues": rol})
 		return nil
 	})
@@ -455,6 +467,10 @@ func desdeFila(f db.ObtenerUsuarioDetalleRow) Usuario {
 		ID: f.ID, Nombre: f.Nombre, Rol: f.Rol, Activo: f.Activo, DosPasos: f.DosPasos,
 		DebeCambiarPassword: f.DebeCambiarPassword, CreadoEn: f.CreadoEn.Time,
 		ProveedorID: ptrInt8(f.ProveedorID), ClienteID: ptrInt8(f.ClienteID),
+		PerfilID: ptrInt8(f.PerfilID), Sucursales: f.Sucursales,
+	}
+	if f.PerfilNombre.Valid {
+		u.PerfilNombre = &f.PerfilNombre.String
 	}
 	if f.Email.Valid {
 		u.Email = &f.Email.String

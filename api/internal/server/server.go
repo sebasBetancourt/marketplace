@@ -85,6 +85,7 @@ func New(d Deps) http.Handler {
 		r.Use(d.Auth.Autenticar)
 		r.Route("/auth", d.Auth.Routes)
 		r.Route("/roles", d.Usuarios.RoutesRoles)
+		r.Route("/perfiles", d.Usuarios.RoutesPerfiles)
 		r.Route("/usuarios", d.Usuarios.Routes)
 		r.Route("/productos", d.Productos.Routes)
 		r.Route("/categorias", d.Categorias.Routes)

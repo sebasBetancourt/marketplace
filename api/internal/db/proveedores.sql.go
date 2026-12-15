@@ -94,6 +94,23 @@ func (q *Queries) ContarProveedoresPorEstado(ctx context.Context) ([]ContarProve
 	return items, nil
 }
 
+const crearPerfilesPartida = `-- name: CrearPerfilesPartida :exec
+INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
+SELECT $1, v.nombre, v.permisos
+FROM (VALUES
+    ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver']),
+    ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver']),
+    ('Cajero',      ARRAY['productos:ver', 'stock:ver']),
+    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver'])
+) AS v (nombre, permisos)
+`
+
+// Perfiles de permisos de partida de una cuenta nueva (los mismos de la migración 00009).
+func (q *Queries) CrearPerfilesPartida(ctx context.Context, proveedorID int64) error {
+	_, err := q.db.Exec(ctx, crearPerfilesPartida, proveedorID)
+	return err
+}
+
 const crearProveedor = `-- name: CrearProveedor :one
 INSERT INTO proveedores (nombre, slug, nit, ciudad, direccion, whatsapp, email)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -125,15 +142,33 @@ func (q *Queries) CrearProveedor(ctx context.Context, arg CrearProveedorParams) 
 	return id, err
 }
 
-const existeSlugProveedor = `-- name: ExisteSlugProveedor :one
-SELECT EXISTS (SELECT 1 FROM proveedores WHERE slug = $1)
+const crearSucursalPrincipal = `-- name: CrearSucursalPrincipal :one
+INSERT INTO sucursales (proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal)
+SELECT p.id, p.nombre, p.slug, p.ciudad, p.direccion, p.whatsapp, p.email, p.visibilidad_precios, true
+FROM proveedores p WHERE p.id = $1
+RETURNING id
 `
 
+// Sucursal principal de una cuenta nueva, con los datos de vendedor de la cuenta.
+func (q *Queries) CrearSucursalPrincipal(ctx context.Context, proveedorID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, crearSucursalPrincipal, proveedorID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const existeSlugProveedor = `-- name: ExisteSlugProveedor :one
+SELECT (EXISTS (SELECT 1 FROM proveedores p WHERE p.slug = $1)
+     OR EXISTS (SELECT 1 FROM sucursales s WHERE s.slug = $1))::boolean AS existe
+`
+
+// El slug de la tienda es el de la sucursal; se revisa también en proveedores
+// porque la principal hereda el de su cuenta.
 func (q *Queries) ExisteSlugProveedor(ctx context.Context, slug string) (bool, error) {
 	row := q.db.QueryRow(ctx, existeSlugProveedor, slug)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var existe bool
+	err := row.Scan(&existe)
+	return existe, err
 }
 
 const listarProveedoresAdmin = `-- name: ListarProveedoresAdmin :many
