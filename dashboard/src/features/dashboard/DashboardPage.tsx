@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { useUsuario } from '@/features/auth/contexto'
+import { puede } from '@/features/auth/permisos'
 import { useProductos } from '@/features/productos/api'
 import { useInventario } from '@/features/stock/api'
 import { api } from '@/lib/api/client'
@@ -19,9 +20,11 @@ type Paso = {
 export function DashboardPage() {
   const usuario = useUsuario()
   const esProveedor = usuario.rol === 'proveedor'
+  // Solo se consulta lo que la sesión puede ver (con perfil, lo de su perfil).
+  const veCatalogo = puede(usuario, 'productos:ver') || puede(usuario, 'productos:editar')
   // Solo para saber si el catálogo ya tiene algo (paso "Sube tu catálogo").
-  const productos = useProductos({ pagina: 1 }, { habilitado: usuario.rol !== 'operador_pedidos' })
-  const inventario = useInventario({ pagina: 1 }, { habilitado: usuario.rol !== 'cliente' })
+  const productos = useProductos({ pagina: 1 }, { habilitado: veCatalogo && usuario.rol !== 'operador_pedidos' })
+  const inventario = useInventario({ pagina: 1 }, { habilitado: puede(usuario, 'stock:ver') })
   const conProductos = (productos.data?.total ?? 0) > 0
   const estado = useQuery({
     queryKey: ['health', 'ready'],

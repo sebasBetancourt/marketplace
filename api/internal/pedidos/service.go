@@ -734,8 +734,13 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 		Items: make([]ItemPanel, len(detalles)), Eventos: make([]Evento, len(eventos)),
 		Transiciones: transicionesPanel[p.Estado], PreciosEditables: preciosEditables(p.Estado),
 	}
-	if res.Transiciones == nil {
+	// Sin permiso para gestionar (un perfil de solo lectura), el pedido se ve
+	// pero no ofrece acciones ni precios editables.
+	if res.Transiciones == nil || !actor.Puede(auth.PermPedidosGestionar) {
 		res.Transiciones = []db.EstadoPedido{}
+	}
+	if !actor.Puede(auth.PermPedidosGestionar) {
+		res.PreciosEditables = false
 	}
 	// Ley 1581: los datos de contacto de la ferretería solo los ve quien tiene
 	// el módulo Clientes. El resto ve la razón social y la ciudad.

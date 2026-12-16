@@ -23,6 +23,8 @@ import { ProveedorPage } from '@/features/proveedores/ProveedorPage'
 import { ImportarStockPage } from '@/features/stock/ImportarStockPage'
 import { MovimientosPage } from '@/features/stock/MovimientosPage'
 import { StockPage } from '@/features/stock/StockPage'
+import { PerfilesPage } from '@/features/perfiles/PerfilesPage'
+import { PerfilPage } from '@/features/perfiles/PerfilPage'
 import { SucursalesPage } from '@/features/sucursales/SucursalesPage'
 import { SucursalPage } from '@/features/sucursales/SucursalPage'
 import { NuevoUsuarioPage } from '@/features/usuarios/NuevoUsuarioPage'
@@ -59,6 +61,8 @@ export const router = createBrowserRouter([
           { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'proveedores/:id', element: <ProveedorPage /> },
           { path: 'mi-distribuidora', element: <MiDistribuidoraPage /> },
+          { path: 'perfiles', element: <PerfilesPage /> },
+          { path: 'perfiles/:id', element: <PerfilPage /> },
           { path: 'sucursales', element: <SucursalesPage /> },
           { path: 'sucursales/:id', element: <SucursalPage /> },
           { path: 'usuarios', element: <UsuariosPage /> },

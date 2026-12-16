@@ -242,7 +242,9 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
 6. ✅ **Bonos** por sucursal (reglas, billetera, reporte, vencimiento). Cada regla es de una sucursal y aplica solo a
    sus productos; lo ganado entra a la billetera de esa sucursal y solo se usa con ella. El equipo con
    `bonos:administrar` crea reglas y ajusta saldos en sus sucursales.
-7. **Perfiles y permisos de usuarios** en el panel; menú y botones según permisos.
+7. ✅ **Perfiles y permisos de usuarios** en el panel; menú y botones según permisos. Pantalla *Perfiles* (tabla de
+   módulos con Sin acceso / Ver / Gestionar), permisos y sucursales en la ficha y en el alta de cada miembro del
+   equipo. Sin `pedidos:gestionar`, el detalle del pedido no ofrece acciones ni precios editables.
 8. **Docs**: `contabilidad.md` (fase 1 ✅), `bonos.md` (billetera por sucursal), `AGENTS.md` (modelo de datos con
    sucursal), `auth.md` (perfiles).
 

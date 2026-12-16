@@ -10,6 +10,7 @@ import { Campo } from '@/components/ui/Campo'
 import { Insignia } from '@/components/ui/Insignia'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
+import { TarjetaPermisos } from '@/features/perfiles/PermisosUsuario'
 import { etiquetaRol } from '@/features/auth/roles'
 import { useProveedores } from '@/features/proveedores/api'
 import {
@@ -182,6 +183,8 @@ function Detalle({ usuario: u, passwordInicial }: { usuario: UsuarioAdmin; passw
               <div>Creado: {formatoFechaHora(u.creado_en)}</div>
             </dl>
           </Tarjeta>
+
+          {yo.rol === 'proveedor' && u.rol === 'operador_pedidos' && !esMismo && <TarjetaPermisos usuario={u} />}
 
           {!esMismo && (
             <form onSubmit={guardarRol}>

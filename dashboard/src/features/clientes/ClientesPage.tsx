@@ -7,6 +7,7 @@ import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Insignia } from '@/components/ui/Insignia'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
 import { POR_PAGINA, useClientes, type ClienteFila, type OrigenCliente } from '@/features/clientes/api'
 import { formatoFechaHora } from '@/lib/fecha'
 
@@ -20,7 +21,9 @@ export function ClientesPage() {
   const usuario = useUsuario()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const esProveedor = usuario.rol === 'proveedor'
+  // Usuario de una cuenta (dueño o equipo): ve sus clientes con el origen; agregar depende del permiso.
+  const esProveedor = usuario.proveedor_id !== null
+  const puedeAgregar = gestionaEnCuenta(usuario, 'clientes:administrar')
 
   const origen = (params.get('origen') as OrigenCliente | null) ?? undefined
   const q = params.get('q') ?? ''
@@ -59,7 +62,7 @@ export function ClientesPage() {
     })
   }
 
-  const botonAgregar = esProveedor && (
+  const botonAgregar = puedeAgregar && (
     <Link
       to="/clientes/nuevo"
       className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"

@@ -9,6 +9,8 @@ import { Campo } from '@/components/ui/Campo'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
 import { etiquetaRol } from '@/features/auth/roles'
+import { CamposPermisos } from '@/features/perfiles/PermisosUsuario'
+import { useAsignarPermisos } from '@/features/perfiles/api'
 import { useProveedores } from '@/features/proveedores/api'
 import { useCrearUsuario, useRoles } from '@/features/usuarios/api'
 import { esErrorApi } from '@/lib/api/errores'
@@ -31,10 +33,15 @@ export function NuevoUsuarioPage() {
   const [rol, setRol] = useState<Rol | ''>('')
   const [proveedorId, setProveedorId] = useState('')
   const [password] = useState(() => generarTemporal())
+  // Miembro del equipo de la propia cuenta: perfil y sucursales desde el alta.
+  const asignar = useAsignarPermisos()
+  const [perfilId, setPerfilId] = useState<number | null>(null)
+  const [sucursalIds, setSucursalIds] = useState<number[]>([])
   const [errores, setErrores] = useState<Record<string, string>>({})
 
   const asignables = (roles.data ?? []).filter((r) => r.asignable)
   const pideDistribuidora = esSuperadmin && (rol === 'proveedor' || rol === 'operador_pedidos')
+  const pidePermisos = yo.rol === 'proveedor' && rol === 'operador_pedidos'
 
   function enviar(e: FormEvent) {
     e.preventDefault()
@@ -53,7 +60,12 @@ export function NuevoUsuarioPage() {
         proveedor_id: pideDistribuidora && proveedorId ? Number(proveedorId) : null,
       },
       {
-        onSuccess: (u) => navigate(`/usuarios/${u.id}`, { replace: true, state: { password } }),
+        onSuccess: (u) => {
+          const ir = () => navigate(`/usuarios/${u.id}`, { replace: true, state: { password } })
+          if (!pidePermisos || (perfilId === null && sucursalIds.length === 0)) return ir()
+          // Si los permisos fallan, el usuario ya existe: se ajustan en su ficha.
+          asignar.mutate({ id: u.id, perfil_id: perfilId, sucursal_ids: sucursalIds }, { onSettled: ir })
+        },
         onError: (err) => {
           if (esErrorApi(err) && err.campo) setErrores({ [err.campo]: err.message })
           else setErrores({ general: err.message })
@@ -67,7 +79,7 @@ export function NuevoUsuarioPage() {
       <Link to="/usuarios" className="mb-2 inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
         <ArrowLeft className="size-4" aria-hidden="true" /> Usuarios
       </Link>
-      <PageHeader titulo="Agregar usuario" icono={UsersRound} acciones={<Boton type="submit" cargando={crear.isPending}>Crear usuario</Boton>} />
+      <PageHeader titulo="Agregar usuario" icono={UsersRound} acciones={<Boton type="submit" cargando={crear.isPending || asignar.isPending}>Crear usuario</Boton>} />
 
       {errores.general && (
         <div className="mb-4">
@@ -121,6 +133,14 @@ export function NuevoUsuarioPage() {
               </option>
             ))}
           </Selector>
+        )}
+        {pidePermisos && (
+          <CamposPermisos
+            perfilId={perfilId}
+            onPerfil={setPerfilId}
+            sucursalIds={sucursalIds}
+            onSucursales={setSucursalIds}
+          />
         )}
         <div className="rounded-md bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
           Contraseña temporal: <strong className="font-mono tracking-wide">{password}</strong>

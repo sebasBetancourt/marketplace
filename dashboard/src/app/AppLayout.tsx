@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { LogOut, Menu, PanelLeft, Search, Settings, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { navegacion, normalizar } from '@/app/navegacion'
+import { navegacion, normalizar, visible } from '@/app/navegacion'
 import { Logo } from '@/components/Logo'
 import { useUsuario } from '@/features/auth/contexto'
 import { AvisoSuspension } from '@/features/proveedores/AvisoSuspension'
-import { etiquetaRol, type Rol } from '@/features/auth/roles'
+import { etiquetaRol } from '@/features/auth/roles'
 import { useLogout } from '@/features/auth/sesion'
 import { SelectorSucursal } from '@/features/sucursales/SelectorSucursal'
 import { SucursalProvider } from '@/features/sucursales/SucursalProvider'
@@ -22,8 +22,8 @@ export function AppLayout() {
   const [abiertoMovil, setAbiertoMovil] = useState(false) // celular: menú desplegado
   const buscador = useRef<HTMLInputElement>(null)
 
-  // El menú muestra solo lo que el rol puede usar. Es UX: la API valida igual.
-  const propios = useMemo(() => navegacion.filter((i) => i.roles.includes(usuario.rol as Rol)), [usuario.rol])
+  // El menú muestra solo lo que la sesión puede usar (rol o perfil). Es UX: la API valida igual.
+  const propios = useMemo(() => navegacion.filter((i) => visible(i, usuario)), [usuario])
   const items = useMemo(() => {
     const q = normalizar(busqueda)
     if (!q) return propios

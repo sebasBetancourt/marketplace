@@ -8,6 +8,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { AreaTexto } from '@/components/ui/AreaTexto'
 import { Boton } from '@/components/ui/Boton'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 import { porcentaje } from '@/features/bonos/textos'
 import {
@@ -294,7 +295,7 @@ function Detalle({
         <div className="flex min-w-0 flex-col gap-4">
           <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
           <BonoSubpedido sub={sub} precios={precios} />
-          {(sub.estado === 'confirmado' || sub.estado === 'entregado') && usuario.rol === 'proveedor' && (
+          {(sub.estado === 'confirmado' || sub.estado === 'entregado') && gestionaEnCuenta(usuario, 'stock:ajustar') && (
             <SalidaInventario subId={sub.id} />
           )}
           <Tarjeta className="p-4 text-sm">

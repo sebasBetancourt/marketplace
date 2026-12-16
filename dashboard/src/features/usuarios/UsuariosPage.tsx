@@ -193,6 +193,7 @@ export function UsuariosPage() {
                   </td>
                   <td className="px-4 py-3">
                     <Insignia tono={tonoRol(u.rol)}>{etiquetaRol[u.rol]}</Insignia>
+                    {u.perfil_nombre && <span className="mt-0.5 block text-xs text-zinc-500">{u.perfil_nombre}</span>}
                   </td>
                   {esSuperadmin && (
                     <td className="px-4 py-3 text-zinc-700">

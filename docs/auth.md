@@ -108,6 +108,26 @@ Reglas:
 - Los usuarios **no se borran**, se desactivan: la auditoría y los pedidos los referencian.
 - La contraseña inicial la pone quien crea la cuenta, y la persona puede seguir usándola.
 
+### Perfiles y sucursales del equipo
+
+Desde la fase 1 de sucursales (`docs/plan-fase1-sucursales.md`), el equipo de una cuenta (rol `operador_pedidos`, que
+el panel muestra como **"Equipo"**) puede tener un **perfil** y una lista de **sucursales**:
+
+- **Perfil** (`/perfiles`, solo el dueño): módulos con nivel *ver* o *gestionar* (Pedidos, Catálogo, Stock, Clientes,
+  Bonos). Gestionar incluye ver. Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva los de
+  siempre (gestiona pedidos, consulta stock y bonos). Toda cuenta nace con cuatro perfiles editables: Despachador,
+  Cartera, Cajero y Contador.
+- **No asignables**: `usuarios:administrar`, `distribuidora:configurar` y `sucursales:administrar`. Son solo del dueño.
+- **Sucursales** (`PUT /usuarios/{id}/permisos`): las que puede ver. Vacío = todas, incluidas las que se creen después.
+  Lo de otra sucursal responde **404**, igual que lo de otra cuenta.
+- Los permisos y las sucursales se leen con la sesión en cada petición: un cambio aplica en la siguiente acción, sin
+  cerrar sesión. `/auth/me` devuelve los permisos y sucursales efectivos, y el panel arma el menú con ellos.
+- El dueño (`proveedor`) ve todo y no usa perfil. El superadmin y el operador de plataforma (sin cuenta) tampoco.
+- **Ley 1581**: en el detalle de un pedido, el teléfono, email y NIT de la ferretería solo los ve quien tiene
+  *Clientes (ver)*.
+- Cambiar de rol o de cuenta quita el perfil y las sucursales. Cada cambio queda en la auditoría (`perfil_creado`,
+  `perfil_editado`, `usuario_permisos`).
+
 ### Reset de contraseña
 
 `POST /usuarios/{id}/password {password_temporal}` pone una contraseña temporal, cierra todas las sesiones del usuario y

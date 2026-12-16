@@ -93,11 +93,13 @@ export function ProductosPage() {
         <PageHeader titulo="Productos" icono={Tag} />
         <EstadoVacio
           icono={Tag}
-          titulo={esProveedor ? 'Agrega tus productos al catálogo' : 'Todavía no hay productos'}
+          titulo={puedeCrear ? 'Agrega tus productos al catálogo' : 'Todavía no hay productos'}
           descripcion={
-            esProveedor
+            puedeCrear
               ? 'Crea tus productos con su precio e IVA. Apenas los actives, las ferreterías los verán en la tienda.'
-              : 'Cuando las distribuidoras suban sus catálogos, los verás aquí para revisarlos y bloquear lo que incumpla las reglas.'
+              : esProveedor
+                ? 'Cuando se agreguen productos en tus sucursales, los verás aquí.'
+                : 'Cuando las distribuidoras suban sus catálogos, los verás aquí para revisarlos y bloquear lo que incumpla las reglas.'
           }
           accion={botonAgregar || undefined}
         />
