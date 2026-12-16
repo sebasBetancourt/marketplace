@@ -28,7 +28,7 @@ func VencerLote(ctx context.Context, q *db.Queries, id int64) error {
 		return err
 	}
 	return q.RegistrarMovimientoBilletera(ctx, db.RegistrarMovimientoBilleteraParams{
-		ProveedorID: v.ProveedorID, ClienteID: v.ClienteID, Tipo: db.TipoMovimientoBilleteraVencimiento,
+		ProveedorID: v.ProveedorID, SucursalID: v.SucursalID, ClienteID: v.ClienteID, Tipo: db.TipoMovimientoBilleteraVencimiento,
 		Monto: -v.Vencido, BonoID: pgtype.Int8{Int64: id, Valid: true}, Nota: texto("El bono venció"),
 	})
 }

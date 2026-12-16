@@ -1673,6 +1673,7 @@ paths:
       operationId: listarReglasBono
       parameters:
         - { name: activa, in: query, schema: { type: boolean } }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
       responses:
         "200":
           description: OK
@@ -1764,6 +1765,7 @@ paths:
       description: La distribuidora ve solo la billetera de sus clientes con ella; el superadmin, la de todas.
       operationId: billeteraCliente
       parameters:
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
       responses:
@@ -1785,6 +1787,7 @@ paths:
       parameters:
         - { name: desde, in: query, schema: { type: string, format: date } }
         - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
       responses:
         "200":
           description: OK
@@ -1809,6 +1812,7 @@ paths:
               type: object
               required: [monto, motivo]
               properties:
+                sucursal_id: { type: [integer, "null"], format: int64, description: "Billetera de esta sucursal. Sin ella, la principal" }
                 monto: { type: integer, format: int64, description: "Positivo suma, negativo resta" }
                 motivo: { type: string, maxLength: 300 }
       responses:
@@ -2438,6 +2442,7 @@ components:
       type: object
       required: [nombre, alcance, cantidad_minima, porcentaje_bp]
       properties:
+        sucursal_id: { type: [integer, "null"], format: int64, description: "Solo al crear: sucursal de la regla (sin ella, la principal). No cambia al editar" }
         nombre: { type: string, maxLength: 120 }
         alcance: { $ref: "#/components/schemas/AlcanceBono" }
         producto_id: { type: [integer, "null"], format: int64, description: "Obligatorio si alcance = producto" }
@@ -2451,11 +2456,13 @@ components:
 
     ReglaBono:
       type: object
-      required: [id, proveedor_id, proveedor_nombre, nombre, alcance, producto_id, producto_nombre, producto_sku, producto_precio, categoria_id, categoria_nombre, cantidad_minima, porcentaje_bp, vigente_desde, vigente_hasta, vence_dias, activa, vigente, creado_en, actualizado_en]
+      required: [id, proveedor_id, proveedor_nombre, sucursal_id, sucursal_nombre, nombre, alcance, producto_id, producto_nombre, producto_sku, producto_precio, categoria_id, categoria_nombre, cantidad_minima, porcentaje_bp, vigente_desde, vigente_hasta, vence_dias, activa, vigente, creado_en, actualizado_en]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
         proveedor_nombre: { type: string }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal_nombre: { type: string }
         nombre: { type: string }
         alcance: { $ref: "#/components/schemas/AlcanceBono" }
         producto_id: { type: [integer, "null"], format: int64 }
@@ -2484,8 +2491,10 @@ components:
 
     SaldoBilletera:
       type: object
-      required: [proveedor_slug, proveedor_nombre, saldo, por_vencer, proximo_vencimiento, pendiente, pendiente_sin_precio]
+      description: Billetera de la ferretería con un vendedor (una sucursal). proveedor_slug y proveedor_nombre son de la sucursal.
+      required: [sucursal_id, proveedor_slug, proveedor_nombre, saldo, por_vencer, proximo_vencimiento, pendiente, pendiente_sin_precio]
       properties:
+        sucursal_id: { type: integer, format: int64 }
         proveedor_slug: { type: string }
         proveedor_nombre: { type: string }
         saldo: { type: integer, format: int64 }
@@ -2532,11 +2541,12 @@ components:
           type: array
           items:
             type: object
-            required: [id, razon_social, proveedor_nombre, saldo, proximo_vencimiento]
+            required: [id, razon_social, proveedor_nombre, sucursal_nombre, saldo, proximo_vencimiento]
             properties:
               id: { type: integer, format: int64 }
               razon_social: { type: string }
               proveedor_nombre: { type: string }
+              sucursal_nombre: { type: string }
               saldo: { type: integer, format: int64 }
               proximo_vencimiento: { type: [string, "null"], format: date-time }
 

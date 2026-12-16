@@ -187,10 +187,10 @@ func ptrIgual(a, b *int32) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
-// ReglasEn trae las reglas de una distribuidora que daban bono en una fecha (en Colombia).
-func ReglasEn(ctx context.Context, q *db.Queries, proveedorID int64, en time.Time) ([]ReglaVigente, error) {
+// ReglasEn trae las reglas de una sucursal que daban bono en una fecha (en Colombia).
+func ReglasEn(ctx context.Context, q *db.Queries, sucursalID int64, en time.Time) ([]ReglaVigente, error) {
 	filas, err := q.ReglasVigentesEn(ctx, db.ReglasVigentesEnParams{
-		ProveedorID: proveedorID, Fecha: pgtype.Date{Time: fechaColombia(en), Valid: true},
+		SucursalID: sucursalID, Fecha: pgtype.Date{Time: fechaColombia(en), Valid: true},
 	})
 	if err != nil {
 		return nil, err
@@ -261,7 +261,13 @@ func CalcularGanado(lineas []LineaGanada, totalSubpedido, aplicado int64) map[in
 }
 
 // Abonar crea el bono ganado (un lote por regla) y lo registra en el historial.
-func Abonar(ctx context.Context, q *db.Queries, proveedorID, clienteID, subpedidoID, reglaID, monto int64,
+// Billetera: la de una ferretería con una sucursal. Se guarda también la cuenta.
+type Billetera struct {
+	ProveedorID int64
+	SucursalID  int64
+}
+
+func Abonar(ctx context.Context, q *db.Queries, bil Billetera, clienteID, subpedidoID, reglaID, monto int64,
 	venceDias *int32, usuarioID *int64) error {
 	if monto <= 0 {
 		return nil
@@ -271,14 +277,14 @@ func Abonar(ctx context.Context, q *db.Queries, proveedorID, clienteID, subpedid
 		vence = pgtype.Timestamptz{Time: time.Now().Add(time.Duration(*venceDias) * 24 * time.Hour), Valid: true}
 	}
 	bonoID, err := q.CrearBono(ctx, db.CrearBonoParams{
-		ProveedorID: proveedorID, ClienteID: clienteID, Monto: monto, VenceEn: vence,
+		ProveedorID: bil.ProveedorID, SucursalID: bil.SucursalID, ClienteID: clienteID, Monto: monto, VenceEn: vence,
 		PedidoProveedorID: pgtype.Int8{Int64: subpedidoID, Valid: true}, ReglaBonoID: pgtype.Int8{Int64: reglaID, Valid: true},
 	})
 	if err != nil {
 		return err
 	}
 	return q.RegistrarMovimientoBilletera(ctx, db.RegistrarMovimientoBilleteraParams{
-		ProveedorID: proveedorID, ClienteID: clienteID, Tipo: db.TipoMovimientoBilleteraAbono, Monto: monto,
+		ProveedorID: bil.ProveedorID, SucursalID: bil.SucursalID, ClienteID: clienteID, Tipo: db.TipoMovimientoBilleteraAbono, Monto: monto,
 		BonoID: pgtype.Int8{Int64: bonoID, Valid: true}, PedidoProveedorID: pgtype.Int8{Int64: subpedidoID, Valid: true},
 		UsuarioID: opcional(usuarioID),
 	})
@@ -291,12 +297,12 @@ func Abonar(ctx context.Context, q *db.Queries, proveedorID, clienteID, subpedid
 // Usar descuenta monto de la billetera (primero lo que vence antes) y lo deja
 // ligado al subpedido. Si no alcanza, no cambia nada y devuelve SaldoInsuficienteError.
 // tipo es TipoMovimientoBilleteraUso (pedido) o TipoMovimientoBilleteraAjuste (ajuste manual negativo).
-func Usar(ctx context.Context, q *db.Queries, proveedorID, clienteID int64, subpedidoID *int64, monto int64,
+func Usar(ctx context.Context, q *db.Queries, bil Billetera, clienteID int64, subpedidoID *int64, monto int64,
 	tipo db.TipoMovimientoBilletera, usuarioID *int64, nota, nombreProveedor string) error {
 	if monto <= 0 {
 		return ErrMontoInvalido
 	}
-	lotes, err := q.LotesParaUsar(ctx, db.LotesParaUsarParams{ProveedorID: proveedorID, ClienteID: clienteID})
+	lotes, err := q.LotesParaUsar(ctx, db.LotesParaUsarParams{SucursalID: bil.SucursalID, ClienteID: clienteID})
 	if err != nil {
 		return err
 	}
@@ -326,7 +332,7 @@ func Usar(ctx context.Context, q *db.Queries, proveedorID, clienteID int64, subp
 		falta -= usar
 	}
 	return q.RegistrarMovimientoBilletera(ctx, db.RegistrarMovimientoBilleteraParams{
-		ProveedorID: proveedorID, ClienteID: clienteID, Tipo: tipo, Monto: -monto,
+		ProveedorID: bil.ProveedorID, SucursalID: bil.SucursalID, ClienteID: clienteID, Tipo: tipo, Monto: -monto,
 		PedidoProveedorID: opcional(subpedidoID), UsuarioID: opcional(usuarioID), Nota: texto(nota),
 	})
 }
@@ -334,7 +340,7 @@ func Usar(ctx context.Context, q *db.Queries, proveedorID, clienteID int64, subp
 // Devolver reintegra a la billetera hasta monto de lo usado en el subpedido
 // (cancelado, rechazado o sobrante al confirmar). Devuelve primero a los lotes
 // que vencen más tarde.
-func Devolver(ctx context.Context, q *db.Queries, proveedorID, clienteID, subpedidoID, monto int64,
+func Devolver(ctx context.Context, q *db.Queries, bil Billetera, clienteID, subpedidoID, monto int64,
 	usuarioID *int64, nota string) error {
 	if monto <= 0 {
 		return nil
@@ -367,19 +373,21 @@ func Devolver(ctx context.Context, q *db.Queries, proveedorID, clienteID, subped
 		return nil
 	}
 	return q.RegistrarMovimientoBilletera(ctx, db.RegistrarMovimientoBilleteraParams{
-		ProveedorID: proveedorID, ClienteID: clienteID, Tipo: db.TipoMovimientoBilleteraDevolucion, Monto: devuelto,
+		ProveedorID: bil.ProveedorID, SucursalID: bil.SucursalID, ClienteID: clienteID, Tipo: db.TipoMovimientoBilleteraDevolucion, Monto: devuelto,
 		PedidoProveedorID: pgtype.Int8{Int64: subpedidoID, Valid: true}, UsuarioID: opcional(usuarioID), Nota: texto(nota),
 	})
 }
 
 // AjustePositivo suma saldo a mano (sin regla ni pedido). No vence.
-func AjustePositivo(ctx context.Context, q *db.Queries, proveedorID, clienteID, monto int64, usuarioID int64, nota string) error {
-	bonoID, err := q.CrearBono(ctx, db.CrearBonoParams{ProveedorID: proveedorID, ClienteID: clienteID, Monto: monto})
+func AjustePositivo(ctx context.Context, q *db.Queries, bil Billetera, clienteID, monto int64, usuarioID int64, nota string) error {
+	bonoID, err := q.CrearBono(ctx, db.CrearBonoParams{
+		ProveedorID: bil.ProveedorID, SucursalID: bil.SucursalID, ClienteID: clienteID, Monto: monto,
+	})
 	if err != nil {
 		return err
 	}
 	return q.RegistrarMovimientoBilletera(ctx, db.RegistrarMovimientoBilleteraParams{
-		ProveedorID: proveedorID, ClienteID: clienteID, Tipo: db.TipoMovimientoBilleteraAjuste, Monto: monto,
+		ProveedorID: bil.ProveedorID, SucursalID: bil.SucursalID, ClienteID: clienteID, Tipo: db.TipoMovimientoBilleteraAjuste, Monto: monto,
 		BonoID: pgtype.Int8{Int64: bonoID, Valid: true}, UsuarioID: pgtype.Int8{Int64: usuarioID, Valid: true}, Nota: texto(nota),
 	})
 }

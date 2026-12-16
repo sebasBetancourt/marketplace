@@ -6,6 +6,8 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
 import { useAjustarBilletera, useBilleteraCliente, type MovimientoBilletera } from '@/features/bonos/api'
+import { CampoSucursal } from '@/features/sucursales/CampoSucursal'
+import { sucursalPorDefecto, useSucursalActual } from '@/features/sucursales/contexto'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
 
@@ -102,6 +104,10 @@ export function BilleteraCliente({ clienteId, puedeAjustar }: { clienteId: numbe
 
 function FormularioAjuste({ clienteId, alTerminar }: { clienteId: number; alTerminar: () => void }) {
   const ajustar = useAjustarBilletera(clienteId)
+  // La billetera es por sucursal: el ajuste va a la elegida (por defecto, la del selector o la principal).
+  const sucursal = useSucursalActual()
+  const [sucursalId, setSucursalId] = useState<number | undefined>(undefined)
+  const elegida = sucursalId ?? sucursalPorDefecto(sucursal)
   const [signo, setSigno] = useState<1 | -1>(1)
   const [monto, setMonto] = useState('')
   const [motivo, setMotivo] = useState('')
@@ -112,11 +118,15 @@ function FormularioAjuste({ clienteId, alTerminar }: { clienteId: number; alTerm
     setError(null)
     if (!monto || Number(monto) <= 0) return setError('Escribe el monto')
     if (!motivo.trim()) return setError('Escribe el motivo: queda en el historial y en la auditoría')
-    ajustar.mutate({ monto: signo * Number(monto), motivo }, { onSuccess: alTerminar, onError: (err) => setError(err.message) })
+    ajustar.mutate(
+      { monto: signo * Number(monto), motivo, sucursal_id: elegida },
+      { onSuccess: alTerminar, onError: (err) => setError(err.message) },
+    )
   }
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-3 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
+      <CampoSucursal valor={elegida} onCambiar={setSucursalId} ayuda="El saldo se suma o se resta en la billetera de esta sucursal." />
       <fieldset className="flex gap-4 text-sm">
         <legend className="sr-only">Tipo de ajuste</legend>
         <label className="flex items-center gap-1.5">

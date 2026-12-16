@@ -239,7 +239,9 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    la bandeja y la ficha del cliente respetan las sucursales del usuario. Los datos de contacto del cliente en un
    pedido solo los ve quien tiene el módulo Clientes (Ley 1581). La sincronización de la principal con "Mi
    distribuidora" se queda: ahí se editan los datos de la cuenta y de su sucursal principal.
-6. **Bonos** por sucursal (reglas, billetera, reporte, vencimiento).
+6. ✅ **Bonos** por sucursal (reglas, billetera, reporte, vencimiento). Cada regla es de una sucursal y aplica solo a
+   sus productos; lo ganado entra a la billetera de esa sucursal y solo se usa con ella. El equipo con
+   `bonos:administrar` crea reglas y ajusta saldos en sus sucursales.
 7. **Perfiles y permisos de usuarios** en el panel; menú y botones según permisos.
 8. **Docs**: `contabilidad.md` (fase 1 ✅), `bonos.md` (billetera por sucursal), `AGENTS.md` (modelo de datos con
    sucursal), `auth.md` (perfiles).

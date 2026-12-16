@@ -7,6 +7,8 @@ import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Insignia } from '@/components/ui/Insignia'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import { useReglasBono, type ReglaBono } from '@/features/bonos/api'
 import { aplicaA, porcentaje, vence, vigencia } from '@/features/bonos/textos'
 
@@ -27,7 +29,11 @@ function estado(r: ReglaBono): { texto: string; tono: 'verde' | 'gris' | 'amaril
 export function BonosPage() {
   const usuario = useUsuario()
   const navigate = useNavigate()
-  const esProveedor = usuario.rol === 'proveedor'
+  // Usuario de una cuenta: ve sus reglas (sin columna de distribuidora). Crear depende del permiso.
+  const esProveedor = usuario.proveedor_id !== null
+  const puedeCrear = gestionaEnCuenta(usuario, 'bonos:administrar')
+  const { actual, sucursales } = useSucursalActual()
+  const conSucursal = esProveedor && actual === null && sucursales.length > 1
   const [activas, setActivas] = useState(true)
   const consulta = useReglasBono(activas)
   const todas = useReglasBono()
@@ -41,7 +47,7 @@ export function BonosPage() {
     </Link>
   )
 
-  const botonCrear = esProveedor && (
+  const botonCrear = puedeCrear && (
     <Link
       to="/bonos/nuevo"
       className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
@@ -134,7 +140,10 @@ export function BonosPage() {
                       >
                         {r.nombre}
                       </Link>
-                      <p className="text-xs text-zinc-500">{aplicaA(r)}</p>
+                      <p className="text-xs text-zinc-500">
+                        {aplicaA(r)}
+                        {conSucursal && ` · ${r.sucursal_nombre}`}
+                      </p>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{r.cantidad_minima} und.</td>
                     <td className="px-4 py-3 text-right font-semibold whitespace-nowrap tabular-nums">{porcentaje(r.porcentaje_bp)}</td>

@@ -8,6 +8,9 @@ import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { CampoSucursal } from '@/features/sucursales/CampoSucursal'
+import { sucursalPorDefecto, useSucursalActual } from '@/features/sucursales/contexto'
 import {
   useCrearReglaBono,
   useEditarReglaBono,
@@ -104,7 +107,11 @@ function Formulario({ regla }: { regla?: ReglaBono }) {
   const usuario = useUsuario()
   const navigate = useNavigate()
   const location = useLocation()
-  const soloLectura = usuario.rol !== 'proveedor'
+  const soloLectura = !gestionaEnCuenta(usuario, 'bonos:administrar')
+  const sucursal = useSucursalActual()
+  // La regla es de una sucursal: se elige al crear y no cambia después.
+  const [sucursalElegida, setSucursalElegida] = useState<number | undefined>(undefined)
+  const sucursalId = regla?.sucursal_id ?? sucursalElegida ?? sucursalPorDefecto(sucursal)
   const crear = useCrearReglaBono()
   const editar = useEditarReglaBono(regla?.id ?? 0)
   const [v, setV] = useState<Valores>(() => desde(regla))
@@ -142,6 +149,7 @@ function Formulario({ regla }: { regla?: ReglaBono }) {
     setErrores(e)
     if (Object.keys(e).length > 0) return
     const datos: DatosReglaBono = {
+      sucursal_id: regla ? undefined : sucursalId,
       nombre: v.nombre,
       alcance: v.alcance,
       producto_id: v.alcance === 'producto' ? (v.producto?.id ?? null) : null,
@@ -184,12 +192,29 @@ function Formulario({ regla }: { regla?: ReglaBono }) {
         {editar.isSuccess && !cambiado && <Alerta tipo="info">Cambios guardados. Aplican a los pedidos que se envíen desde ahora.</Alerta>}
         {errores.general && <Alerta tipo="error">{errores.general}</Alerta>}
         {soloLectura && <Alerta tipo="info">Solo la distribuidora puede cambiar sus reglas de bono.</Alerta>}
+        {regla && sucursal.sucursales.length > 1 && (
+          <p className="text-sm text-zinc-600">
+            Sucursal: <strong className="font-medium text-zinc-900">{regla.sucursal_nombre}</strong>. Aplica solo a sus
+            productos y el bono entra a la billetera de esta sucursal.
+          </p>
+        )}
       </div>
 
       <fieldset disabled={soloLectura} className="grid gap-4 lg:grid-cols-[1fr_18rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           <Tarjeta className="p-5">
             <div className="flex flex-col gap-4">
+              {!regla && (
+                <CampoSucursal
+                  valor={sucursalId}
+                  onCambiar={(id) => {
+                    setSucursalElegida(id)
+                    // El producto elegido es de la sucursal anterior.
+                    cambiar('producto', null)
+                  }}
+                  ayuda="La regla aplica a los productos de esta sucursal y el bono queda en su billetera."
+                />
+              )}
               <Campo
                 etiqueta="Nombre de la regla"
                 value={v.nombre}
@@ -231,6 +256,7 @@ function Formulario({ regla }: { regla?: ReglaBono }) {
               </div>
               {v.alcance === 'producto' && (
                 <SelectorProducto
+                  sucursalId={sucursalId}
                   valor={v.producto}
                   onElegir={(p) => cambiar('producto', p)}
                   error={errores.producto_id}
@@ -359,10 +385,12 @@ function VistaPrevia({ v }: { v: Valores }) {
 }
 
 function SelectorProducto({
+  sucursalId,
   valor,
   onElegir,
   error,
 }: {
+  sucursalId: number | undefined
   valor: Valores['producto']
   onElegir: (p: Valores['producto']) => void
   error?: string
@@ -373,7 +401,7 @@ function SelectorProducto({
     const t = setTimeout(() => setQ(texto.trim()), 300)
     return () => clearTimeout(t)
   }, [texto])
-  const resultados = useProductos({ q, estado: 'activo' }, { habilitado: q.length >= 2 })
+  const resultados = useProductos({ q, estado: 'activo', sucursal: sucursalId }, { habilitado: q.length >= 2 })
 
   if (valor) {
     return (

@@ -105,7 +105,7 @@ func (h *Handler) billetera(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	saldos, err := h.svc.Billetera(r.Context(), cliente, nil)
+	saldos, err := h.svc.Billetera(r.Context(), cliente, nil, nil)
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -119,7 +119,7 @@ func (h *Handler) movimientos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pagina, porPagina := paginacion(r)
-	movs, err := h.svc.Movimientos(r.Context(), cliente, nil, pagina, porPagina)
+	movs, err := h.svc.Movimientos(r.Context(), cliente, nil, nil, pagina, porPagina)
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -134,7 +134,7 @@ func (h *Handler) billeteraPanel(w http.ResponseWriter, r *http.Request) {
 	}
 	s, _ := auth.SesionDe(r.Context())
 	pagina, porPagina := paginacion(r)
-	saldos, movs, err := h.svc.BilleteraPanel(r.Context(), s, id, pagina, porPagina)
+	saldos, movs, err := h.svc.BilleteraPanel(r.Context(), s, id, sucursalDeConsulta(r), pagina, porPagina)
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -153,7 +153,7 @@ func (h *Handler) reporte(w http.ResponseWriter, r *http.Request) {
 		hasta = hoy
 	}
 	s, _ := auth.SesionDe(r.Context())
-	rep, err := h.svc.Reporte(r.Context(), s, desde, hasta)
+	rep, err := h.svc.Reporte(r.Context(), s, sucursalDeConsulta(r), desde, hasta)
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -162,8 +162,10 @@ func (h *Handler) reporte(w http.ResponseWriter, r *http.Request) {
 }
 
 type ajusteRequest struct {
-	Monto  int64  `json:"monto"`
-	Motivo string `json:"motivo"`
+	// Billetera de la sucursal a ajustar. Sin ella, la principal.
+	SucursalID *int64 `json:"sucursal_id"`
+	Monto      int64  `json:"monto"`
+	Motivo     string `json:"motivo"`
 }
 
 func (h *Handler) ajustar(w http.ResponseWriter, r *http.Request) {
@@ -177,11 +179,11 @@ func (h *Handler) ajustar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, _ := auth.SesionDe(r.Context())
-	if err := h.svc.Ajustar(r.Context(), s, id, req.Monto, req.Motivo, auth.MetaDe(r)); err != nil {
+	if err := h.svc.Ajustar(r.Context(), s, id, req.SucursalID, req.Monto, req.Motivo, auth.MetaDe(r)); err != nil {
 		h.responderError(w, r, err)
 		return
 	}
-	saldos, movs, err := h.svc.BilleteraPanel(r.Context(), s, id, 1, 30)
+	saldos, movs, err := h.svc.BilleteraPanel(r.Context(), s, id, nil, 1, 30)
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -193,6 +195,8 @@ type reglaResponse struct {
 	ID              int64          `json:"id"`
 	ProveedorID     int64          `json:"proveedor_id"`
 	ProveedorNombre string         `json:"proveedor_nombre"`
+	SucursalID      int64          `json:"sucursal_id"`
+	SucursalNombre  string         `json:"sucursal_nombre"`
 	Nombre          string         `json:"nombre"`
 	Alcance         db.AlcanceBono `json:"alcance"`
 	ProductoID      *int64         `json:"producto_id"`
@@ -238,7 +242,7 @@ func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 		v := false
 		activa = &v
 	}
-	reglas, err := h.svc.Listar(r.Context(), s, activa)
+	reglas, err := h.svc.Listar(r.Context(), s, sucursalDeConsulta(r), activa)
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -265,6 +269,7 @@ func (h *Handler) obtener(w http.ResponseWriter, r *http.Request) {
 }
 
 type datosRequest struct {
+	SucursalID     *int64         `json:"sucursal_id"` // solo al crear
 	Nombre         string         `json:"nombre"`
 	Alcance        db.AlcanceBono `json:"alcance"`
 	ProductoID     *int64         `json:"producto_id"`
@@ -297,7 +302,7 @@ func (d datosRequest) datos() Datos {
 		prod, cat = nil, nil
 	}
 	return Datos{
-		Nombre: d.Nombre, Alcance: d.Alcance, ProductoID: prod, CategoriaID: cat, CantidadMinima: d.CantidadMinima,
+		SucursalID: d.SucursalID, Nombre: d.Nombre, Alcance: d.Alcance, ProductoID: prod, CategoriaID: cat, CantidadMinima: d.CantidadMinima,
 		PorcentajeBP: d.PorcentajeBP, VigenteDesde: desde, VigenteHasta: d.VigenteHasta, VenceDias: d.VenceDias, Activa: activa,
 	}
 }
@@ -351,4 +356,12 @@ func idDeRuta(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+// sucursalDeConsulta lee ?sucursal= (la elegida en el selector del panel).
+func sucursalDeConsulta(r *http.Request) *int64 {
+	if v, err := strconv.ParseInt(r.URL.Query().Get("sucursal"), 10, 64); err == nil && v > 0 {
+		return &v
+	}
+	return nil
 }

@@ -10,6 +10,8 @@ export type EstadoProducto = components['schemas']['EstadoProducto']
 export type CrearProducto = components['schemas']['CrearProductoRequest']
 
 export type FiltroProductos = {
+  // Sucursal fija (por ejemplo, la de una regla de bono). Sin ella, la del selector.
+  sucursal?: number
   q?: string
   estado?: EstadoProducto
   pagina?: number
@@ -19,7 +21,8 @@ export const POR_PAGINA = 50
 
 export function useProductos(f: FiltroProductos, opciones: { habilitado?: boolean } = {}) {
   // La sucursal elegida en el selector del panel filtra la lista.
-  const { parametro: sucursal } = useSucursalActual()
+  const { parametro } = useSucursalActual()
+  const sucursal = f.sucursal ?? parametro
   return useQuery({
     enabled: opciones.habilitado ?? true,
     queryKey: ['productos', f, sucursal],

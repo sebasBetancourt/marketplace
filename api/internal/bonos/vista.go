@@ -2,6 +2,7 @@ package bonos
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -11,6 +12,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 )
 
 const (
@@ -18,8 +20,10 @@ const (
 	maxMontoAjuste = 100_000_000
 )
 
-// SaldoProveedor: billetera de una ferretería con una distribuidora.
+// SaldoProveedor: billetera de una ferretería con un vendedor (una sucursal).
+// Los campos proveedor_* son de la sucursal, como en el resto de la tienda.
 type SaldoProveedor struct {
+	SucursalID         int64      `json:"sucursal_id"`
 	ProveedorSlug      string     `json:"proveedor_slug"`
 	ProveedorNombre    string     `json:"proveedor_nombre"`
 	Saldo              int64      `json:"saldo"`
@@ -44,10 +48,13 @@ type Movimiento struct {
 	VenceEn         *time.Time                 `json:"vence_en"` // del bono abonado
 }
 
-// Billetera devuelve el saldo de la ferretería con cada distribuidora (o solo
-// con proveedorID) y lo que tiene pendiente por ganar.
-func (s *Service) Billetera(ctx context.Context, clienteID int64, proveedorID *int64) ([]SaldoProveedor, error) {
-	saldos, err := s.q.SaldosCliente(ctx, db.SaldosClienteParams{ClienteID: clienteID, ProveedorID: opcional(proveedorID)})
+// Billetera devuelve el saldo de la ferretería con cada sucursal y lo que
+// tiene pendiente por ganar. proveedorID y sucursales (nil = sin filtro)
+// limitan a lo que ve un usuario del panel.
+func (s *Service) Billetera(ctx context.Context, clienteID int64, proveedorID *int64, sucursales []int64) ([]SaldoProveedor, error) {
+	saldos, err := s.q.SaldosCliente(ctx, db.SaldosClienteParams{
+		ClienteID: clienteID, ProveedorID: opcional(proveedorID), SucursalIds: sucursales,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +65,11 @@ func (s *Service) Billetera(ctx context.Context, clienteID int64, proveedorID *i
 	res := []SaldoProveedor{}
 	pos := map[int64]int{}
 	for _, f := range saldos {
-		pos[f.ProveedorID] = len(res)
-		sp := SaldoProveedor{ProveedorSlug: f.ProveedorSlug, ProveedorNombre: f.ProveedorNombre, Saldo: f.Saldo, PorVencer: f.PorVencer}
+		pos[f.SucursalID] = len(res)
+		sp := SaldoProveedor{
+			SucursalID: f.SucursalID, ProveedorSlug: f.ProveedorSlug, ProveedorNombre: f.ProveedorNombre,
+			Saldo: f.Saldo, PorVencer: f.PorVencer,
+		}
 		if f.ProximoVencimiento.Valid {
 			t := f.ProximoVencimiento.Time
 			sp.ProximoVencimiento = &t
@@ -70,19 +80,22 @@ func (s *Service) Billetera(ctx context.Context, clienteID int64, proveedorID *i
 		if proveedorID != nil && p.ProveedorID != *proveedorID {
 			continue
 		}
-		i, ok := pos[p.ProveedorID]
+		if sucursales != nil && !slices.Contains(sucursales, p.SucursalID) {
+			continue
+		}
+		i, ok := pos[p.SucursalID]
 		if !ok {
 			i = len(res)
-			res = append(res, SaldoProveedor{ProveedorSlug: p.ProveedorSlug, ProveedorNombre: p.ProveedorNombre})
+			res = append(res, SaldoProveedor{SucursalID: p.SucursalID, ProveedorSlug: p.ProveedorSlug, ProveedorNombre: p.ProveedorNombre})
 		}
 		res[i].Pendiente, res[i].PendienteSinPrecio = p.Estimado, p.SinPrecio
 	}
 	return res, nil
 }
 
-func (s *Service) Movimientos(ctx context.Context, clienteID int64, proveedorID *int64, pagina, porPagina int32) ([]Movimiento, error) {
+func (s *Service) Movimientos(ctx context.Context, clienteID int64, proveedorID *int64, sucursales []int64, pagina, porPagina int32) ([]Movimiento, error) {
 	filas, err := s.q.MovimientosBilletera(ctx, db.MovimientosBilleteraParams{
-		ClienteID: clienteID, ProveedorID: opcional(proveedorID),
+		ClienteID: clienteID, ProveedorID: opcional(proveedorID), SucursalIds: sucursales,
 		Limite: porPagina, Desplazamiento: (pagina - 1) * porPagina,
 	})
 	if err != nil {
@@ -103,61 +116,74 @@ func (s *Service) Movimientos(ctx context.Context, clienteID int64, proveedorID 
 	return res, nil
 }
 
-// clienteVisible: la distribuidora solo ve la billetera de sus clientes; el
-// superadmin ve todas. Devuelve el filtro de distribuidora a aplicar.
-func (s *Service) clienteVisible(ctx context.Context, actor auth.Sesion, clienteID int64) (*int64, error) {
+// clienteVisible: un usuario de una cuenta solo ve la billetera de sus clientes
+// en las sucursales que tiene; el superadmin ve todas. Devuelve los filtros de
+// cuenta y de sucursales a aplicar (nil = sin filtro).
+func (s *Service) clienteVisible(ctx context.Context, actor auth.Sesion, clienteID int64, sucursalID *int64) (*int64, []int64, error) {
 	if actor.ProveedorID == nil {
 		if actor.Rol == db.RolUsuarioSuperadmin {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, auth.ErrNoEncontrado
+		return nil, nil, auth.ErrNoEncontrado
 	}
-	es, err := s.q.ClienteEsDeProveedor(ctx, db.ClienteEsDeProveedorParams{ProveedorID: *actor.ProveedorID, ClienteID: clienteID})
+	sucursales, err := actor.SucursalesVisibles(sucursalID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	es, err := s.q.ClienteEsDeProveedor(ctx, db.ClienteEsDeProveedorParams{
+		ProveedorID: *actor.ProveedorID, ClienteID: clienteID, SucursalIds: sucursales,
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	if !es {
-		return nil, auth.ErrNoEncontrado
+		return nil, nil, auth.ErrNoEncontrado
 	}
-	return actor.ProveedorID, nil
+	return actor.ProveedorID, sucursales, nil
 }
 
-// BilleteraPanel: lo que ve la distribuidora en la ficha de su cliente.
-func (s *Service) BilleteraPanel(ctx context.Context, actor auth.Sesion, clienteID int64, pagina, porPagina int32) ([]SaldoProveedor, []Movimiento, error) {
-	prov, err := s.clienteVisible(ctx, actor, clienteID)
+// BilleteraPanel: lo que ve un usuario del panel en la ficha de su cliente.
+func (s *Service) BilleteraPanel(ctx context.Context, actor auth.Sesion, clienteID int64, sucursalID *int64, pagina, porPagina int32) ([]SaldoProveedor, []Movimiento, error) {
+	prov, sucursales, err := s.clienteVisible(ctx, actor, clienteID, sucursalID)
 	if err != nil {
 		return nil, nil, err
 	}
-	saldos, err := s.Billetera(ctx, clienteID, prov)
+	saldos, err := s.Billetera(ctx, clienteID, prov, sucursales)
 	if err != nil {
 		return nil, nil, err
 	}
-	movs, err := s.Movimientos(ctx, clienteID, prov, pagina, porPagina)
+	movs, err := s.Movimientos(ctx, clienteID, prov, sucursales, pagina, porPagina)
 	return saldos, movs, err
 }
 
-// Ajustar suma (monto > 0) o resta (monto < 0) saldo a mano, con motivo
-// obligatorio. Solo la distribuidora, en la billetera de sus clientes.
-func (s *Service) Ajustar(ctx context.Context, actor auth.Sesion, clienteID, monto int64, motivo string, m auth.Meta) error {
-	if actor.Rol != db.RolUsuarioProveedor || actor.ProveedorID == nil {
+// Ajustar suma (monto > 0) o resta (monto < 0) saldo a mano en la billetera
+// del cliente con una sucursal (sin ella, la principal), con motivo
+// obligatorio. Lo hace un usuario de la cuenta con bonos:administrar.
+func (s *Service) Ajustar(ctx context.Context, actor auth.Sesion, clienteID int64, sucursalID *int64, monto int64, motivo string, m auth.Meta) error {
+	if actor.ProveedorID == nil {
 		return ErrSoloDistribuidora
 	}
 	prov := *actor.ProveedorID
-	if _, err := s.clienteVisible(ctx, actor, clienteID); err != nil {
+	sucursal, err := sucursales.Resolver(ctx, s.q, actor, sucursalID)
+	if err != nil {
+		return err
+	}
+	if _, _, err := s.clienteVisible(ctx, actor, clienteID, &sucursal); err != nil {
 		return err
 	}
 	if monto == 0 || monto > maxMontoAjuste || monto < -maxMontoAjuste {
 		return validacion.Nuevof("monto", "El ajuste debe ser distinto de 0 y de máximo %s", Pesos(maxMontoAjuste))
 	}
-	motivo, err := validacion.Texto("motivo", motivo, maxNotaAjuste, true)
+	motivo, err = validacion.Texto("motivo", motivo, maxNotaAjuste, true)
 	if err != nil {
 		return err
 	}
+	bil := Billetera{ProveedorID: prov, SucursalID: sucursal}
 	return database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		if monto > 0 {
-			err = AjustePositivo(ctx, q, prov, clienteID, monto, actor.UsuarioID, motivo)
+			err = AjustePositivo(ctx, q, bil, clienteID, monto, actor.UsuarioID, motivo)
 		} else {
-			err = Usar(ctx, q, prov, clienteID, nil, -monto, db.TipoMovimientoBilleteraAjuste, &actor.UsuarioID, motivo, "esta ferretería")
+			err = Usar(ctx, q, bil, clienteID, nil, -monto, db.TipoMovimientoBilleteraAjuste, &actor.UsuarioID, motivo, "esta ferretería")
 		}
 		if err != nil {
 			return err
@@ -165,7 +191,7 @@ func (s *Service) Ajustar(ctx context.Context, actor auth.Sesion, clienteID, mon
 		s.audit.RegistrarCon(ctx, q, auditoria.Evento{
 			UsuarioID: &actor.UsuarioID, ProveedorID: &prov, Accion: auditoria.BilleteraAjuste,
 			Entidad: "cliente", EntidadID: &clienteID, IP: m.IP, UserAgent: m.UserAgent,
-			Datos: map[string]any{"monto": monto, "motivo": motivo},
+			Datos: map[string]any{"monto": monto, "motivo": motivo, "sucursal_id": sucursal},
 		})
 		return nil
 	})
@@ -183,15 +209,15 @@ func EscalonesDe(ctx context.Context, q *db.Queries, ids []int64) (map[int64][]E
 	if err != nil {
 		return nil, err
 	}
-	reglas := map[int64][]ReglaVigente{}
+	reglas := map[int64][]ReglaVigente{} // por sucursal
 	ahora := time.Now()
 	for _, p := range productos {
-		rs, ok := reglas[p.ProveedorID]
+		rs, ok := reglas[p.SucursalID]
 		if !ok {
-			if rs, err = ReglasEn(ctx, q, p.ProveedorID, ahora); err != nil {
+			if rs, err = ReglasEn(ctx, q, p.SucursalID, ahora); err != nil {
 				return nil, err
 			}
-			reglas[p.ProveedorID] = rs
+			reglas[p.SucursalID] = rs
 		}
 		e := Escalones(Linea{ProductoID: p.ID, CategoriaID: ptrInt8(p.CategoriaID), PadreID: ptrInt8(p.PadreID)}, rs)
 		if len(e) > 0 {
@@ -213,6 +239,7 @@ type ClienteSaldo struct {
 	ID                 int64      `json:"id"`
 	RazonSocial        string     `json:"razon_social"`
 	ProveedorNombre    string     `json:"proveedor_nombre"`
+	SucursalNombre     string     `json:"sucursal_nombre"`
 	Saldo              int64      `json:"saldo"`
 	ProximoVencimiento *time.Time `json:"proximo_vencimiento"`
 }
@@ -244,7 +271,7 @@ var bogota = func() *time.Location {
 
 // Reporte entre dos fechas de Colombia (inclusive). La distribuidora ve lo
 // suyo; el superadmin y el operador sin distribuidora, todo.
-func (s *Service) Reporte(ctx context.Context, actor auth.Sesion, desde, hasta string) (Reporte, error) {
+func (s *Service) Reporte(ctx context.Context, actor auth.Sesion, sucursalID *int64, desde, hasta string) (Reporte, error) {
 	d, err := time.ParseInLocation(formatoFecha, desde, bogota)
 	if err != nil {
 		return Reporte{}, validacion.Nuevo("desde", "Fecha de inicio inválida")
@@ -261,9 +288,13 @@ func (s *Service) Reporte(ctx context.Context, actor auth.Sesion, desde, hasta s
 	}
 	prov := alcance(actor)
 	r := Reporte{Desde: desde, Hasta: hasta, Clientes: []ClienteSaldo{}}
+	suc, err := actor.SucursalesVisibles(sucursalID)
+	if err != nil {
+		return r, err
+	}
 	movs, err := s.q.ReporteMovimientosBonos(ctx, db.ReporteMovimientosBonosParams{
 		Desde: pgtype.Timestamptz{Time: d, Valid: true}, Hasta: pgtype.Timestamptz{Time: h.AddDate(0, 0, 1), Valid: true},
-		ProveedorID: prov,
+		ProveedorID: prov, SucursalIds: suc,
 	})
 	if err != nil {
 		return r, err
@@ -282,20 +313,23 @@ func (s *Service) Reporte(ctx context.Context, actor auth.Sesion, desde, hasta s
 			r.Ajustes = m.Total
 		}
 	}
-	saldos, err := s.q.ReporteSaldosBonos(ctx, prov)
+	saldos, err := s.q.ReporteSaldosBonos(ctx, db.ReporteSaldosBonosParams{ProveedorID: prov, SucursalIds: suc})
 	if err != nil {
 		return r, err
 	}
 	r.Saldo, r.PorVencer, r.ConSaldo = saldos.Saldo, saldos.PorVencer, saldos.Clientes
-	if r.Reservado, err = s.q.ReporteReservadoBonos(ctx, prov); err != nil {
+	if r.Reservado, err = s.q.ReporteReservadoBonos(ctx, db.ReporteReservadoBonosParams{ProveedorID: prov, SucursalIds: suc}); err != nil {
 		return r, err
 	}
-	clientes, err := s.q.ReporteClientesBonos(ctx, db.ReporteClientesBonosParams{ProveedorID: prov, Limite: 10})
+	clientes, err := s.q.ReporteClientesBonos(ctx, db.ReporteClientesBonosParams{ProveedorID: prov, SucursalIds: suc, Limite: 10})
 	if err != nil {
 		return r, err
 	}
 	for _, c := range clientes {
-		cs := ClienteSaldo{ID: c.ID, RazonSocial: c.RazonSocial, ProveedorNombre: c.ProveedorNombre, Saldo: c.Saldo}
+		cs := ClienteSaldo{
+			ID: c.ID, RazonSocial: c.RazonSocial, ProveedorNombre: c.ProveedorNombre, SucursalNombre: c.SucursalNombre,
+			Saldo: c.Saldo,
+		}
 		if c.ProximoVencimiento.Valid {
 			t := c.ProximoVencimiento.Time
 			cs.ProximoVencimiento = &t

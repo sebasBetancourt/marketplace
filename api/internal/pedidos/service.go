@@ -151,12 +151,12 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 			return err
 		}
 
-		// Regla de bono de cada línea, congelada hoy (docs/bonos.md).
-		reglasPorProveedor := map[int64][]bonos.ReglaVigente{}
+		// Regla de bono de cada línea, congelada hoy (docs/bonos.md). Las reglas son por sucursal.
+		reglasPorSucursal := map[int64][]bonos.ReglaVigente{}
 		lineas := make([]bonos.Linea, len(filas))
 		for i, f := range filas {
-			if _, ok := reglasPorProveedor[f.ProveedorID]; !ok {
-				if reglasPorProveedor[f.ProveedorID], err = bonos.ReglasEn(ctx, q, f.ProveedorID, time.Now()); err != nil {
+			if _, ok := reglasPorSucursal[f.SucursalID]; !ok {
+				if reglasPorSucursal[f.SucursalID], err = bonos.ReglasEn(ctx, q, f.SucursalID, time.Now()); err != nil {
 					return err
 				}
 			}
@@ -200,7 +200,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 					return err
 				}
 			}
-			regla := bonos.ElegirReglas([]bonos.Linea{lineas[i]}, reglasPorProveedor[f.ProveedorID])[0].Aplicada
+			regla := bonos.ElegirReglas([]bonos.Linea{lineas[i]}, reglasPorSucursal[f.SucursalID])[0].Aplicada
 			reglaID, bp := pgtype.Int8{}, pgtype.Int4{}
 			if regla != nil {
 				reglaID, bp = pgtype.Int8{Int64: regla.ID, Valid: true}, pgtype.Int4{Int32: regla.PorcentajeBP, Valid: true}
@@ -234,7 +234,8 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 				return validacion.Nuevof("bonos", "No puedes usar más saldo que el valor del pedido (%s)", bonos.Pesos(totales[sucID]))
 			}
 			subID := subpedidos[sucID]
-			if err := bonos.Usar(ctx, q, cuentaDe[sucID], clienteID, &subID, u.Monto, db.TipoMovimientoBilleteraUso,
+			bil := bonos.Billetera{ProveedorID: cuentaDe[sucID], SucursalID: sucID}
+			if err := bonos.Usar(ctx, q, bil, clienteID, &subID, u.Monto, db.TipoMovimientoBilleteraUso,
 				&actor.UsuarioID, fmt.Sprintf("Pedido #%d", pedidoID), nombres[sucID]); err != nil {
 				return err
 			}
@@ -924,7 +925,7 @@ func aplicarBono(ctx context.Context, q *db.Queries, subID, usuarioID int64) err
 		return err
 	}
 	aplicado := min(b.BonoUsado, total)
-	if err := bonos.Devolver(ctx, q, b.ProveedorID, b.ClienteID, subID, b.BonoUsado-aplicado, &usuarioID,
+	if err := bonos.Devolver(ctx, q, bonos.Billetera{ProveedorID: b.ProveedorID, SucursalID: b.SucursalID}, b.ClienteID, subID, b.BonoUsado-aplicado, &usuarioID,
 		"Sobrante: el bono no puede superar el total del pedido"); err != nil {
 		return err
 	}
@@ -940,7 +941,7 @@ func devolverTodo(ctx context.Context, q *db.Queries, subID, usuarioID int64, no
 	if b.BonoUsado == 0 || b.BonoAplicado.Valid {
 		return nil
 	}
-	return bonos.Devolver(ctx, q, b.ProveedorID, b.ClienteID, subID, b.BonoUsado, &usuarioID, nota)
+	return bonos.Devolver(ctx, q, bonos.Billetera{ProveedorID: b.ProveedorID, SucursalID: b.SucursalID}, b.ClienteID, subID, b.BonoUsado, &usuarioID, nota)
 }
 
 // ganarBono, al entregar: calcula el bono sobre el precio acordado sin IVA
@@ -992,7 +993,7 @@ func ganarBono(ctx context.Context, q *db.Queries, subID, usuarioID int64) error
 			v := regla.VenceDias.Int32
 			vence = &v
 		}
-		if err := bonos.Abonar(ctx, q, b.ProveedorID, b.ClienteID, subID, reglaID, monto, vence, &usuarioID); err != nil {
+		if err := bonos.Abonar(ctx, q, bonos.Billetera{ProveedorID: b.ProveedorID, SucursalID: b.SucursalID}, b.ClienteID, subID, reglaID, monto, vence, &usuarioID); err != nil {
 			return err
 		}
 		ganado += monto
@@ -1003,7 +1004,7 @@ func ganarBono(ctx context.Context, q *db.Queries, subID, usuarioID int64) error
 // congelarTarde asigna las reglas vigentes en la fecha del pedido a un
 // subpedido enviado antes de que existiera el congelamiento.
 func congelarTarde(ctx context.Context, q *db.Queries, b db.SubpedidoBonoRow, detalles []db.DetallesParaBonoRow) error {
-	reglas, err := bonos.ReglasEn(ctx, q, b.ProveedorID, b.CreadoEn.Time)
+	reglas, err := bonos.ReglasEn(ctx, q, b.SucursalID, b.CreadoEn.Time)
 	if err != nil {
 		return err
 	}

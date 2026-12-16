@@ -2096,6 +2096,11 @@ export interface components {
         /** @enum {string} */
         AlcanceBono: "producto" | "categoria" | "catalogo";
         DatosReglaBono: {
+            /**
+             * Format: int64
+             * @description Solo al crear: sucursal de la regla (sin ella, la principal). No cambia al editar
+             */
+            sucursal_id?: number | null;
             nombre: string;
             alcance: components["schemas"]["AlcanceBono"];
             /**
@@ -2130,6 +2135,9 @@ export interface components {
             /** Format: int64 */
             proveedor_id: number;
             proveedor_nombre: string;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal_nombre: string;
             nombre: string;
             alcance: components["schemas"]["AlcanceBono"];
             /** Format: int64 */
@@ -2164,7 +2172,10 @@ export interface components {
             porcentaje_bp: number;
             vence_dias: number | null;
         };
+        /** @description Billetera de la ferretería con un vendedor (una sucursal). proveedor_slug y proveedor_nombre son de la sucursal. */
         SaldoBilletera: {
+            /** Format: int64 */
+            sucursal_id: number;
             proveedor_slug: string;
             proveedor_nombre: string;
             /** Format: int64 */
@@ -2252,6 +2263,7 @@ export interface components {
                 id: number;
                 razon_social: string;
                 proveedor_nombre: string;
+                sucursal_nombre: string;
                 /** Format: int64 */
                 saldo: number;
                 /** Format: date-time */
@@ -4987,6 +4999,8 @@ export interface operations {
         parameters: {
             query?: {
                 activa?: boolean;
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
             };
             header?: never;
             path?: never;
@@ -5115,6 +5129,8 @@ export interface operations {
     billeteraCliente: {
         parameters: {
             query?: {
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -5143,6 +5159,8 @@ export interface operations {
             query?: {
                 desde?: string;
                 hasta?: string;
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
             };
             header?: never;
             path?: never;
@@ -5175,6 +5193,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * Format: int64
+                     * @description Billetera de esta sucursal. Sin ella, la principal
+                     */
+                    sucursal_id?: number | null;
                     /**
                      * Format: int64
                      * @description Positivo suma, negativo resta

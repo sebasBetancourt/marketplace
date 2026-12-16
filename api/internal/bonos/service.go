@@ -1,5 +1,5 @@
-// Package bonos: reglas de bono de cada distribuidora y, más adelante, la
-// billetera de las ferreterías (docs/bonos.md).
+// Package bonos: reglas de bono y billetera de las ferreterías, ambas por
+// sucursal (docs/bonos.md).
 //
 // Una regla dice qué compra gana bono: un producto, una categoría o todo el
 // catálogo de la distribuidora, desde cierta cantidad de un mismo producto,
@@ -20,6 +20,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 )
 
 const (
@@ -46,6 +47,8 @@ type Regla struct {
 	ID              int64
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalID      int64
+	SucursalNombre  string
 	Nombre          string
 	Alcance         db.AlcanceBono
 	ProductoID      *int64
@@ -73,15 +76,23 @@ func alcance(actor auth.Sesion) pgtype.Int8 {
 	return pgtype.Int8{}
 }
 
-func (s *Service) Listar(ctx context.Context, actor auth.Sesion, activa *bool) ([]Regla, error) {
+// Listar devuelve las reglas de las sucursales que la sesión puede ver (o solo
+// de sucursalID, la elegida en el selector del panel).
+func (s *Service) Listar(ctx context.Context, actor auth.Sesion, sucursalID *int64, activa *bool) ([]Regla, error) {
 	if actor.Rol == db.RolUsuarioProveedor && actor.ProveedorID == nil {
 		return nil, auth.ErrNoEncontrado
+	}
+	sucursales, err := actor.SucursalesVisibles(sucursalID)
+	if err != nil {
+		return []Regla{}, nil
 	}
 	filtro := pgtype.Bool{}
 	if activa != nil {
 		filtro = pgtype.Bool{Bool: *activa, Valid: true}
 	}
-	filas, err := s.q.ListarReglasBono(ctx, db.ListarReglasBonoParams{ProveedorID: alcance(actor), Activa: filtro})
+	filas, err := s.q.ListarReglasBono(ctx, db.ListarReglasBonoParams{
+		ProveedorID: alcance(actor), SucursalIds: sucursales, Activa: filtro,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -100,10 +111,15 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Reg
 	if err != nil {
 		return Regla{}, err
 	}
+	if _, err := actor.SucursalesVisibles(&f.SucursalID); err != nil {
+		return Regla{}, auth.ErrNoEncontrado
+	}
 	return regla(f), nil
 }
 
 type Datos struct {
+	// Sucursal de la regla, solo al crear (sin ella, la principal). No se cambia después.
+	SucursalID     *int64
 	Nombre         string
 	Alcance        db.AlcanceBono
 	ProductoID     *int64
@@ -125,7 +141,7 @@ type limpios struct {
 }
 
 // validar revisa la regla y que el producto o la categoría existan y le correspondan.
-func (s *Service) validar(ctx context.Context, proveedorID int64, d Datos) (limpios, error) {
+func (s *Service) validar(ctx context.Context, sucursalID int64, d Datos) (limpios, error) {
 	var l limpios
 	var err error
 	if l.nombre, err = validacion.Texto("nombre", d.Nombre, maxNombre, true); err != nil {
@@ -136,7 +152,7 @@ func (s *Service) validar(ctx context.Context, proveedorID int64, d Datos) (limp
 		if d.ProductoID == nil {
 			return l, validacion.Nuevo("producto_id", "Elige el producto")
 		}
-		es, err := s.q.ProductoEsDeProveedor(ctx, db.ProductoEsDeProveedorParams{ID: *d.ProductoID, ProveedorID: proveedorID})
+		es, err := s.q.ProductoEsDeSucursal(ctx, db.ProductoEsDeSucursalParams{ID: *d.ProductoID, SucursalID: sucursalID})
 		if err != nil {
 			return l, err
 		}
@@ -190,19 +206,25 @@ func (s *Service) validar(ctx context.Context, proveedorID int64, d Datos) (limp
 	return l, nil
 }
 
+// Crear agrega una regla a una sucursal. La crea un usuario de la cuenta (dueño
+// o equipo con bonos:administrar) en una de sus sucursales.
 func (s *Service) Crear(ctx context.Context, actor auth.Sesion, d Datos, m auth.Meta) (Regla, error) {
-	if actor.Rol != db.RolUsuarioProveedor || actor.ProveedorID == nil {
+	if actor.ProveedorID == nil {
 		return Regla{}, ErrSoloDistribuidora
 	}
 	prov := *actor.ProveedorID
-	l, err := s.validar(ctx, prov, d)
+	sucursal, err := sucursales.Resolver(ctx, s.q, actor, d.SucursalID)
+	if err != nil {
+		return Regla{}, err
+	}
+	l, err := s.validar(ctx, sucursal, d)
 	if err != nil {
 		return Regla{}, err
 	}
 	var id int64
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		id, err = q.CrearReglaBono(ctx, db.CrearReglaBonoParams{
-			ProveedorID: prov, Nombre: l.nombre, Alcance: d.Alcance, ProductoID: l.producto, CategoriaID: l.categoria,
+			ProveedorID: prov, SucursalID: sucursal, Nombre: l.nombre, Alcance: d.Alcance, ProductoID: l.producto, CategoriaID: l.categoria,
 			CantidadMinima: d.CantidadMinima, PorcentajeBp: d.PorcentajeBP, VigenteDesde: l.desde,
 			VigenteHasta: l.hasta, VenceDias: l.vence, Activa: d.Activa, CreadoPor: actor.UsuarioID,
 		})
@@ -221,11 +243,16 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, d Datos, m auth.
 // Editar cambia la regla para los pedidos que se envíen desde ahora. Los
 // pedidos ya enviados conservan la regla con la que se hicieron.
 func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, d Datos, m auth.Meta) (Regla, error) {
-	if actor.Rol != db.RolUsuarioProveedor || actor.ProveedorID == nil {
+	if actor.ProveedorID == nil {
 		return Regla{}, ErrSoloDistribuidora
 	}
 	prov := *actor.ProveedorID
-	l, err := s.validar(ctx, prov, d)
+	// La regla tiene que ser de una sucursal que el usuario ve; la sucursal no cambia.
+	antes, err := s.Obtener(ctx, actor, id)
+	if err != nil {
+		return Regla{}, err
+	}
+	l, err := s.validar(ctx, antes.SucursalID, d)
 	if err != nil {
 		return Regla{}, err
 	}
@@ -263,7 +290,8 @@ func evento(actor auth.Sesion, proveedorID, id int64, accion string, m auth.Meta
 
 func regla(f db.ObtenerReglaBonoRow) Regla {
 	r := Regla{
-		ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre, Nombre: f.Nombre, Alcance: f.Alcance,
+		ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre,
+		SucursalID: f.SucursalID, SucursalNombre: f.SucursalNombre, Nombre: f.Nombre, Alcance: f.Alcance,
 		ProductoID: ptrInt8(f.ProductoID), ProductoNombre: ptrTexto(f.ProductoNombre), ProductoSKU: ptrTexto(f.ProductoSku),
 		ProductoPrecio: ptrInt8(f.ProductoPrecio), CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
 		CantidadMinima: f.CantidadMinima, PorcentajeBP: f.PorcentajeBp, VigenteDesde: f.VigenteDesde.Time.Format(formatoFecha),

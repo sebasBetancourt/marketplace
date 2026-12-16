@@ -6,6 +6,7 @@ import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { useUsuario } from '@/features/auth/contexto'
 import { useReporteBonos } from '@/features/bonos/api'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import { formatoCOP } from '@/lib/formato'
 
 // Fechas AAAA-MM-DD en hora de Colombia.
@@ -29,6 +30,8 @@ const fechaCorta = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'sh
 // Reporte de bonos: cuánto se entregó, se usó y venció, y cuánto se debe hoy.
 export function ReporteBonosPage() {
   const usuario = useUsuario()
+  const { actual, sucursales } = useSucursalActual()
+  const conSucursal = usuario.proveedor_id !== null && actual === null && sucursales.length > 1
   const [periodo, setPeriodo] = useState<(typeof periodos)[number]['id']>('mes')
   const [desde, hasta] = periodos.find((p) => p.id === periodo)!.rango()
   const consulta = useReporteBonos(desde, hasta)
@@ -84,19 +87,21 @@ export function ReporteBonosPage() {
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-medium">Ferretería</th>
                   {usuario.proveedor_id === null && <th scope="col" className="px-4 py-2.5 font-medium">Distribuidora</th>}
+                  {conSucursal && <th scope="col" className="px-4 py-2.5 font-medium">Sucursal</th>}
                   <th scope="col" className="px-4 py-2.5 text-right font-medium">Saldo</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Próximo vencimiento</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {r?.clientes.map((c) => (
-                  <tr key={`${c.id}-${c.proveedor_nombre}`}>
+                  <tr key={`${c.id}-${c.sucursal_nombre}`}>
                     <td className="px-4 py-3">
                       <Link to={`/clientes/${c.id}`} className="font-medium text-zinc-900 hover:underline">
                         {c.razon_social}
                       </Link>
                     </td>
                     {usuario.proveedor_id === null && <td className="px-4 py-3 text-zinc-600">{c.proveedor_nombre}</td>}
+                    {conSucursal && <td className="px-4 py-3 text-zinc-600">{c.sucursal_nombre}</td>}
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatoCOP(c.saldo)}</td>
                     <td className="px-4 py-3 text-zinc-600">
                       {c.proximo_vencimiento ? fechaCorta.format(new Date(c.proximo_vencimiento)) : 'No vence'}

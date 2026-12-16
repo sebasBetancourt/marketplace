@@ -16,8 +16,8 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
 
 | Tema | Regla |
 |---|---|
-| Quién crea las reglas | Solo la distribuidora (rol `proveedor`). El operador de pedidos y el superadmin solo las ven. |
-| A qué aplica una regla | Un producto, una categoría (una principal incluye sus subcategorías) o todo el catálogo de la distribuidora. |
+| Quién crea las reglas | El dueño de la cuenta o un miembro del equipo con el permiso `bonos:administrar`, en las sucursales que tiene asignadas. El superadmin solo las ve. |
+| A qué aplica una regla | Cada regla es de **una sucursal**: un producto de esa sucursal, una categoría (una principal incluye sus subcategorías) o todo su catálogo. |
 | Qué se configura | Alcance, cantidad mínima, porcentaje, vigencia (desde/hasta) y vencimiento del saldo (en días). |
 | Cantidad mínima | **Por producto**: cuenta las unidades de una misma línea del pedido, incluso en reglas por categoría. |
 | Varias reglas aplican | Gana la más específica (producto > categoría > catálogo) y, empatadas, la de mayor porcentaje. No se suman. |
@@ -25,7 +25,7 @@ distribuidora elige usar los $45.000, y se descuentan al confirmar.
 | Cuándo entra el bono | Al marcar el subpedido como **entregado**. Antes se muestra como "pendiente". |
 | Base del cálculo | Valor de la línea **sin IVA**, con el precio acordado (o el estándar si no hubo negociación), menos la parte proporcional del bono redimido en ese pedido. |
 | Redondeo | Hacia abajo, al peso. |
-| Billetera | **Una por distribuidora.** Lo ganado con una distribuidora solo se usa en pedidos a ella. Con las sucursales pasa a ser **una por sucursal** (ver `contabilidad.md`). |
+| Billetera | **Una por sucursal** (desde el 16 de diciembre de 2026; antes era una por distribuidora). Lo ganado con una sucursal solo se usa en pedidos a ella. |
 | Vencimiento | Cada bono ganado vence por separado (`vence_dias` de su regla). Al redimir se gasta primero el que vence antes. |
 | Redimir | La ferretería elige cuánto usar al enviar el pedido. Queda **reservado**, se **aplica al confirmar** y se **libera** si el subpedido se cancela o se rechaza. |
 | Tope | El descuento no supera el total del subpedido confirmado. El sobrante vuelve a la billetera. |
