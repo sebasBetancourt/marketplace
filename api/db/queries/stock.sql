@@ -1,7 +1,8 @@
 -- Inventario de una distribuidora (o todas, si proveedor_id es NULL).
 -- estado: agotado (stock <= 0), bajo (mínimo > 0 y 0 < stock <= mínimo) u ok.
 -- name: ListarInventario :many
-SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sku, p.nombre, p.unidad_venta,
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
+       p.sku, p.nombre, p.unidad_venta,
        p.stock, p.stock_minimo, p.costo_promedio,
        (p.stock::bigint * coalesce(p.costo_promedio, 0))::bigint AS valor,
        CASE
@@ -11,7 +12,9 @@ SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sku, p.nombre, p.u
        END AS estado
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('estado')::text IS NULL
        OR (sqlc.narg('estado') = 'agotado' AND p.stock <= 0)
        OR (sqlc.narg('estado') = 'bajo' AND p.stock_minimo > 0 AND p.stock > 0 AND p.stock <= p.stock_minimo)
@@ -32,6 +35,7 @@ LIMIT @limite OFFSET @desplazamiento;
 SELECT count(*)
 FROM productos p
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('estado')::text IS NULL
        OR (sqlc.narg('estado') = 'agotado' AND p.stock <= 0)
        OR (sqlc.narg('estado') = 'bajo' AND p.stock_minimo > 0 AND p.stock > 0 AND p.stock <= p.stock_minimo)
@@ -46,19 +50,20 @@ SELECT count(*)::bigint AS productos,
        count(*) FILTER (WHERE p.stock <= 0)::bigint AS agotados,
        coalesce(sum(p.stock::bigint * coalesce(p.costo_promedio, 0)), 0)::bigint AS valor
 FROM productos p
-WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'));
+WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]));
 
 -- name: ProductoParaMovimiento :one
-SELECT id, proveedor_id, sku, nombre, stock, stock_minimo, costo_promedio
+SELECT id, proveedor_id, sucursal_id, sku, nombre, stock, stock_minimo, costo_promedio
 FROM productos
 WHERE id = @id
   AND (sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id'))
 FOR UPDATE;
 
 -- name: ProductoPorSKUParaMovimiento :one
-SELECT id, proveedor_id, sku, nombre, stock, stock_minimo, costo_promedio
+SELECT id, proveedor_id, sucursal_id, sku, nombre, stock, stock_minimo, costo_promedio
 FROM productos
-WHERE proveedor_id = @proveedor_id AND sku = @sku
+WHERE sucursal_id = @sucursal_id AND sku = @sku
 FOR UPDATE;
 
 -- name: ActualizarStockProducto :exec
@@ -75,17 +80,21 @@ RETURNING id;
 UPDATE productos
 SET stock_minimo = @stock_minimo, actualizado_en = now()
 WHERE id = @id
-  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id'));
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]));
 
 -- name: ListarMovimientosStock :many
 SELECT m.id, m.producto_id, p.sku, p.nombre AS producto_nombre, p.proveedor_id, pr.nombre AS proveedor_nombre,
+       su.nombre AS sucursal_nombre,
        m.cantidad, m.motivo, m.pedido_proveedor_id, m.costo_unitario, m.stock_resultante,
        m.nota, m.creado_en, u.nombre AS usuario_nombre
 FROM movimientos_stock m
 JOIN productos p ON p.id = m.producto_id
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 JOIN usuarios u ON u.id = m.usuario_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('producto_id')::bigint IS NULL OR m.producto_id = sqlc.narg('producto_id'))
   AND (sqlc.narg('motivo')::motivo_movimiento_stock IS NULL OR m.motivo = sqlc.narg('motivo'))
   AND (sqlc.narg('desde')::timestamptz IS NULL OR m.creado_en >= sqlc.narg('desde'))
@@ -98,6 +107,7 @@ SELECT count(*)
 FROM movimientos_stock m
 JOIN productos p ON p.id = m.producto_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('producto_id')::bigint IS NULL OR m.producto_id = sqlc.narg('producto_id'))
   AND (sqlc.narg('motivo')::motivo_movimiento_stock IS NULL OR m.motivo = sqlc.narg('motivo'))
   AND (sqlc.narg('desde')::timestamptz IS NULL OR m.creado_en >= sqlc.narg('desde'))
@@ -110,7 +120,7 @@ SELECT EXISTS (
 );
 
 -- name: SubpedidoParaStock :one
-SELECT id, proveedor_id, estado
+SELECT id, proveedor_id, sucursal_id, estado
 FROM pedidos_proveedor
 WHERE id = @id
   AND (sqlc.narg('proveedor_id')::bigint IS NULL OR proveedor_id = sqlc.narg('proveedor_id'));

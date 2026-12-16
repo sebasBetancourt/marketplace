@@ -725,6 +725,7 @@ paths:
         - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoProducto" } }
         - { name: categoria_id, in: query, schema: { type: integer, format: int64 } }
         - { name: proveedor_id, in: query, description: "Solo superadmin", schema: { type: integer, format: int64 } }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -739,7 +740,7 @@ paths:
     post:
       tags: [productos]
       summary: Crear un producto en el catálogo de la distribuidora de la sesión
-      description: Solo el rol proveedor. El stock inicial queda registrado como movimiento de ingreso.
+      description: Usuarios de la cuenta con productos:editar. Se crea en sucursal_id (sin ella, la principal). El stock inicial queda registrado como movimiento de ingreso.
       operationId: crearProducto
       requestBody:
         required: true
@@ -761,7 +762,7 @@ paths:
       tags: [productos]
       summary: Crear o actualizar productos desde un CSV (por SKU)
       description: |
-        Solo el rol proveedor. Columnas: sku, nombre, descripcion, marca, unidad_venta,
+        Usuarios de la cuenta con productos:editar. Todo el archivo va a sucursal_id (sin ella, la principal). Columnas: sku, nombre, descripcion, marca, unidad_venta,
         categoria (nombre exacto), precio (COP sin IVA; vacío = se negocia), iva_pct (0, 5 o 19),
         activo (true/false). Máximo 400 filas. La categoría debe existir.
       operationId: importarProductos
@@ -774,6 +775,7 @@ paths:
               required: [csv]
               properties:
                 csv: { type: string, format: binary }
+                sucursal_id: { type: integer, format: int64 }
       responses:
         "200":
           description: OK
@@ -1502,6 +1504,7 @@ paths:
         - { name: q, in: query, schema: { type: string } }
         - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoInventario" } }
         - { name: proveedor_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -1523,6 +1526,7 @@ paths:
         - { name: motivo, in: query, schema: { $ref: "#/components/schemas/MotivoMovimientoStock" } }
         - { name: desde, in: query, schema: { type: string } }
         - { name: hasta, in: query, schema: { type: string } }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -1649,6 +1653,7 @@ paths:
               required: [csv]
               properties:
                 csv: { type: string, format: binary }
+                sucursal_id: { type: integer, format: int64, description: "Los SKU se buscan en esta sucursal (sin ella, la principal)" }
       responses:
         "200":
           description: OK
@@ -2029,6 +2034,7 @@ components:
 
     ProveedorCatalogo:
       type: object
+      description: El vendedor que ve la ferretería. Es una sucursal de la cuenta (slug, nombre y ciudad de la sucursal).
       required: [slug, nombre, ciudad]
       properties:
         slug: { type: string }
@@ -2575,14 +2581,17 @@ components:
         - type: object
           properties:
             stock_inicial: { type: integer, minimum: 0, default: 0 }
+            sucursal_id: { type: [integer, "null"], format: int64, description: "Sin ella, la principal" }
 
     Producto:
       type: object
-      required: [id, proveedor_id, proveedor_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, stock_minimo, costo_promedio, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
+      required: [id, proveedor_id, proveedor_nombre, sucursal_id, sucursal_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, stock_minimo, costo_promedio, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
         proveedor_nombre: { type: string }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal_nombre: { type: string }
         categoria_id: { type: [integer, "null"], format: int64 }
         categoria_nombre: { type: [string, "null"] }
         sku: { type: string }
@@ -2802,11 +2811,13 @@ components:
 
     FilaInventario:
       type: object
-      required: [id, proveedor_id, proveedor_nombre, sku, nombre, unidad_venta, stock, stock_minimo, costo_promedio, valor, estado]
+      required: [id, proveedor_id, proveedor_nombre, sucursal_id, sucursal_nombre, sku, nombre, unidad_venta, stock, stock_minimo, costo_promedio, valor, estado]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
         proveedor_nombre: { type: string }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal_nombre: { type: string }
         sku: { type: string }
         nombre: { type: string }
         unidad_venta: { type: string }
@@ -2837,7 +2848,7 @@ components:
 
     MovimientoStock:
       type: object
-      required: [id, producto_id, sku, producto_nombre, proveedor_id, proveedor_nombre, cantidad, motivo, subpedido_id, costo_unitario, stock_resultante, nota, creado_en, usuario_nombre]
+      required: [id, producto_id, sku, producto_nombre, proveedor_id, proveedor_nombre, sucursal_nombre, cantidad, motivo, subpedido_id, costo_unitario, stock_resultante, nota, creado_en, usuario_nombre]
       properties:
         id: { type: integer, format: int64 }
         producto_id: { type: integer, format: int64 }
@@ -2845,6 +2856,7 @@ components:
         producto_nombre: { type: string }
         proveedor_id: { type: integer, format: int64 }
         proveedor_nombre: { type: string }
+        sucursal_nombre: { type: string }
         cantidad: { type: integer }
         motivo: { $ref: "#/components/schemas/MotivoMovimientoStock" }
         subpedido_id: { type: [integer, "null"], format: int64 }

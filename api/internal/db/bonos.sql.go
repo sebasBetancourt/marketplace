@@ -698,6 +698,7 @@ const productosConBono = `-- name: ProductosConBono :many
 SELECT p.id
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id
 JOIN reglas_bono r ON r.proveedor_id = p.proveedor_id AND r.activa
      AND r.vigente_desde <= (now() AT TIME ZONE 'America/Bogota')::date
@@ -740,6 +741,7 @@ const productosParaBono = `-- name: ProductosParaBono :many
 SELECT p.id, p.proveedor_id, p.categoria_id, c.padre_id
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE p.id = ANY($1::bigint[]) AND p.activo AND p.bloqueado_en IS NULL
 `

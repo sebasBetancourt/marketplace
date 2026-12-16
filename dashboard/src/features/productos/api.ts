@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
 import { ErrorApi, llamar } from '@/lib/api/errores'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type Producto = components['schemas']['Producto']
 export type DatosProducto = components['schemas']['DatosProducto']
@@ -17,13 +18,17 @@ export type FiltroProductos = {
 export const POR_PAGINA = 50
 
 export function useProductos(f: FiltroProductos, opciones: { habilitado?: boolean } = {}) {
+  // La sucursal elegida en el selector del panel filtra la lista.
+  const { parametro: sucursal } = useSucursalActual()
   return useQuery({
     enabled: opciones.habilitado ?? true,
-    queryKey: ['productos', f],
+    queryKey: ['productos', f, sucursal],
     queryFn: () =>
       llamar(
         api.GET('/productos', {
-          params: { query: { q: f.q || undefined, estado: f.estado, pagina: f.pagina, por_pagina: POR_PAGINA } },
+          params: {
+            query: { q: f.q || undefined, estado: f.estado, pagina: f.pagina, por_pagina: POR_PAGINA, sucursal },
+          },
         }),
       ),
     // Al cambiar de pestaña o de página se deja la tabla anterior mientras carga la nueva.
@@ -93,9 +98,10 @@ async function llamarFetch<T>(res: Response): Promise<T> {
 export function useImportarProductos() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (csv: File) => {
+    mutationFn: async ({ csv, sucursalId }: { csv: File; sucursalId?: number }) => {
       const body = new FormData()
       body.append('csv', csv)
+      if (sucursalId) body.append('sucursal_id', String(sucursalId))
       return llamarFetch<ResultadoImportacion>(
         await fetch('/api/productos/importar', { method: 'POST', body, credentials: 'include' }),
       )

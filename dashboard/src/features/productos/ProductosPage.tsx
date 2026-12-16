@@ -6,6 +6,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import { POR_PAGINA, useProductos, type EstadoProducto, type Producto } from '@/features/productos/api'
 import { EstadoInsignia } from '@/features/productos/EstadoInsignia'
 import { formatoCOP } from '@/lib/formato'
@@ -21,7 +23,11 @@ export function ProductosPage() {
   const usuario = useUsuario()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const esProveedor = usuario.rol === 'proveedor'
+  // Dueño o equipo de una cuenta ve su catálogo; el superadmin ve todos con la columna de distribuidora.
+  const esProveedor = usuario.proveedor_id !== null
+  const puedeCrear = gestionaEnCuenta(usuario, 'productos:editar')
+  const { actual, sucursales } = useSucursalActual()
+  const conSucursal = esProveedor && actual === null && sucursales.length > 1
 
   // Los filtros viven en la URL: el botón "atrás" y los enlaces compartidos funcionan.
   const estado = (params.get('estado') as EstadoProducto | null) ?? undefined
@@ -63,7 +69,7 @@ export function ProductosPage() {
     })
   }
 
-  const botonAgregar = esProveedor && (
+  const botonAgregar = puedeCrear && (
     <div className="flex flex-wrap items-center gap-2">
       <Link
         to="/productos/importar"
@@ -166,7 +172,13 @@ export function ProductosPage() {
                   </tr>
                 ))}
               {datos?.items.map((p) => (
-                <Fila key={p.id} producto={p} conProveedor={!esProveedor} onAbrir={() => navigate(`/productos/${p.id}`)} />
+                <Fila
+                  key={p.id}
+                  producto={p}
+                  conProveedor={!esProveedor}
+                  conSucursal={conSucursal}
+                  onAbrir={() => navigate(`/productos/${p.id}`)}
+                />
               ))}
             </tbody>
           </table>
@@ -216,7 +228,17 @@ export function ProductosPage() {
   )
 }
 
-function Fila({ producto: p, conProveedor, onAbrir }: { producto: Producto; conProveedor: boolean; onAbrir: () => void }) {
+function Fila({
+  producto: p,
+  conProveedor,
+  conSucursal,
+  onAbrir,
+}: {
+  producto: Producto
+  conProveedor: boolean
+  conSucursal: boolean
+  onAbrir: () => void
+}) {
   return (
     <tr onClick={onAbrir} className="cursor-pointer hover:bg-zinc-50">
       <td className="px-4 py-3">
@@ -227,6 +249,7 @@ function Fila({ producto: p, conProveedor, onAbrir }: { producto: Producto; conP
         <p className="text-xs text-zinc-500">
           {p.sku}
           {p.marca && ` · ${p.marca}`}
+          {conSucursal && ` · ${p.sucursal_nombre}`}
         </p>
       </td>
       <td className="px-4 py-3">

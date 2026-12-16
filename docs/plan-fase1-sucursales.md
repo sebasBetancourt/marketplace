@@ -230,7 +230,11 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
 3. ✅ **Sucursales**: API, pantalla de configuración y selector del panel. Mientras la tienda lea los datos de
    vendedor de `proveedores` (hasta el paso 4), la sucursal principal y "Mi distribuidora" se sincronizan en los
    dos sentidos, y el slug de la principal no se puede cambiar.
-4. **Catálogo, productos y stock** por sucursal, en API y panel. Revisar la tienda con dos sucursales.
+4. ✅ **Catálogo, productos y stock** por sucursal, en API y panel. La tienda ya toma nombre, ciudad, slug y
+   visibilidad de precios de la sucursal; una sucursal desactivada desaparece de la tienda. El puente de
+   sincronización entre la principal y "Mi distribuidora" sigue hasta el paso 5, porque carrito y pedidos todavía
+   leen el nombre de la cuenta. También se cerró una fuga: un miembro del equipo con `productos:ver` veía productos
+   de otras cuentas.
 5. **Carrito, pedidos y clientes** por sucursal.
 6. **Bonos** por sucursal (reglas, billetera, reporte, vencimiento).
 7. **Perfiles y permisos de usuarios** en el panel; menú y botones según permisos.

@@ -3,6 +3,7 @@ package productos
 import (
 	"context"
 	"errors"
+	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 	"io"
 	"strconv"
 	"strings"
@@ -30,9 +31,14 @@ type ResultadoImportacion struct {
 
 // ImportarCSV crea o actualiza productos por SKU. La categoría se busca por
 // nombre (debe existir). El precio vacío queda en "se negocia".
-func (s *Service) ImportarCSV(ctx context.Context, actor auth.Sesion, r io.Reader) (ResultadoImportacion, error) {
-	if actor.Rol != db.RolUsuarioProveedor || actor.ProveedorID == nil {
+func (s *Service) ImportarCSV(ctx context.Context, actor auth.Sesion, sucursalID *int64, r io.Reader) (ResultadoImportacion, error) {
+	if actor.ProveedorID == nil {
 		return ResultadoImportacion{}, ErrSoloProveedores
+	}
+	// Todo el archivo va a una sucursal: la elegida en el panel o la principal.
+	sucursal, err := sucursales.Resolver(ctx, s.q, actor, sucursalID)
+	if err != nil {
+		return ResultadoImportacion{}, err
 	}
 	filas, err := leerCSV(r)
 	if err != nil {
@@ -64,10 +70,10 @@ func (s *Service) ImportarCSV(ctx context.Context, actor auth.Sesion, r io.Reade
 			UnidadVenta: f.unidad, CategoriaID: catID, Precio: f.precio, IvaPct: f.iva, Activo: f.activo,
 		}
 		existente, err := s.q.ObtenerProductoPorSKU(ctx, db.ObtenerProductoPorSKUParams{
-			ProveedorID: *actor.ProveedorID, Sku: f.sku,
+			SucursalID: sucursal, Sku: f.sku,
 		})
 		if database.NoEncontrado(err) {
-			if _, err := s.Crear(ctx, actor, d, 0, auth.Meta{}); err != nil {
+			if _, err := s.Crear(ctx, actor, &sucursal, d, 0, auth.Meta{}); err != nil {
 				out.Errores = append(out.Errores, ErrorImportacion{Fila: f.fila, SKU: f.sku, Mensaje: mensajeValidacion(err)})
 				continue
 			}

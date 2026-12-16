@@ -679,7 +679,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un producto en el catálogo de la distribuidora de la sesión
-         * @description Solo el rol proveedor. El stock inicial queda registrado como movimiento de ingreso.
+         * @description Usuarios de la cuenta con productos:editar. Se crea en sucursal_id (sin ella, la principal). El stock inicial queda registrado como movimiento de ingreso.
          */
         post: operations["crearProducto"];
         delete?: never;
@@ -699,7 +699,7 @@ export interface paths {
         put?: never;
         /**
          * Crear o actualizar productos desde un CSV (por SKU)
-         * @description Solo el rol proveedor. Columnas: sku, nombre, descripcion, marca, unidad_venta,
+         * @description Usuarios de la cuenta con productos:editar. Todo el archivo va a sucursal_id (sin ella, la principal). Columnas: sku, nombre, descripcion, marca, unidad_venta,
          *     categoria (nombre exacto), precio (COP sin IVA; vacío = se negocia), iva_pct (0, 5 o 19),
          *     activo (true/false). Máximo 400 filas. La categoría debe existir.
          */
@@ -1718,6 +1718,7 @@ export interface components {
             /** Format: int64 */
             id: number;
         } & components["schemas"]["PrecioCatalogo"];
+        /** @description El vendedor que ve la ferretería. Es una sucursal de la cuenta (slug, nombre y ciudad de la sucursal). */
         ProveedorCatalogo: {
             slug: string;
             nombre: string;
@@ -2305,6 +2306,11 @@ export interface components {
         CrearProductoRequest: components["schemas"]["DatosProducto"] & {
             /** @default 0 */
             stock_inicial: number;
+            /**
+             * Format: int64
+             * @description Sin ella, la principal
+             */
+            sucursal_id?: number | null;
         };
         Producto: {
             /** Format: int64 */
@@ -2312,6 +2318,9 @@ export interface components {
             /** Format: int64 */
             proveedor_id: number;
             proveedor_nombre: string;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal_nombre: string;
             /** Format: int64 */
             categoria_id: number | null;
             categoria_nombre: string | null;
@@ -2516,6 +2525,9 @@ export interface components {
             /** Format: int64 */
             proveedor_id: number;
             proveedor_nombre: string;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal_nombre: string;
             sku: string;
             nombre: string;
             unidad_venta: string;
@@ -2555,6 +2567,7 @@ export interface components {
             /** Format: int64 */
             proveedor_id: number;
             proveedor_nombre: string;
+            sucursal_nombre: string;
             cantidad: number;
             motivo: components["schemas"]["MotivoMovimientoStock"];
             /** Format: int64 */
@@ -3734,6 +3747,8 @@ export interface operations {
                 categoria_id?: number;
                 /** @description Solo superadmin */
                 proveedor_id?: number;
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -3796,6 +3811,8 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     csv: string;
+                    /** Format: int64 */
+                    sucursal_id?: number;
                 };
             };
         };
@@ -4731,6 +4748,8 @@ export interface operations {
                 q?: string;
                 estado?: components["schemas"]["EstadoInventario"];
                 proveedor_id?: number;
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -4760,6 +4779,8 @@ export interface operations {
                 motivo?: components["schemas"]["MotivoMovimientoStock"];
                 desde?: string;
                 hasta?: string;
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -4925,6 +4946,11 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     csv: string;
+                    /**
+                     * Format: int64
+                     * @description Los SKU se buscan en esta sucursal (sin ella, la principal)
+                     */
+                    sucursal_id?: number;
                 };
             };
         };

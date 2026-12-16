@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
 import { ErrorApi, llamar } from '@/lib/api/errores'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type FilaInventario = components['schemas']['FilaInventario']
 export type ResumenInventario = components['schemas']['ResumenInventario']
@@ -38,13 +39,16 @@ export type FiltroInventario = {
 }
 
 export function useInventario(f: FiltroInventario, opciones: { habilitado?: boolean } = {}) {
+  const { parametro: sucursal } = useSucursalActual()
   return useQuery({
     enabled: opciones.habilitado ?? true,
-    queryKey: ['stock', f],
+    queryKey: ['stock', f, sucursal],
     queryFn: () =>
       llamar(
         api.GET('/stock', {
-          params: { query: { q: f.q || undefined, estado: f.estado, pagina: f.pagina, por_pagina: POR_PAGINA } },
+          params: {
+            query: { q: f.q || undefined, estado: f.estado, pagina: f.pagina, por_pagina: POR_PAGINA, sucursal },
+          },
         }),
       ),
     placeholderData: keepPreviousData,
@@ -59,8 +63,9 @@ export function useMovimientos(f: {
   pagina?: number
   por_pagina?: number
 }) {
+  const { parametro: sucursal } = useSucursalActual()
   return useQuery({
-    queryKey: ['stock', 'movimientos', f],
+    queryKey: ['stock', 'movimientos', f, sucursal],
     queryFn: () =>
       llamar(
         api.GET('/stock/movimientos', {
@@ -72,6 +77,7 @@ export function useMovimientos(f: {
               hasta: f.hasta,
               pagina: f.pagina,
               por_pagina: f.por_pagina ?? POR_PAGINA,
+              sucursal,
             },
           },
         }),
@@ -154,9 +160,10 @@ async function llamarFetch<T>(res: Response): Promise<T> {
 export function useImportarStock() {
   const alGuardar = useInvalidarStock()
   return useMutation({
-    mutationFn: async ({ csv, aplicar }: { csv: File; aplicar: boolean }) => {
+    mutationFn: async ({ csv, aplicar, sucursalId }: { csv: File; aplicar: boolean; sucursalId?: number }) => {
       const body = new FormData()
       body.append('csv', csv)
+      if (sucursalId) body.append('sucursal_id', String(sucursalId))
       return llamarFetch<VistaImportacion>(
         await fetch(`/api/stock/importar?aplicar=${aplicar ? 'true' : 'false'}`, {
           method: 'POST',

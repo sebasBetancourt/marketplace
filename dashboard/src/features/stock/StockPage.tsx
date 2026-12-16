@@ -10,6 +10,8 @@ import { Campo } from '@/components/ui/Campo'
 import { Insignia } from '@/components/ui/Insignia'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import {
   POR_PAGINA,
   etiquetaTipo,
@@ -37,7 +39,9 @@ function tonoEstado(e: EstadoInventario) {
 
 export function StockPage() {
   const usuario = useUsuario()
-  const puedeAjustar = usuario.rol === 'proveedor'
+  const puedeAjustar = gestionaEnCuenta(usuario, 'stock:ajustar')
+  const { actual, sucursales } = useSucursalActual()
+  const conSucursal = usuario.proveedor_id !== null && actual === null && sucursales.length > 1
   const [params, setParams] = useSearchParams()
   const estado = (params.get('estado') as EstadoInventario | null) ?? undefined
   const q = params.get('q') ?? ''
@@ -207,6 +211,7 @@ export function StockPage() {
                     <p className="text-xs text-zinc-500">
                       {f.sku}
                       {usuario.proveedor_id === null && ` · ${f.proveedor_nombre}`}
+                      {conSucursal && ` · ${f.sucursal_nombre}`}
                     </p>
                     <Insignia tono={tonoEstado(f.estado)}>
                       {f.estado === 'ok' ? 'OK' : f.estado === 'bajo' ? 'Bajo' : 'Agotado'}

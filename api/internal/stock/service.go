@@ -21,6 +21,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/csvx"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 )
 
 const (
@@ -81,6 +82,8 @@ type FilaInventario struct {
 	ID              int64
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalID      int64
+	SucursalNombre  string
 	SKU             string
 	Nombre          string
 	UnidadVenta     string
@@ -100,6 +103,7 @@ type Resumen struct {
 
 type FiltroInventario struct {
 	ProveedorID *int64
+	SucursalID  *int64 // la elegida en el selector del panel
 	Estado      *Estado
 	Busqueda    string
 	Limite      int32
@@ -110,6 +114,10 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f FiltroInventa
 	alcance, err := alcanceProveedor(actor, f.ProveedorID)
 	if err != nil {
 		return nil, 0, Resumen{}, err
+	}
+	sucursales, err := actor.SucursalesVisibles(f.SucursalID)
+	if err != nil {
+		return []FilaInventario{}, 0, Resumen{}, nil
 	}
 	texto, err := validacion.Texto("q", f.Busqueda, 100, false)
 	if err != nil {
@@ -122,19 +130,19 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f FiltroInventa
 	}
 
 	filas, err := s.q.ListarInventario(ctx, db.ListarInventarioParams{
-		ProveedorID: pgInt8(alcance), Estado: estado, Busqueda: busqueda,
+		ProveedorID: pgInt8(alcance), SucursalIds: sucursales, Estado: estado, Busqueda: busqueda,
 		Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
 		return nil, 0, Resumen{}, err
 	}
 	total, err := s.q.ContarInventario(ctx, db.ContarInventarioParams{
-		ProveedorID: pgInt8(alcance), Estado: estado, Busqueda: busqueda,
+		ProveedorID: pgInt8(alcance), SucursalIds: sucursales, Estado: estado, Busqueda: busqueda,
 	})
 	if err != nil {
 		return nil, 0, Resumen{}, err
 	}
-	r, err := s.q.ResumenInventario(ctx, pgInt8(alcance))
+	r, err := s.q.ResumenInventario(ctx, db.ResumenInventarioParams{ProveedorID: pgInt8(alcance), SucursalIds: sucursales})
 	if err != nil {
 		return nil, 0, Resumen{}, err
 	}
@@ -143,6 +151,7 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f FiltroInventa
 	for i, x := range filas {
 		out[i] = FilaInventario{
 			ID: x.ID, ProveedorID: x.ProveedorID, ProveedorNombre: x.ProveedorNombre,
+			SucursalID: x.SucursalID, SucursalNombre: x.SucursalNombre,
 			SKU: x.Sku, Nombre: x.Nombre, UnidadVenta: x.UnidadVenta,
 			Stock: x.Stock, StockMinimo: x.StockMinimo, CostoPromedio: ptrInt8(x.CostoPromedio),
 			Valor: x.Valor, Estado: Estado(x.Estado),
@@ -158,6 +167,7 @@ type Movimiento struct {
 	ProductoNombre  string
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalNombre  string
 	Cantidad        int32
 	Motivo          db.MotivoMovimientoStock
 	SubpedidoID     *int64
@@ -170,6 +180,7 @@ type Movimiento struct {
 
 type FiltroMovimientos struct {
 	ProveedorID *int64
+	SucursalID  *int64
 	ProductoID  *int64
 	Motivo      *db.MotivoMovimientoStock
 	Desde       *time.Time
@@ -183,8 +194,12 @@ func (s *Service) ListarMovimientos(ctx context.Context, actor auth.Sesion, f Fi
 	if err != nil {
 		return nil, 0, err
 	}
+	sucursales, err := actor.SucursalesVisibles(f.SucursalID)
+	if err != nil {
+		return []Movimiento{}, 0, nil
+	}
 	filas, err := s.q.ListarMovimientosStock(ctx, db.ListarMovimientosStockParams{
-		ProveedorID: pgInt8(alcance), ProductoID: pgInt8(f.ProductoID),
+		ProveedorID: pgInt8(alcance), SucursalIds: sucursales, ProductoID: pgInt8(f.ProductoID),
 		Motivo: motivoNarg(f.Motivo), Desde: ts(f.Desde), Hasta: ts(f.Hasta),
 		Limite: f.Limite, Desplazamiento: f.DesdeOff,
 	})
@@ -192,7 +207,7 @@ func (s *Service) ListarMovimientos(ctx context.Context, actor auth.Sesion, f Fi
 		return nil, 0, err
 	}
 	total, err := s.q.ContarMovimientosStock(ctx, db.ContarMovimientosStockParams{
-		ProveedorID: pgInt8(alcance), ProductoID: pgInt8(f.ProductoID),
+		ProveedorID: pgInt8(alcance), SucursalIds: sucursales, ProductoID: pgInt8(f.ProductoID),
 		Motivo: motivoNarg(f.Motivo), Desde: ts(f.Desde), Hasta: ts(f.Hasta),
 	})
 	if err != nil {
@@ -202,7 +217,7 @@ func (s *Service) ListarMovimientos(ctx context.Context, actor auth.Sesion, f Fi
 	for i, x := range filas {
 		out[i] = Movimiento{
 			ID: x.ID, ProductoID: x.ProductoID, SKU: x.Sku, ProductoNombre: x.ProductoNombre,
-			ProveedorID: x.ProveedorID, ProveedorNombre: x.ProveedorNombre,
+			ProveedorID: x.ProveedorID, ProveedorNombre: x.ProveedorNombre, SucursalNombre: x.SucursalNombre,
 			Cantidad: x.Cantidad, Motivo: x.Motivo, SubpedidoID: ptrInt8(x.PedidoProveedorID),
 			CostoUnitario: ptrInt8(x.CostoUnitario), StockResultante: x.StockResultante,
 			Nota: ptrTexto(x.Nota), CreadoEn: x.CreadoEn.Time, UsuarioNombre: x.UsuarioNombre,
@@ -316,6 +331,10 @@ func aplicarUno(ctx context.Context, q *db.Queries, actor auth.Sesion, in Entrad
 	if err != nil {
 		return Movimiento{}, err
 	}
+	// Un producto de una sucursal que el usuario no ve, no existe para él.
+	if _, err := actor.SucursalesVisibles(&p.SucursalID); err != nil {
+		return Movimiento{}, errNoEncontrado
+	}
 
 	var delta int32
 	var motivo db.MotivoMovimientoStock
@@ -364,7 +383,7 @@ func aplicarUno(ctx context.Context, q *db.Queries, actor auth.Sesion, in Entrad
 		if err != nil {
 			return Movimiento{}, err
 		}
-		if sub.ProveedorID != p.ProveedorID {
+		if sub.ProveedorID != p.ProveedorID || sub.SucursalID != p.SucursalID {
 			return Movimiento{}, errNoEncontrado
 		}
 		delta, motivo = -in.Cantidad, db.MotivoMovimientoStockSalidaPedido
@@ -431,6 +450,9 @@ func (s *Service) PropuestaDePedido(ctx context.Context, actor auth.Sesion, subp
 	if err != nil {
 		return Propuesta{}, err
 	}
+	if _, err := actor.SucursalesVisibles(&sub.SucursalID); err != nil {
+		return Propuesta{}, errNoEncontrado
+	}
 	ya, err := s.q.HaySalidaDeSubpedido(ctx, pgtype.Int8{Int64: sub.ID, Valid: true})
 	if err != nil {
 		return Propuesta{}, err
@@ -453,8 +475,12 @@ func (s *Service) FijarMinimo(ctx context.Context, actor auth.Sesion, productoID
 	if minimo < 0 || minimo > maxStock {
 		return validacion.Nuevo("stock_minimo", "El mínimo no puede ser negativo")
 	}
+	sucursales, err := actor.SucursalesVisibles(nil)
+	if err != nil {
+		return err
+	}
 	n, err := s.q.FijarStockMinimo(ctx, db.FijarStockMinimoParams{
-		ID: productoID, StockMinimo: minimo, ProveedorID: pgInt8(actor.ProveedorID),
+		ID: productoID, StockMinimo: minimo, ProveedorID: pgInt8(actor.ProveedorID), SucursalIds: sucursales,
 	})
 	if err != nil {
 		return err
@@ -481,12 +507,14 @@ type VistaImportacion struct {
 	Filas []FilaImportacion `json:"filas"`
 }
 
-func (s *Service) Importar(ctx context.Context, actor auth.Sesion, r io.Reader, aplicar bool, m auth.Meta) (VistaImportacion, error) {
+func (s *Service) Importar(ctx context.Context, actor auth.Sesion, sucursalID *int64, r io.Reader, aplicar bool, m auth.Meta) (VistaImportacion, error) {
 	if err := exigirAjuste(actor); err != nil {
 		return VistaImportacion{}, err
 	}
-	if actor.ProveedorID == nil {
-		return VistaImportacion{}, ErrSoloProveedor
+	// Los SKU se buscan en una sola sucursal: la elegida en el panel o la principal.
+	sucursal, err := sucursales.Resolver(ctx, s.q, actor, sucursalID)
+	if err != nil {
+		return VistaImportacion{}, err
 	}
 	t, err := csvx.Leer(r, maxFilasCSV)
 	if err != nil {
@@ -549,7 +577,7 @@ func (s *Service) Importar(ctx context.Context, actor auth.Sesion, r io.Reader, 
 				continue
 			}
 			p, err := q.ProductoPorSKUParaMovimiento(ctx, db.ProductoPorSKUParaMovimientoParams{
-				ProveedorID: *actor.ProveedorID, Sku: vista[i].SKU,
+				SucursalID: sucursal, Sku: vista[i].SKU,
 			})
 			if database.NoEncontrado(err) {
 				msg := "SKU no encontrado en tu catálogo"
@@ -594,7 +622,7 @@ func (s *Service) Importar(ctx context.Context, actor auth.Sesion, r io.Reader, 
 		}
 		for _, f := range vista {
 			p, err := q.ProductoPorSKUParaMovimiento(ctx, db.ProductoPorSKUParaMovimientoParams{
-				ProveedorID: *actor.ProveedorID, Sku: f.SKU,
+				SucursalID: sucursal, Sku: f.SKU,
 			})
 			if err != nil {
 				return err
@@ -618,8 +646,10 @@ func (s *Service) Importar(ctx context.Context, actor auth.Sesion, r io.Reader, 
 	return VistaImportacion{Filas: vista}, nil
 }
 
+// exigirAjuste: mover stock es de un usuario de la cuenta (dueño o equipo con
+// permiso, que ya validó la ruta). El superadmin solo consulta.
 func exigirAjuste(actor auth.Sesion) error {
-	if actor.Rol != db.RolUsuarioProveedor || actor.ProveedorID == nil {
+	if actor.ProveedorID == nil {
 		return ErrSoloProveedor
 	}
 	return nil

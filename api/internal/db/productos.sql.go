@@ -89,19 +89,21 @@ const contarProductos = `-- name: ContarProductos :one
 SELECT count(*)
 FROM productos p
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
-  AND ($2::bigint IS NULL OR p.categoria_id = $2)
-  AND ($3::text IS NULL
-       OR ($3 = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
-       OR ($3 = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
-       OR ($3 = 'bloqueado' AND p.bloqueado_en IS NOT NULL))
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
+  AND ($3::bigint IS NULL OR p.categoria_id = $3)
   AND ($4::text IS NULL
-       OR p.nombre ILIKE '%' || $4 || '%'
-       OR p.sku ILIKE '%' || $4 || '%'
-       OR p.marca ILIKE '%' || $4 || '%')
+       OR ($4 = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
+       OR ($4 = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
+       OR ($4 = 'bloqueado' AND p.bloqueado_en IS NOT NULL))
+  AND ($5::text IS NULL
+       OR p.nombre ILIKE '%' || $5 || '%'
+       OR p.sku ILIKE '%' || $5 || '%'
+       OR p.marca ILIKE '%' || $5 || '%')
 `
 
 type ContarProductosParams struct {
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 	CategoriaID pgtype.Int8
 	Estado      pgtype.Text
 	Busqueda    pgtype.Text
@@ -110,6 +112,7 @@ type ContarProductosParams struct {
 func (q *Queries) ContarProductos(ctx context.Context, arg ContarProductosParams) (int64, error) {
 	row := q.db.QueryRow(ctx, contarProductos,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.CategoriaID,
 		arg.Estado,
 		arg.Busqueda,
@@ -121,12 +124,13 @@ func (q *Queries) ContarProductos(ctx context.Context, arg ContarProductosParams
 
 const crearProducto = `-- name: CrearProducto :one
 INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
-VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING id
 `
 
 type CrearProductoParams struct {
 	ProveedorID int64
+	SucursalID  int64
 	CategoriaID pgtype.Int8
 	Sku         string
 	Nombre      string
@@ -143,6 +147,7 @@ type CrearProductoParams struct {
 func (q *Queries) CrearProducto(ctx context.Context, arg CrearProductoParams) (int64, error) {
 	row := q.db.QueryRow(ctx, crearProducto,
 		arg.ProveedorID,
+		arg.SucursalID,
 		arg.CategoriaID,
 		arg.Sku,
 		arg.Nombre,
@@ -197,16 +202,17 @@ func (q *Queries) DesbloquearProducto(ctx context.Context, id int64) error {
 }
 
 const existeSlugProducto = `-- name: ExisteSlugProducto :one
-SELECT EXISTS (SELECT 1 FROM productos WHERE proveedor_id = $1 AND slug = $2)
+SELECT EXISTS (SELECT 1 FROM productos WHERE sucursal_id = $1 AND slug = $2)
 `
 
 type ExisteSlugProductoParams struct {
-	ProveedorID int64
-	Slug        string
+	SucursalID int64
+	Slug       string
 }
 
+// SKU y slug son únicos por sucursal.
 func (q *Queries) ExisteSlugProducto(ctx context.Context, arg ExisteSlugProductoParams) (bool, error) {
-	row := q.db.QueryRow(ctx, existeSlugProducto, arg.ProveedorID, arg.Slug)
+	row := q.db.QueryRow(ctx, existeSlugProducto, arg.SucursalID, arg.Slug)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -285,28 +291,32 @@ func (q *Queries) ListarProductoImagenes(ctx context.Context, ids []int64) ([]Pr
 }
 
 const listarProductos = `-- name: ListarProductos :many
-SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
+       p.categoria_id, c.nombre AS categoria_nombre,
        p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
-  AND ($2::bigint IS NULL OR p.categoria_id = $2)
-  AND ($3::text IS NULL
-       OR ($3 = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
-       OR ($3 = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
-       OR ($3 = 'bloqueado' AND p.bloqueado_en IS NOT NULL))
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
+  AND ($3::bigint IS NULL OR p.categoria_id = $3)
   AND ($4::text IS NULL
-       OR p.nombre ILIKE '%' || $4 || '%'
-       OR p.sku ILIKE '%' || $4 || '%'
-       OR p.marca ILIKE '%' || $4 || '%')
+       OR ($4 = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
+       OR ($4 = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
+       OR ($4 = 'bloqueado' AND p.bloqueado_en IS NOT NULL))
+  AND ($5::text IS NULL
+       OR p.nombre ILIKE '%' || $5 || '%'
+       OR p.sku ILIKE '%' || $5 || '%'
+       OR p.marca ILIKE '%' || $5 || '%')
 ORDER BY p.actualizado_en DESC, p.id DESC
-LIMIT $6 OFFSET $5
+LIMIT $7 OFFSET $6
 `
 
 type ListarProductosParams struct {
 	ProveedorID    pgtype.Int8
+	SucursalIds    []int64
 	CategoriaID    pgtype.Int8
 	Estado         pgtype.Text
 	Busqueda       pgtype.Text
@@ -318,6 +328,8 @@ type ListarProductosRow struct {
 	ID              int64
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalID      int64
+	SucursalNombre  string
 	CategoriaID     pgtype.Int8
 	CategoriaNombre pgtype.Text
 	Sku             string
@@ -342,6 +354,7 @@ type ListarProductosRow struct {
 func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams) ([]ListarProductosRow, error) {
 	rows, err := q.db.Query(ctx, listarProductos,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.CategoriaID,
 		arg.Estado,
 		arg.Busqueda,
@@ -359,6 +372,8 @@ func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams
 			&i.ID,
 			&i.ProveedorID,
 			&i.ProveedorNombre,
+			&i.SucursalID,
+			&i.SucursalNombre,
 			&i.CategoriaID,
 			&i.CategoriaNombre,
 			&i.Sku,
@@ -397,11 +412,13 @@ func (q *Queries) MaxOrdenProductoImagen(ctx context.Context, productoID int64) 
 }
 
 const obtenerProducto = `-- name: ObtenerProducto :one
-SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
+       p.categoria_id, c.nombre AS categoria_nombre,
        p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE p.id = $1
 `
@@ -410,6 +427,8 @@ type ObtenerProductoRow struct {
 	ID              int64
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalID      int64
+	SucursalNombre  string
 	CategoriaID     pgtype.Int8
 	CategoriaNombre pgtype.Text
 	Sku             string
@@ -437,6 +456,8 @@ func (q *Queries) ObtenerProducto(ctx context.Context, id int64) (ObtenerProduct
 		&i.ID,
 		&i.ProveedorID,
 		&i.ProveedorNombre,
+		&i.SucursalID,
+		&i.SucursalNombre,
 		&i.CategoriaID,
 		&i.CategoriaNombre,
 		&i.Sku,
@@ -479,16 +500,16 @@ func (q *Queries) ObtenerProductoImagen(ctx context.Context, id int64) (Producto
 }
 
 const obtenerProductoPorSKU = `-- name: ObtenerProductoPorSKU :one
-SELECT id FROM productos WHERE proveedor_id = $1 AND sku = $2
+SELECT id FROM productos WHERE sucursal_id = $1 AND sku = $2
 `
 
 type ObtenerProductoPorSKUParams struct {
-	ProveedorID int64
-	Sku         string
+	SucursalID int64
+	Sku        string
 }
 
 func (q *Queries) ObtenerProductoPorSKU(ctx context.Context, arg ObtenerProductoPorSKUParams) (int64, error) {
-	row := q.db.QueryRow(ctx, obtenerProductoPorSKU, arg.ProveedorID, arg.Sku)
+	row := q.db.QueryRow(ctx, obtenerProductoPorSKU, arg.SucursalID, arg.Sku)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -520,4 +541,36 @@ func (q *Queries) RegistrarMovimientoStock(ctx context.Context, arg RegistrarMov
 		arg.StockResultante,
 	)
 	return err
+}
+
+const sucursalDeCuenta = `-- name: SucursalDeCuenta :one
+SELECT id, nombre, activa, es_principal FROM sucursales
+WHERE proveedor_id = $1
+  AND ($2::bigint IS NULL OR id = $2)
+  AND ($2::bigint IS NOT NULL OR es_principal)
+`
+
+type SucursalDeCuentaParams struct {
+	ProveedorID int64
+	ID          pgtype.Int8
+}
+
+type SucursalDeCuentaRow struct {
+	ID          int64
+	Nombre      string
+	Activa      bool
+	EsPrincipal bool
+}
+
+// Sucursal de la cuenta (para validar la que manda el panel). Con es_principal, la principal.
+func (q *Queries) SucursalDeCuenta(ctx context.Context, arg SucursalDeCuentaParams) (SucursalDeCuentaRow, error) {
+	row := q.db.QueryRow(ctx, sucursalDeCuenta, arg.ProveedorID, arg.ID)
+	var i SucursalDeCuentaRow
+	err := row.Scan(
+		&i.ID,
+		&i.Nombre,
+		&i.Activa,
+		&i.EsPrincipal,
+	)
+	return i, err
 }

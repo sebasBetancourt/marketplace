@@ -24,6 +24,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/slug"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 )
 
 const (
@@ -40,7 +41,7 @@ const (
 var (
 	errNoEncontrado = auth.ErrNoEncontrado
 	// ErrSoloProveedores: los productos los crea cada distribuidora desde su panel.
-	ErrSoloProveedores = errors.New("solo las distribuidoras crean productos")
+	ErrSoloProveedores = errors.New("solo las distribuidoras crean y editan productos")
 	ivaValidos         = []int16{0, 5, 19}
 )
 
@@ -68,6 +69,8 @@ type Producto struct {
 	ID              int64
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalID      int64
+	SucursalNombre  string
 	CategoriaID     *int64
 	CategoriaNombre *string
 	SKU             string
@@ -96,6 +99,7 @@ type Producto struct {
 
 type Filtro struct {
 	ProveedorID *int64
+	SucursalID  *int64 // la elegida en el selector del panel
 	CategoriaID *int64
 	Estado      *Estado
 	Busqueda    string
@@ -104,9 +108,16 @@ type Filtro struct {
 }
 
 func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Producto, int64, error) {
-	// Un proveedor solo ve su catálogo, diga lo que diga el filtro.
-	if actor.Rol == db.RolUsuarioProveedor {
+	// Un usuario de una cuenta (dueño o equipo) solo ve su catálogo, diga lo
+	// que diga el filtro, y dentro de él solo sus sucursales.
+	if actor.ProveedorID != nil {
 		f.ProveedorID = actor.ProveedorID
+	} else if actor.Rol == db.RolUsuarioProveedor {
+		return nil, 0, errNoEncontrado
+	}
+	sucursales, err := actor.SucursalesVisibles(f.SucursalID)
+	if err != nil {
+		return []Producto{}, 0, nil
 	}
 	texto, err := validacion.Texto("q", f.Busqueda, 100, false)
 	if err != nil {
@@ -119,14 +130,15 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Pr
 	}
 
 	filas, err := s.q.ListarProductos(ctx, db.ListarProductosParams{
-		ProveedorID: pgInt8(f.ProveedorID), CategoriaID: pgInt8(f.CategoriaID), Estado: estado, Busqueda: busqueda,
-		Limite: f.Limite, Desplazamiento: f.Desde,
+		ProveedorID: pgInt8(f.ProveedorID), SucursalIds: sucursales, CategoriaID: pgInt8(f.CategoriaID),
+		Estado: estado, Busqueda: busqueda, Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := s.q.ContarProductos(ctx, db.ContarProductosParams{
-		ProveedorID: pgInt8(f.ProveedorID), CategoriaID: pgInt8(f.CategoriaID), Estado: estado, Busqueda: busqueda,
+		ProveedorID: pgInt8(f.ProveedorID), SucursalIds: sucursales, CategoriaID: pgInt8(f.CategoriaID),
+		Estado: estado, Busqueda: busqueda,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -136,6 +148,7 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Pr
 	for i, f := range filas {
 		res[i] = Producto{
 			ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre,
+			SucursalID: f.SucursalID, SucursalNombre: f.SucursalNombre,
 			CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
 			SKU: f.Sku, Nombre: f.Nombre, Marca: ptrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
 			Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock, StockMinimo: f.StockMinimo,
@@ -156,12 +169,20 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Pro
 	if err != nil {
 		return Producto{}, err
 	}
-	// Lo que no es suyo responde "no encontrado", para no revelar que existe.
-	if actor.Rol == db.RolUsuarioProveedor && (actor.ProveedorID == nil || *actor.ProveedorID != f.ProveedorID) {
+	// Lo que no es suyo (otra cuenta u otra sucursal) responde "no encontrado",
+	// para no revelar que existe.
+	if actor.ProveedorID != nil && *actor.ProveedorID != f.ProveedorID {
+		return Producto{}, errNoEncontrado
+	}
+	if actor.ProveedorID == nil && actor.Rol == db.RolUsuarioProveedor {
+		return Producto{}, errNoEncontrado
+	}
+	if _, err := actor.SucursalesVisibles(&f.SucursalID); err != nil {
 		return Producto{}, errNoEncontrado
 	}
 	p := Producto{
 		ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre,
+		SucursalID: f.SucursalID, SucursalNombre: f.SucursalNombre,
 		CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
 		SKU: f.Sku, Nombre: f.Nombre, Slug: f.Slug, Descripcion: ptrTexto(f.Descripcion), Marca: ptrTexto(f.Marca),
 		UnidadVenta: f.UnidadVenta, Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock,
@@ -200,9 +221,13 @@ type Datos struct {
 
 // Crear agrega un producto al catálogo del proveedor de la sesión. El stock
 // inicial queda registrado como un movimiento de ingreso.
-func (s *Service) Crear(ctx context.Context, actor auth.Sesion, d Datos, stockInicial int32, m auth.Meta) (Producto, error) {
-	if actor.Rol != db.RolUsuarioProveedor || actor.ProveedorID == nil {
+func (s *Service) Crear(ctx context.Context, actor auth.Sesion, sucursalID *int64, d Datos, stockInicial int32, m auth.Meta) (Producto, error) {
+	if actor.ProveedorID == nil {
 		return Producto{}, ErrSoloProveedores
+	}
+	sucursal, err := sucursales.Resolver(ctx, s.q, actor, sucursalID)
+	if err != nil {
+		return Producto{}, err
 	}
 	limpio, err := validar(d)
 	if err != nil {
@@ -213,7 +238,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, d Datos, stockIn
 	}
 	proveedorID := *actor.ProveedorID
 
-	slugLibre, err := s.slugLibre(ctx, proveedorID, limpio.Nombre)
+	slugLibre, err := s.slugLibre(ctx, sucursal, limpio.Nombre)
 	if err != nil {
 		return Producto{}, err
 	}
@@ -221,7 +246,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, d Datos, stockIn
 	var id int64
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		id, err = q.CrearProducto(ctx, db.CrearProductoParams{
-			ProveedorID: proveedorID, CategoriaID: pgInt8(limpio.CategoriaID), Sku: limpio.SKU,
+			ProveedorID: proveedorID, SucursalID: sucursal, CategoriaID: pgInt8(limpio.CategoriaID), Sku: limpio.SKU,
 			Nombre: limpio.Nombre, Slug: slugLibre, Descripcion: texto(limpio.Descripcion), Marca: texto(limpio.Marca),
 			UnidadVenta: limpio.UnidadVenta, Precio: pgInt8(limpio.Precio), IvaPct: limpio.IvaPct,
 			Stock: stockInicial, Activo: limpio.Activo,
@@ -254,7 +279,7 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, d Dat
 	if err != nil {
 		return Producto{}, err
 	}
-	if actor.Rol != db.RolUsuarioProveedor {
+	if actor.ProveedorID == nil {
 		return Producto{}, ErrSoloProveedores
 	}
 	limpio, err := validar(d)
@@ -365,7 +390,7 @@ func validar(d Datos) (Datos, error) {
 // slugLibre arma la parte final de la URL pública del producto
 // (/productos/<proveedor>/<producto>); si se repite en el mismo proveedor,
 // le agrega un número.
-func (s *Service) slugLibre(ctx context.Context, proveedorID int64, nombre string) (string, error) {
+func (s *Service) slugLibre(ctx context.Context, sucursalID int64, nombre string) (string, error) {
 	base := slug.Desde(nombre)
 	if base == "" {
 		base = "producto"
@@ -375,7 +400,7 @@ func (s *Service) slugLibre(ctx context.Context, proveedorID int64, nombre strin
 		if i > 1 {
 			candidato = fmt.Sprintf("%s-%d", base, i)
 		}
-		existe, err := s.q.ExisteSlugProducto(ctx, db.ExisteSlugProductoParams{ProveedorID: proveedorID, Slug: candidato})
+		existe, err := s.q.ExisteSlugProducto(ctx, db.ExisteSlugProductoParams{SucursalID: sucursalID, Slug: candidato})
 		if err != nil {
 			return "", err
 		}

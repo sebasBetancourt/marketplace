@@ -55,6 +55,8 @@ type productoResponse struct {
 	ID              int64      `json:"id"`
 	ProveedorID     int64      `json:"proveedor_id"`
 	ProveedorNombre string     `json:"proveedor_nombre"`
+	SucursalID      int64      `json:"sucursal_id"`
+	SucursalNombre  string     `json:"sucursal_nombre"`
 	CategoriaID     *int64     `json:"categoria_id"`
 	CategoriaNombre *string    `json:"categoria_nombre"`
 	SKU             string     `json:"sku"`
@@ -110,7 +112,7 @@ func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 	for _, p := range []struct {
 		nombre string
 		dst    **int64
-	}{{"proveedor_id", &f.ProveedorID}, {"categoria_id", &f.CategoriaID}} {
+	}{{"proveedor_id", &f.ProveedorID}, {"categoria_id", &f.CategoriaID}, {"sucursal", &f.SucursalID}} {
 		if v := q.Get(p.nombre); v != "" {
 			id, err := strconv.ParseInt(v, 10, 64)
 			if err != nil || id <= 0 {
@@ -167,6 +169,8 @@ type datosRequest struct {
 type crearRequest struct {
 	datosRequest
 	StockInicial int32 `json:"stock_inicial"`
+	// Sucursal donde se crea. Sin ella, la principal.
+	SucursalID *int64 `json:"sucursal_id"`
 }
 
 func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +180,7 @@ func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s, _ := auth.SesionDe(r.Context())
-	p, err := h.svc.Crear(r.Context(), s, Datos(req.datosRequest), req.StockInicial, auth.MetaDe(r))
+	p, err := h.svc.Crear(r.Context(), s, req.SucursalID, Datos(req.datosRequest), req.StockInicial, auth.MetaDe(r))
 	if err != nil {
 		h.error(w, r, err)
 		return
@@ -237,8 +241,13 @@ func (h *Handler) importar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
+	// La sucursal va como campo del formulario (la elegida en el panel); sin ella, la principal.
+	var sucursalID *int64
+	if v, err := strconv.ParseInt(r.FormValue("sucursal_id"), 10, 64); err == nil && v > 0 {
+		sucursalID = &v
+	}
 	s, _ := auth.SesionDe(r.Context())
-	res, err := h.svc.ImportarCSV(r.Context(), s, f)
+	res, err := h.svc.ImportarCSV(r.Context(), s, sucursalID, f)
 	if err != nil {
 		h.error(w, r, err)
 		return

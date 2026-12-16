@@ -41,7 +41,7 @@ func (s *Service) AgregarImagen(ctx context.Context, actor auth.Sesion, producto
 	if err != nil {
 		return Imagen{}, err
 	}
-	if actor.Rol != db.RolUsuarioProveedor {
+	if actor.ProveedorID == nil {
 		return Imagen{}, ErrSoloProveedores
 	}
 	n, err := s.q.ContarProductoImagenes(ctx, p.ID)
@@ -75,7 +75,7 @@ func (s *Service) QuitarImagen(ctx context.Context, actor auth.Sesion, productoI
 	if err != nil {
 		return err
 	}
-	if actor.Rol != db.RolUsuarioProveedor {
+	if actor.ProveedorID == nil {
 		return ErrSoloProveedores
 	}
 	fila, err := s.q.ObtenerProductoImagen(ctx, imagenID)

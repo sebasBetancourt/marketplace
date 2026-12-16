@@ -3,13 +3,16 @@
 -- estado: 'activo' (visible si el proveedor no está suspendido), 'inactivo'
 -- (lo apagó el proveedor) o 'bloqueado' (lo bloqueó el superadmin).
 -- name: ListarProductos :many
-SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
+       p.categoria_id, c.nombre AS categoria_nombre,
        p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id'))
   AND (sqlc.narg('estado')::text IS NULL
        OR (sqlc.narg('estado') = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
@@ -26,6 +29,7 @@ LIMIT @limite OFFSET @desplazamiento;
 SELECT count(*)
 FROM productos p
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id'))
   AND (sqlc.narg('estado')::text IS NULL
        OR (sqlc.narg('estado') = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
@@ -37,17 +41,19 @@ WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('
        OR p.marca ILIKE '%' || sqlc.narg('busqueda') || '%');
 
 -- name: ObtenerProducto :one
-SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.categoria_id, c.nombre AS categoria_nombre,
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
+       p.categoria_id, c.nombre AS categoria_nombre,
        p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE p.id = @id;
 
 -- name: CrearProducto :one
 INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
-VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @precio, @iva_pct, @stock, @activo)
+VALUES (@proveedor_id, @sucursal_id, @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @precio, @iva_pct, @stock, @activo)
 RETURNING id;
 
 -- El slug no cambia al editar: es la URL pública y la que usan las pautas.
@@ -67,11 +73,19 @@ UPDATE productos
 SET bloqueado_en = NULL, bloqueado_por = NULL, motivo_bloqueo = NULL, actualizado_en = now()
 WHERE id = @id;
 
+-- SKU y slug son únicos por sucursal.
 -- name: ExisteSlugProducto :one
-SELECT EXISTS (SELECT 1 FROM productos WHERE proveedor_id = @proveedor_id AND slug = @slug);
+SELECT EXISTS (SELECT 1 FROM productos WHERE sucursal_id = @sucursal_id AND slug = @slug);
 
 -- name: ObtenerProductoPorSKU :one
-SELECT id FROM productos WHERE proveedor_id = @proveedor_id AND sku = @sku;
+SELECT id FROM productos WHERE sucursal_id = @sucursal_id AND sku = @sku;
+
+-- Sucursal de la cuenta (para validar la que manda el panel). Con es_principal, la principal.
+-- name: SucursalDeCuenta :one
+SELECT id, nombre, activa, es_principal FROM sucursales
+WHERE proveedor_id = @proveedor_id
+  AND (sqlc.narg('id')::bigint IS NULL OR id = sqlc.narg('id'))
+  AND (sqlc.narg('id')::bigint IS NOT NULL OR es_principal);
 
 -- name: CrearProductoImagen :one
 INSERT INTO producto_imagenes (producto_id, url, orden)

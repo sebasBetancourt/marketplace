@@ -6,6 +6,9 @@ import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { CampoSucursal } from '@/features/sucursales/CampoSucursal'
+import { sucursalPorDefecto, useSucursalActual } from '@/features/sucursales/contexto'
 import { useImportarProductos, type ResultadoImportacion } from '@/features/productos/api'
 
 const plantilla = `sku,nombre,descripcion,marca,unidad_venta,categoria,precio,iva_pct,activo
@@ -18,14 +21,17 @@ export function ImportarProductosPage() {
   const [archivo, setArchivo] = useState<File | null>(null)
   const [resultado, setResultado] = useState<ResultadoImportacion | null>(null)
 
-  if (usuario.rol !== 'proveedor') {
+  const sucursal = useSucursalActual()
+  const [sucursalId, setSucursalId] = useState<number | undefined>(undefined)
+
+  if (!gestionaEnCuenta(usuario, 'productos:editar')) {
     return <Alerta tipo="error">Los productos los sube cada distribuidora desde su panel.</Alerta>
   }
 
   function enviar() {
     if (!archivo) return
     setResultado(null)
-    importar.mutate(archivo, { onSuccess: setResultado })
+    importar.mutate({ csv: archivo, sucursalId: sucursalId ?? sucursalPorDefecto(sucursal) }, { onSuccess: setResultado })
   }
 
   return (
@@ -55,6 +61,11 @@ export function ImportarProductosPage() {
         >
           Descargar plantilla
         </a>
+        <CampoSucursal
+          valor={sucursalId ?? sucursalPorDefecto(sucursal)}
+          onCambiar={setSucursalId}
+          ayuda="Los productos del archivo se crean o actualizan en esta sucursal (por SKU)."
+        />
         <input
           type="file"
           accept=".csv,text/csv"

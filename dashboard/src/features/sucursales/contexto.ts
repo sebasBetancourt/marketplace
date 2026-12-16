@@ -22,6 +22,12 @@ export function useSucursalActual() {
   return useContext(SucursalContexto)
 }
 
+// Sucursal por defecto al crear algo: la elegida en el selector o, en "Todas",
+// la principal (o la primera que el usuario ve).
+export function sucursalPorDefecto(s: SucursalActual): number | undefined {
+  return s.actual?.id ?? s.sucursales.find((x) => x.es_principal)?.id ?? s.sucursales[0]?.id
+}
+
 export function claveGuardada(usuarioId: number) {
   return `star.sucursal.v1:${usuarioId}`
 }

@@ -200,6 +200,7 @@ SELECT EXISTS (SELECT 1 FROM proveedor_clientes WHERE proveedor_id = @proveedor_
 SELECT p.id, p.proveedor_id, p.categoria_id, c.padre_id
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE p.id = ANY(@ids::bigint[]) AND p.activo AND p.bloqueado_en IS NULL;
 
@@ -274,6 +275,7 @@ LIMIT @limite;
 SELECT p.id
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id
 JOIN reglas_bono r ON r.proveedor_id = p.proveedor_id AND r.activa
      AND r.vigente_desde <= (now() AT TIME ZONE 'America/Bogota')::date

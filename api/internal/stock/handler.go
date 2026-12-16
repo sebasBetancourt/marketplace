@@ -49,6 +49,8 @@ type filaResponse struct {
 	ID              int64  `json:"id"`
 	ProveedorID     int64  `json:"proveedor_id"`
 	ProveedorNombre string `json:"proveedor_nombre"`
+	SucursalID      int64  `json:"sucursal_id"`
+	SucursalNombre  string `json:"sucursal_nombre"`
 	SKU             string `json:"sku"`
 	Nombre          string `json:"nombre"`
 	UnidadVenta     string `json:"unidad_venta"`
@@ -81,6 +83,7 @@ type movimientoResponse struct {
 	ProductoNombre  string                   `json:"producto_nombre"`
 	ProveedorID     int64                    `json:"proveedor_id"`
 	ProveedorNombre string                   `json:"proveedor_nombre"`
+	SucursalNombre  string                   `json:"sucursal_nombre"`
 	Cantidad        int32                    `json:"cantidad"`
 	Motivo          db.MotivoMovimientoStock `json:"motivo"`
 	SubpedidoID     *int64                   `json:"subpedido_id"`
@@ -110,6 +113,7 @@ func (h *Handler) inventario(w http.ResponseWriter, r *http.Request) {
 		}
 		f.ProveedorID = &id
 	}
+	f.SucursalID = sucursalDeConsulta(r)
 	pagina := entero(q.Get("pagina"), 1, 1, 1<<20)
 	porPagina := entero(q.Get("por_pagina"), porPaginaDefecto, 1, porPaginaMaximo)
 	f.Limite, f.Desde = porPagina, (pagina-1)*porPagina
@@ -143,7 +147,7 @@ func (h *Handler) movimientosProducto(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) listarMovimientos(w http.ResponseWriter, r *http.Request, productoID *int64) {
 	q := r.URL.Query()
-	f := FiltroMovimientos{ProductoID: productoID}
+	f := FiltroMovimientos{ProductoID: productoID, SucursalID: sucursalDeConsulta(r)}
 	if v := q.Get("producto_id"); v != "" && productoID == nil {
 		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || id <= 0 {
@@ -311,7 +315,11 @@ func (h *Handler) importar(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	aplicar := r.URL.Query().Get("aplicar") == "true"
 	s, _ := auth.SesionDe(r.Context())
-	res, err := h.svc.Importar(r.Context(), s, f, aplicar, auth.MetaDe(r))
+	var sucursalID *int64
+	if v, err := strconv.ParseInt(r.FormValue("sucursal_id"), 10, 64); err == nil && v > 0 {
+		sucursalID = &v
+	}
+	res, err := h.svc.Importar(r.Context(), s, sucursalID, f, aplicar, auth.MetaDe(r))
 	if err != nil {
 		h.error(w, r, err)
 		return
@@ -352,4 +360,12 @@ func entero(v string, defecto, minimo, maximo int32) int32 {
 		return defecto
 	}
 	return min(max(int32(n), minimo), maximo)
+}
+
+// sucursalDeConsulta lee ?sucursal= (la elegida en el selector del panel).
+func sucursalDeConsulta(r *http.Request) *int64 {
+	if v, err := strconv.ParseInt(r.URL.Query().Get("sucursal"), 10, 64); err == nil && v > 0 {
+		return &v
+	}
+	return nil
 }

@@ -32,23 +32,30 @@ const contarInventario = `-- name: ContarInventario :one
 SELECT count(*)
 FROM productos p
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
-  AND ($2::text IS NULL
-       OR ($2 = 'agotado' AND p.stock <= 0)
-       OR ($2 = 'bajo' AND p.stock_minimo > 0 AND p.stock > 0 AND p.stock <= p.stock_minimo)
-       OR ($2 = 'ok' AND p.stock > 0 AND (p.stock_minimo = 0 OR p.stock > p.stock_minimo)))
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
   AND ($3::text IS NULL
-       OR p.nombre ILIKE '%' || $3 || '%'
-       OR p.sku ILIKE '%' || $3 || '%')
+       OR ($3 = 'agotado' AND p.stock <= 0)
+       OR ($3 = 'bajo' AND p.stock_minimo > 0 AND p.stock > 0 AND p.stock <= p.stock_minimo)
+       OR ($3 = 'ok' AND p.stock > 0 AND (p.stock_minimo = 0 OR p.stock > p.stock_minimo)))
+  AND ($4::text IS NULL
+       OR p.nombre ILIKE '%' || $4 || '%'
+       OR p.sku ILIKE '%' || $4 || '%')
 `
 
 type ContarInventarioParams struct {
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 	Estado      pgtype.Text
 	Busqueda    pgtype.Text
 }
 
 func (q *Queries) ContarInventario(ctx context.Context, arg ContarInventarioParams) (int64, error) {
-	row := q.db.QueryRow(ctx, contarInventario, arg.ProveedorID, arg.Estado, arg.Busqueda)
+	row := q.db.QueryRow(ctx, contarInventario,
+		arg.ProveedorID,
+		arg.SucursalIds,
+		arg.Estado,
+		arg.Busqueda,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -59,14 +66,16 @@ SELECT count(*)
 FROM movimientos_stock m
 JOIN productos p ON p.id = m.producto_id
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
-  AND ($2::bigint IS NULL OR m.producto_id = $2)
-  AND ($3::motivo_movimiento_stock IS NULL OR m.motivo = $3)
-  AND ($4::timestamptz IS NULL OR m.creado_en >= $4)
-  AND ($5::timestamptz IS NULL OR m.creado_en < $5)
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
+  AND ($3::bigint IS NULL OR m.producto_id = $3)
+  AND ($4::motivo_movimiento_stock IS NULL OR m.motivo = $4)
+  AND ($5::timestamptz IS NULL OR m.creado_en >= $5)
+  AND ($6::timestamptz IS NULL OR m.creado_en < $6)
 `
 
 type ContarMovimientosStockParams struct {
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 	ProductoID  pgtype.Int8
 	Motivo      NullMotivoMovimientoStock
 	Desde       pgtype.Timestamptz
@@ -76,6 +85,7 @@ type ContarMovimientosStockParams struct {
 func (q *Queries) ContarMovimientosStock(ctx context.Context, arg ContarMovimientosStockParams) (int64, error) {
 	row := q.db.QueryRow(ctx, contarMovimientosStock,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.ProductoID,
 		arg.Motivo,
 		arg.Desde,
@@ -133,16 +143,23 @@ UPDATE productos
 SET stock_minimo = $1, actualizado_en = now()
 WHERE id = $2
   AND ($3::bigint IS NULL OR proveedor_id = $3)
+  AND ($4::bigint[] IS NULL OR sucursal_id = ANY($4::bigint[]))
 `
 
 type FijarStockMinimoParams struct {
 	StockMinimo int32
 	ID          int64
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 }
 
 func (q *Queries) FijarStockMinimo(ctx context.Context, arg FijarStockMinimoParams) (int64, error) {
-	result, err := q.db.Exec(ctx, fijarStockMinimo, arg.StockMinimo, arg.ID, arg.ProveedorID)
+	result, err := q.db.Exec(ctx, fijarStockMinimo,
+		arg.StockMinimo,
+		arg.ID,
+		arg.ProveedorID,
+		arg.SucursalIds,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -197,7 +214,8 @@ func (q *Queries) InsertarMovimientoStock(ctx context.Context, arg InsertarMovim
 }
 
 const listarInventario = `-- name: ListarInventario :many
-SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sku, p.nombre, p.unidad_venta,
+SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
+       p.sku, p.nombre, p.unidad_venta,
        p.stock, p.stock_minimo, p.costo_promedio,
        (p.stock::bigint * coalesce(p.costo_promedio, 0))::bigint AS valor,
        CASE
@@ -207,14 +225,16 @@ SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sku, p.nombre, p.u
        END AS estado
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
-  AND ($2::text IS NULL
-       OR ($2 = 'agotado' AND p.stock <= 0)
-       OR ($2 = 'bajo' AND p.stock_minimo > 0 AND p.stock > 0 AND p.stock <= p.stock_minimo)
-       OR ($2 = 'ok' AND p.stock > 0 AND (p.stock_minimo = 0 OR p.stock > p.stock_minimo)))
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
   AND ($3::text IS NULL
-       OR p.nombre ILIKE '%' || $3 || '%'
-       OR p.sku ILIKE '%' || $3 || '%')
+       OR ($3 = 'agotado' AND p.stock <= 0)
+       OR ($3 = 'bajo' AND p.stock_minimo > 0 AND p.stock > 0 AND p.stock <= p.stock_minimo)
+       OR ($3 = 'ok' AND p.stock > 0 AND (p.stock_minimo = 0 OR p.stock > p.stock_minimo)))
+  AND ($4::text IS NULL
+       OR p.nombre ILIKE '%' || $4 || '%'
+       OR p.sku ILIKE '%' || $4 || '%')
 ORDER BY
     CASE
         WHEN p.stock <= 0 THEN 0
@@ -222,11 +242,12 @@ ORDER BY
         ELSE 2
     END,
     p.nombre, p.id
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListarInventarioParams struct {
 	ProveedorID    pgtype.Int8
+	SucursalIds    []int64
 	Estado         pgtype.Text
 	Busqueda       pgtype.Text
 	Desplazamiento int32
@@ -237,6 +258,8 @@ type ListarInventarioRow struct {
 	ID              int64
 	ProveedorID     int64
 	ProveedorNombre string
+	SucursalID      int64
+	SucursalNombre  string
 	Sku             string
 	Nombre          string
 	UnidadVenta     string
@@ -252,6 +275,7 @@ type ListarInventarioRow struct {
 func (q *Queries) ListarInventario(ctx context.Context, arg ListarInventarioParams) ([]ListarInventarioRow, error) {
 	rows, err := q.db.Query(ctx, listarInventario,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.Estado,
 		arg.Busqueda,
 		arg.Desplazamiento,
@@ -268,6 +292,8 @@ func (q *Queries) ListarInventario(ctx context.Context, arg ListarInventarioPara
 			&i.ID,
 			&i.ProveedorID,
 			&i.ProveedorNombre,
+			&i.SucursalID,
+			&i.SucursalNombre,
 			&i.Sku,
 			&i.Nombre,
 			&i.UnidadVenta,
@@ -289,23 +315,27 @@ func (q *Queries) ListarInventario(ctx context.Context, arg ListarInventarioPara
 
 const listarMovimientosStock = `-- name: ListarMovimientosStock :many
 SELECT m.id, m.producto_id, p.sku, p.nombre AS producto_nombre, p.proveedor_id, pr.nombre AS proveedor_nombre,
+       su.nombre AS sucursal_nombre,
        m.cantidad, m.motivo, m.pedido_proveedor_id, m.costo_unitario, m.stock_resultante,
        m.nota, m.creado_en, u.nombre AS usuario_nombre
 FROM movimientos_stock m
 JOIN productos p ON p.id = m.producto_id
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 JOIN usuarios u ON u.id = m.usuario_id
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
-  AND ($2::bigint IS NULL OR m.producto_id = $2)
-  AND ($3::motivo_movimiento_stock IS NULL OR m.motivo = $3)
-  AND ($4::timestamptz IS NULL OR m.creado_en >= $4)
-  AND ($5::timestamptz IS NULL OR m.creado_en < $5)
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
+  AND ($3::bigint IS NULL OR m.producto_id = $3)
+  AND ($4::motivo_movimiento_stock IS NULL OR m.motivo = $4)
+  AND ($5::timestamptz IS NULL OR m.creado_en >= $5)
+  AND ($6::timestamptz IS NULL OR m.creado_en < $6)
 ORDER BY m.creado_en DESC, m.id DESC
-LIMIT $7 OFFSET $6
+LIMIT $8 OFFSET $7
 `
 
 type ListarMovimientosStockParams struct {
 	ProveedorID    pgtype.Int8
+	SucursalIds    []int64
 	ProductoID     pgtype.Int8
 	Motivo         NullMotivoMovimientoStock
 	Desde          pgtype.Timestamptz
@@ -321,6 +351,7 @@ type ListarMovimientosStockRow struct {
 	ProductoNombre    string
 	ProveedorID       int64
 	ProveedorNombre   string
+	SucursalNombre    string
 	Cantidad          int32
 	Motivo            MotivoMovimientoStock
 	PedidoProveedorID pgtype.Int8
@@ -334,6 +365,7 @@ type ListarMovimientosStockRow struct {
 func (q *Queries) ListarMovimientosStock(ctx context.Context, arg ListarMovimientosStockParams) ([]ListarMovimientosStockRow, error) {
 	rows, err := q.db.Query(ctx, listarMovimientosStock,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.ProductoID,
 		arg.Motivo,
 		arg.Desde,
@@ -355,6 +387,7 @@ func (q *Queries) ListarMovimientosStock(ctx context.Context, arg ListarMovimien
 			&i.ProductoNombre,
 			&i.ProveedorID,
 			&i.ProveedorNombre,
+			&i.SucursalNombre,
 			&i.Cantidad,
 			&i.Motivo,
 			&i.PedidoProveedorID,
@@ -375,7 +408,7 @@ func (q *Queries) ListarMovimientosStock(ctx context.Context, arg ListarMovimien
 }
 
 const productoParaMovimiento = `-- name: ProductoParaMovimiento :one
-SELECT id, proveedor_id, sku, nombre, stock, stock_minimo, costo_promedio
+SELECT id, proveedor_id, sucursal_id, sku, nombre, stock, stock_minimo, costo_promedio
 FROM productos
 WHERE id = $1
   AND ($2::bigint IS NULL OR proveedor_id = $2)
@@ -390,6 +423,7 @@ type ProductoParaMovimientoParams struct {
 type ProductoParaMovimientoRow struct {
 	ID            int64
 	ProveedorID   int64
+	SucursalID    int64
 	Sku           string
 	Nombre        string
 	Stock         int32
@@ -403,6 +437,7 @@ func (q *Queries) ProductoParaMovimiento(ctx context.Context, arg ProductoParaMo
 	err := row.Scan(
 		&i.ID,
 		&i.ProveedorID,
+		&i.SucursalID,
 		&i.Sku,
 		&i.Nombre,
 		&i.Stock,
@@ -413,20 +448,21 @@ func (q *Queries) ProductoParaMovimiento(ctx context.Context, arg ProductoParaMo
 }
 
 const productoPorSKUParaMovimiento = `-- name: ProductoPorSKUParaMovimiento :one
-SELECT id, proveedor_id, sku, nombre, stock, stock_minimo, costo_promedio
+SELECT id, proveedor_id, sucursal_id, sku, nombre, stock, stock_minimo, costo_promedio
 FROM productos
-WHERE proveedor_id = $1 AND sku = $2
+WHERE sucursal_id = $1 AND sku = $2
 FOR UPDATE
 `
 
 type ProductoPorSKUParaMovimientoParams struct {
-	ProveedorID int64
-	Sku         string
+	SucursalID int64
+	Sku        string
 }
 
 type ProductoPorSKUParaMovimientoRow struct {
 	ID            int64
 	ProveedorID   int64
+	SucursalID    int64
 	Sku           string
 	Nombre        string
 	Stock         int32
@@ -435,11 +471,12 @@ type ProductoPorSKUParaMovimientoRow struct {
 }
 
 func (q *Queries) ProductoPorSKUParaMovimiento(ctx context.Context, arg ProductoPorSKUParaMovimientoParams) (ProductoPorSKUParaMovimientoRow, error) {
-	row := q.db.QueryRow(ctx, productoPorSKUParaMovimiento, arg.ProveedorID, arg.Sku)
+	row := q.db.QueryRow(ctx, productoPorSKUParaMovimiento, arg.SucursalID, arg.Sku)
 	var i ProductoPorSKUParaMovimientoRow
 	err := row.Scan(
 		&i.ID,
 		&i.ProveedorID,
+		&i.SucursalID,
 		&i.Sku,
 		&i.Nombre,
 		&i.Stock,
@@ -456,7 +493,13 @@ SELECT count(*)::bigint AS productos,
        coalesce(sum(p.stock::bigint * coalesce(p.costo_promedio, 0)), 0)::bigint AS valor
 FROM productos p
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
+  AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
 `
+
+type ResumenInventarioParams struct {
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+}
 
 type ResumenInventarioRow struct {
 	Productos int64
@@ -465,8 +508,8 @@ type ResumenInventarioRow struct {
 	Valor     int64
 }
 
-func (q *Queries) ResumenInventario(ctx context.Context, proveedorID pgtype.Int8) (ResumenInventarioRow, error) {
-	row := q.db.QueryRow(ctx, resumenInventario, proveedorID)
+func (q *Queries) ResumenInventario(ctx context.Context, arg ResumenInventarioParams) (ResumenInventarioRow, error) {
+	row := q.db.QueryRow(ctx, resumenInventario, arg.ProveedorID, arg.SucursalIds)
 	var i ResumenInventarioRow
 	err := row.Scan(
 		&i.Productos,
@@ -478,7 +521,7 @@ func (q *Queries) ResumenInventario(ctx context.Context, proveedorID pgtype.Int8
 }
 
 const subpedidoParaStock = `-- name: SubpedidoParaStock :one
-SELECT id, proveedor_id, estado
+SELECT id, proveedor_id, sucursal_id, estado
 FROM pedidos_proveedor
 WHERE id = $1
   AND ($2::bigint IS NULL OR proveedor_id = $2)
@@ -492,12 +535,18 @@ type SubpedidoParaStockParams struct {
 type SubpedidoParaStockRow struct {
 	ID          int64
 	ProveedorID int64
+	SucursalID  int64
 	Estado      EstadoPedido
 }
 
 func (q *Queries) SubpedidoParaStock(ctx context.Context, arg SubpedidoParaStockParams) (SubpedidoParaStockRow, error) {
 	row := q.db.QueryRow(ctx, subpedidoParaStock, arg.ID, arg.ProveedorID)
 	var i SubpedidoParaStockRow
-	err := row.Scan(&i.ID, &i.ProveedorID, &i.Estado)
+	err := row.Scan(
+		&i.ID,
+		&i.ProveedorID,
+		&i.SucursalID,
+		&i.Estado,
+	)
 	return i, err
 }

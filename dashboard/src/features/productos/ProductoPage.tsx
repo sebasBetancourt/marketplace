@@ -9,6 +9,9 @@ import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { CampoSucursal } from '@/features/sucursales/CampoSucursal'
+import { sucursalPorDefecto, useSucursalActual } from '@/features/sucursales/contexto'
 import {
   useBloquearProducto,
   useCrearProducto,
@@ -92,13 +95,16 @@ function Formulario({ producto }: { producto?: Producto }) {
   const editar = useEditarProducto(producto?.id ?? 0)
 
   const esNuevo = !producto
-  // Los productos los edita su distribuidora. El superadmin los ve y los modera.
-  const soloLectura = usuario.rol !== 'proveedor'
+  // Los productos los edita su distribuidora (dueño o equipo con permiso). El
+  // superadmin los ve y los modera.
+  const soloLectura = !gestionaEnCuenta(usuario, 'productos:editar')
+  const sucursal = useSucursalActual()
+  const [sucursalId, setSucursalId] = useState<number | undefined>(undefined)
 
   const [v, setV] = useState<Valores>(() => valoresDe(producto))
   // Base para saber si hay cambios sin guardar; se renueva al guardar.
   const [inicial, setInicial] = useState(v)
-  const [errores, setErrores] = useState<Partial<Record<keyof Valores, string>>>({})
+  const [errores, setErrores] = useState<Partial<Record<keyof Valores | 'sucursal_id', string>>>({})
   const [general, setGeneral] = useState<string | null>(null)
   // El aviso ("Producto creado.") llega en el estado del historial. Se lee una
   // vez y se borra, para que no vuelva a salir al recargar la página.
@@ -157,7 +163,7 @@ function Formulario({ producto }: { producto?: Producto }) {
 
     if (esNuevo) {
       crear.mutate(
-        { ...datos, stock_inicial: Number(v.stock_inicial) || 0 },
+        { ...datos, stock_inicial: Number(v.stock_inicial) || 0, sucursal_id: sucursalId ?? sucursalPorDefecto(sucursal) },
         {
           onSuccess: (p) => navigate(`/productos/${p.id}`, { replace: true, state: { aviso: 'Producto creado.' } }),
           onError: alFallar,
@@ -207,10 +213,18 @@ function Formulario({ producto }: { producto?: Producto }) {
             activo.
           </Alerta>
         )}
-        {soloLectura && (
+        {soloLectura && usuario.proveedor_id === null && (
           <Alerta tipo="aviso">
             Este producto es de {producto?.proveedor_nombre}. Solo su distribuidora puede editarlo; tú puedes bloquearlo.
           </Alerta>
+        )}
+        {soloLectura && usuario.proveedor_id !== null && (
+          <Alerta tipo="info">Puedes ver este producto, pero no editarlo. Pídele permiso al dueño de la cuenta.</Alerta>
+        )}
+        {producto && sucursal.sucursales.length > 1 && (
+          <p className="text-sm text-zinc-600">
+            Sucursal: <strong className="font-medium text-zinc-900">{producto.sucursal_nombre}</strong>
+          </p>
         )}
       </div>
 
@@ -310,6 +324,14 @@ function Formulario({ producto }: { producto?: Producto }) {
                 ))}
               </datalist>
             </div>
+            {esNuevo && (
+              <CampoSucursal
+                valor={sucursalId ?? sucursalPorDefecto(sucursal)}
+                onCambiar={setSucursalId}
+                ayuda="El producto, su stock y sus pedidos quedan en esta sucursal."
+                error={errores.sucursal_id}
+              />
+            )}
             {esNuevo ? (
               <Campo
                 etiqueta="Stock inicial"

@@ -5,10 +5,13 @@ import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Selector } from '@/components/ui/Selector'
 import { etiquetaMotivo, POR_PAGINA, useMovimientos, type MotivoMovimiento } from '@/features/stock/api'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
 
 export function MovimientosPage() {
+  const { actual, sucursales } = useSucursalActual()
+  const conSucursal = actual === null && sucursales.length > 1
   const [params, setParams] = useSearchParams()
   const motivo = (params.get('motivo') as MotivoMovimiento | null) ?? undefined
   const desde = params.get('desde') ?? ''
@@ -113,7 +116,10 @@ export function MovimientosPage() {
                     <Link to={`/productos/${m.producto_id}`} className="font-medium hover:underline">
                       {m.producto_nombre}
                     </Link>
-                    <p className="text-xs text-zinc-500">{m.sku}</p>
+                    <p className="text-xs text-zinc-500">
+                      {m.sku}
+                      {conSucursal && ` · ${m.sucursal_nombre}`}
+                    </p>
                   </td>
                   <td className="px-4 py-3">{etiquetaMotivo[m.motivo]}</td>
                   <td className="px-4 py-3 text-right tabular-nums">

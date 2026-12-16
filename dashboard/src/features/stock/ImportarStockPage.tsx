@@ -6,6 +6,9 @@ import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { useUsuario } from '@/features/auth/contexto'
+import { gestionaEnCuenta } from '@/features/auth/permisos'
+import { CampoSucursal } from '@/features/sucursales/CampoSucursal'
+import { sucursalPorDefecto, useSucursalActual } from '@/features/sucursales/contexto'
 import { useImportarStock, type VistaImportacion } from '@/features/stock/api'
 import { formatoMiles } from '@/lib/formato'
 
@@ -20,19 +23,23 @@ export function ImportarStockPage() {
   const [archivo, setArchivo] = useState<File | null>(null)
   const [vista, setVista] = useState<VistaImportacion | null>(null)
 
-  if (usuario.rol !== 'proveedor') {
+  const sucursal = useSucursalActual()
+  const [sucursalId, setSucursalId] = useState<number | undefined>(undefined)
+  const elegida = sucursalId ?? sucursalPorDefecto(sucursal)
+
+  if (!gestionaEnCuenta(usuario, 'stock:ajustar')) {
     return <Alerta tipo="error">El inventario lo ajusta cada distribuidora desde su panel.</Alerta>
   }
 
   function previsualizar() {
     if (!archivo) return
     setVista(null)
-    importar.mutate({ csv: archivo, aplicar: false }, { onSuccess: setVista })
+    importar.mutate({ csv: archivo, aplicar: false, sucursalId: elegida }, { onSuccess: setVista })
   }
 
   function aplicar() {
     if (!archivo) return
-    importar.mutate({ csv: archivo, aplicar: true }, { onSuccess: setVista })
+    importar.mutate({ csv: archivo, aplicar: true, sucursalId: elegida }, { onSuccess: setVista })
   }
 
   const conError = vista?.filas.some((f) => f.error)
@@ -61,6 +68,14 @@ export function ImportarStockPage() {
         >
           Descargar plantilla
         </a>
+        <CampoSucursal
+          valor={elegida}
+          onCambiar={(id) => {
+            setSucursalId(id)
+            setVista(null)
+          }}
+          ayuda="Los SKU del archivo se buscan en esta sucursal."
+        />
         <input
           type="file"
           accept=".csv,text/csv"

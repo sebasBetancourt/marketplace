@@ -352,3 +352,26 @@ func evento(actor auth.Sesion, prov, id int64, accion string, m auth.Meta, datos
 		IP: m.IP, UserAgent: m.UserAgent, Datos: datos,
 	}
 }
+
+// Resolver decide en qué sucursal crea o importa un usuario de la cuenta: la
+// pedida o, sin ella, la principal. Tiene que ser de su cuenta y estar entre
+// las que puede ver. La usan productos y stock.
+func Resolver(ctx context.Context, q *db.Queries, actor auth.Sesion, pedida *int64) (int64, error) {
+	if actor.ProveedorID == nil {
+		return 0, auth.ErrNoEncontrado
+	}
+	f, err := q.SucursalDeCuenta(ctx, db.SucursalDeCuentaParams{ProveedorID: *actor.ProveedorID, ID: opcional(pedida)})
+	if database.NoEncontrado(err) {
+		return 0, validacion.Nuevo("sucursal_id", "La sucursal no existe")
+	}
+	if err != nil {
+		return 0, err
+	}
+	if _, err := actor.SucursalesVisibles(&f.ID); err != nil {
+		if pedida == nil {
+			return 0, validacion.Nuevo("sucursal_id", "Elige la sucursal")
+		}
+		return 0, validacion.Nuevo("sucursal_id", "La sucursal no existe")
+	}
+	return f.ID, nil
+}

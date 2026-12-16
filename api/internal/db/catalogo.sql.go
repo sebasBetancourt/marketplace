@@ -15,9 +15,10 @@ const contarCatalogo = `-- name: ContarCatalogo :one
 SELECT count(*)
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 WHERE p.activo AND p.bloqueado_en IS NULL
   AND ($1::bigint[] IS NULL OR p.categoria_id = ANY($1::bigint[]))
-  AND ($2::text IS NULL OR pr.slug = $2)
+  AND ($2::text IS NULL OR su.slug = $2)
   -- Búsqueda: cada palabra aparece en el nombre, la marca o el SKU ("martillo bola"
   -- encuentra "Martillo de bola"), o el término completo se parece al nombre aunque
   -- tenga errores de tipeo ("martilo"). <% usa el índice trigram del nombre.
@@ -51,12 +52,13 @@ func (q *Queries) ContarCatalogo(ctx context.Context, arg ContarCatalogoParams) 
 
 const itemsCatalogo = `-- name: ItemsCatalogo :many
 SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
-       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
-       pr.visibilidad_precios,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.ciudad AS proveedor_ciudad,
+       su.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
        coalesce((SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1), '')::text AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
 WHERE p.id = ANY($1::bigint[]) AND p.activo AND p.bloqueado_en IS NULL
 `
@@ -119,16 +121,17 @@ func (q *Queries) ItemsCatalogo(ctx context.Context, ids []int64) ([]ItemsCatalo
 const listarCatalogo = `-- name: ListarCatalogo :many
 
 SELECT p.id, p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
-       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
-       pr.visibilidad_precios,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.ciudad AS proveedor_ciudad,
+       su.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
        coalesce((SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1), '')::text AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
 WHERE p.activo AND p.bloqueado_en IS NULL
   AND ($1::bigint[] IS NULL OR p.categoria_id = ANY($1::bigint[]))
-  AND ($2::text IS NULL OR pr.slug = $2)
+  AND ($2::text IS NULL OR su.slug = $2)
   -- Búsqueda: cada palabra aparece en el nombre, la marca o el SKU ("martillo bola"
   -- encuentra "Martillo de bola"), o el término completo se parece al nombre aunque
   -- tenga errores de tipeo ("martilo"). <% usa el índice trigram del nombre.
@@ -175,8 +178,9 @@ type ListarCatalogoRow struct {
 }
 
 // Catálogo público. Un producto se ve en la tienda solo si está activo, no está
-// bloqueado y su distribuidora está verificada (no suspendida). Nunca se
-// devuelve el stock.
+// bloqueado, su sucursal está activa y su cuenta está verificada (no
+// suspendida). El vendedor que ve la ferretería es la sucursal: los campos
+// proveedor_* traen sus datos. Nunca se devuelve el stock.
 func (q *Queries) ListarCatalogo(ctx context.Context, arg ListarCatalogoParams) ([]ListarCatalogoRow, error) {
 	rows, err := q.db.Query(ctx, listarCatalogo,
 		arg.CategoriaIds,
@@ -223,14 +227,15 @@ func (q *Queries) ListarCatalogo(ctx context.Context, arg ListarCatalogoParams) 
 
 const obtenerProductoCatalogo = `-- name: ObtenerProductoCatalogo :one
 SELECT p.id, p.slug, p.sku, p.nombre, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct,
-       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
-       pr.visibilidad_precios,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.ciudad AS proveedor_ciudad,
+       su.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
        coalesce((SELECT pi.url FROM producto_imagenes pi WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.id LIMIT 1), '')::text AS imagen_url
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
-WHERE pr.slug = $1 AND p.slug = $2
+WHERE su.slug = $1 AND p.slug = $2
   AND p.activo AND p.bloqueado_en IS NULL
 `
 
@@ -283,9 +288,10 @@ func (q *Queries) ObtenerProductoCatalogo(ctx context.Context, arg ObtenerProduc
 }
 
 const obtenerProveedorCatalogo = `-- name: ObtenerProveedorCatalogo :one
-SELECT slug, nombre, ciudad
-FROM proveedores
-WHERE slug = $1 AND estado = 'verificado'
+SELECT su.slug, su.nombre, su.ciudad
+FROM sucursales su
+JOIN proveedores pr ON pr.id = su.proveedor_id AND pr.estado = 'verificado'
+WHERE su.slug = $1 AND su.activa
 `
 
 type ObtenerProveedorCatalogoRow struct {
@@ -294,6 +300,7 @@ type ObtenerProveedorCatalogoRow struct {
 	Ciudad string
 }
 
+// Página del vendedor (la sucursal).
 func (q *Queries) ObtenerProveedorCatalogo(ctx context.Context, slug string) (ObtenerProveedorCatalogoRow, error) {
 	row := q.db.QueryRow(ctx, obtenerProveedorCatalogo, slug)
 	var i ObtenerProveedorCatalogoRow
@@ -302,9 +309,10 @@ func (q *Queries) ObtenerProveedorCatalogo(ctx context.Context, slug string) (Ob
 }
 
 const preciosCatalogo = `-- name: PreciosCatalogo :many
-SELECT p.id, p.precio, p.iva_pct, pr.visibilidad_precios
+SELECT p.id, p.precio, p.iva_pct, su.visibilidad_precios
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 WHERE p.id = ANY($1::bigint[]) AND p.activo AND p.bloqueado_en IS NULL
 `
 
