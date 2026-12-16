@@ -1,7 +1,7 @@
--- Pedidos. Un pedido de la ferretería se divide en un subpedido por
--- distribuidora (pedidos_proveedor) y el estado vive en el subpedido.
--- La ferretería solo ve lo suyo (cliente_id de la sesión) y cada distribuidora
--- solo sus subpedidos (proveedor_id de la sesión).
+-- Pedidos. Un pedido de la ferretería se divide en un subpedido por sucursal
+-- (pedidos_proveedor) y el estado vive en el subpedido. La ferretería solo ve
+-- lo suyo (cliente_id de la sesión) y cada cuenta solo sus subpedidos
+-- (proveedor_id de la sesión), y dentro de ella las sucursales del usuario.
 
 -- ---------------------------------------------------------------------------
 -- Enviar el pedido (desde el carrito)
@@ -9,16 +9,18 @@
 
 -- Bloquea el carrito: un segundo envío simultáneo espera y lo encuentra vacío.
 -- name: CarritoParaPedido :many
-SELECT ci.producto_id, ci.cantidad, p.proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
-       pr.visibilidad_precios, p.sku, p.nombre, p.unidad_venta,
+SELECT ci.producto_id, ci.cantidad, p.proveedor_id, p.sucursal_id,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.visibilidad_precios,
+       p.sku, p.nombre, p.unidad_venta,
        p.precio, p.iva_pct, p.categoria_id, c.padre_id AS categoria_padre_id,
-       (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado')::boolean AS disponible
+       (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado' AND su.activa)::boolean AS disponible
 FROM carrito_items ci
 JOIN productos p ON p.id = ci.producto_id
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE ci.cliente_id = @cliente_id
-ORDER BY p.proveedor_id, ci.agregado_en, ci.producto_id
+ORDER BY p.sucursal_id, ci.agregado_en, ci.producto_id
 FOR UPDATE OF ci;
 
 -- name: DatosEntregaCliente :one
@@ -31,7 +33,7 @@ RETURNING id;
 
 -- name: CrearSubpedido :one
 INSERT INTO pedidos_proveedor (pedido_id, proveedor_id, sucursal_id)
-VALUES (@pedido_id, @proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal)) RETURNING id;
+VALUES (@pedido_id, @proveedor_id, @sucursal_id) RETURNING id;
 
 -- name: CrearDetallePedido :exec
 INSERT INTO detalle_pedido (pedido_proveedor_id, producto_id, sku, nombre, unidad_venta, cantidad, precio_estandar, iva_pct,
@@ -43,10 +45,10 @@ VALUES (@pedido_proveedor_id, @producto_id, @sku, @nombre, @unidad_venta, @canti
 INSERT INTO pedido_eventos (pedido_proveedor_id, estado_anterior, estado_nuevo, usuario_id, nota)
 VALUES (@pedido_proveedor_id, sqlc.narg('estado_anterior'), @estado_nuevo, sqlc.narg('usuario_id'), sqlc.narg('nota'));
 
--- La ferretería queda en "Mis clientes" de la distribuidora.
+-- La ferretería queda en "Mis clientes" de la sucursal.
 -- name: VincularClienteProveedor :exec
 INSERT INTO proveedor_clientes (proveedor_id, sucursal_id, cliente_id, origen, creado_por)
-VALUES (@proveedor_id, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = @proveedor_id AND s.es_principal), @cliente_id, @origen, sqlc.narg('creado_por'))
+VALUES (@proveedor_id, @sucursal_id, @cliente_id, @origen, sqlc.narg('creado_por'))
 ON CONFLICT (sucursal_id, cliente_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -65,18 +67,18 @@ SELECT count(*) FROM pedidos WHERE cliente_id = @cliente_id;
 -- name: ObtenerPedidoCliente :one
 SELECT id, creado_en, direccion_entrega, notas FROM pedidos WHERE id = @id AND cliente_id = @cliente_id;
 
--- Subpedidos de varios pedidos, con su distribuidora y cuántos productos llevan.
+-- Subpedidos de varios pedidos, con su vendedor (la sucursal) y cuántos productos llevan.
 -- name: SubpedidosDePedidos :many
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.actualizado_en,
        pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
-       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
-       pr.whatsapp AS proveedor_whatsapp, pr.visibilidad_precios,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.ciudad AS proveedor_ciudad,
+       su.whatsapp AS proveedor_whatsapp, su.visibilidad_precios,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
        (SELECT coalesce(sum(d.cantidad), 0) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id)::bigint AS unidades
 FROM pedidos_proveedor pp
-JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE pp.pedido_id = ANY(@pedido_ids::bigint[])
-ORDER BY pp.pedido_id, pr.nombre, pp.id;
+ORDER BY pp.pedido_id, su.nombre, pp.id;
 
 -- name: DetallesDeSubpedidos :many
 SELECT id, pedido_proveedor_id, producto_id, sku, nombre, unidad_venta, cantidad,
@@ -97,7 +99,7 @@ ORDER BY e.pedido_proveedor_id, e.creado_en, e.id;
 -- ---------------------------------------------------------------------------
 
 -- name: SubpedidoParaCambio :one
-SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.estado, p.cliente_id
+SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.sucursal_id, pp.estado, p.cliente_id
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 WHERE pp.id = @id
@@ -136,7 +138,7 @@ WHERE pedido_proveedor_id = @pedido_proveedor_id AND precio_acordado IS NULL AND
 
 -- name: ListarBandeja :many
 SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pp.actualizado_en,
-       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre,
+       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.ciudad AS cliente_ciudad,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
        (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
@@ -147,7 +149,9 @@ FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pp.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('estado')::estado_pedido IS NULL OR pp.estado = sqlc.narg('estado'))
   AND (sqlc.narg('busqueda')::text IS NULL OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%')
 ORDER BY pp.creado_en DESC, pp.id DESC
@@ -159,6 +163,7 @@ FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pp.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('estado')::estado_pedido IS NULL OR pp.estado = sqlc.narg('estado'))
   AND (sqlc.narg('busqueda')::text IS NULL OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%');
 
@@ -167,13 +172,14 @@ WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg(
 SELECT pp.estado, count(*) AS cantidad
 FROM pedidos_proveedor pp
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pp.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
 GROUP BY pp.estado;
 
 -- name: ObtenerSubpedidoPanel :one
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.creado_en, pp.actualizado_en,
        pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
        p.direccion_entrega, p.notas,
-       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre,
+       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.nit AS cliente_nit, c.ciudad AS cliente_ciudad,
        c.telefono AS cliente_telefono, c.email AS cliente_email,
        o.id AS operador_id, o.nombre AS operador_nombre
@@ -181,6 +187,7 @@ FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 LEFT JOIN usuarios o ON o.id = pp.operador_id
 WHERE pp.id = @id
   AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'));

@@ -253,7 +253,7 @@ SELECT pr.id, pr.nombre, pr.slug, pr.nit, pr.ciudad, pr.direccion, pr.whatsapp, 
        (SELECT count(*) FROM productos p WHERE p.proveedor_id = pr.id AND p.activo AND p.bloqueado_en IS NULL) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.proveedor_id = pr.id) AS pedidos,
        (SELECT count(*) FROM usuarios us WHERE us.proveedor_id = pr.id AND us.activo) AS usuarios,
-       (SELECT count(*) FROM proveedor_clientes pc WHERE pc.proveedor_id = pr.id) AS clientes
+       (SELECT count(DISTINCT pc.cliente_id) FROM proveedor_clientes pc WHERE pc.proveedor_id = pr.id) AS clientes
 FROM proveedores pr
 LEFT JOIN usuarios u ON u.id = pr.suspendido_por
 WHERE pr.id = $1

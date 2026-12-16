@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
 import { llamar } from '@/lib/api/errores'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type EstadoPedido = components['schemas']['EstadoPedido']
 export type FilaBandeja = components['schemas']['FilaBandeja']
@@ -10,12 +11,16 @@ export type SubpedidoPanel = components['schemas']['SubpedidoPanel']
 export const POR_PAGINA = 50
 
 export function useBandeja(f: { estado?: EstadoPedido; q?: string; pagina?: number }) {
+  // La sucursal elegida en el selector del panel filtra la bandeja.
+  const { parametro: sucursal } = useSucursalActual()
   return useQuery({
-    queryKey: ['pedidos', f],
+    queryKey: ['pedidos', f, sucursal],
     queryFn: () =>
       llamar(
         api.GET('/pedidos', {
-          params: { query: { estado: f.estado, q: f.q || undefined, pagina: f.pagina, por_pagina: POR_PAGINA } },
+          params: {
+            query: { estado: f.estado, q: f.q || undefined, pagina: f.pagina, por_pagina: POR_PAGINA, sucursal },
+          },
         }),
       ),
     placeholderData: keepPreviousData,

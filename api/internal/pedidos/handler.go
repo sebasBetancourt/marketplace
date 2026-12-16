@@ -242,7 +242,7 @@ type bandejaResponse struct {
 func (h *Handler) bandeja(w http.ResponseWriter, r *http.Request) {
 	s, _ := auth.SesionDe(r.Context())
 	q := r.URL.Query()
-	f := Filtro{Busqueda: q.Get("q")}
+	f := Filtro{Busqueda: q.Get("q"), SucursalID: sucursalDeConsulta(r)}
 	if v := q.Get("estado"); v != "" {
 		e := db.EstadoPedido(v)
 		if !e.Valid() {
@@ -329,4 +329,12 @@ func (h *Handler) editarPrecios(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.obtenerPanel(w, r)
+}
+
+// sucursalDeConsulta lee ?sucursal= (la elegida en el selector del panel).
+func sucursalDeConsulta(r *http.Request) *int64 {
+	if v, err := strconv.ParseInt(r.URL.Query().Get("sucursal"), 10, 64); err == nil && v > 0 {
+		return &v
+	}
+	return nil
 }

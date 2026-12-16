@@ -235,7 +235,10 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    sincronización entre la principal y "Mi distribuidora" sigue hasta el paso 5, porque carrito y pedidos todavía
    leen el nombre de la cuenta. También se cerró una fuga: un miembro del equipo con `productos:ver` veía productos
    de otras cuentas.
-5. **Carrito, pedidos y clientes** por sucursal.
+5. ✅ **Carrito, pedidos y clientes** por sucursal. El pedido se divide en un subpedido por sucursal; "Mis clientes",
+   la bandeja y la ficha del cliente respetan las sucursales del usuario. Los datos de contacto del cliente en un
+   pedido solo los ve quien tiene el módulo Clientes (Ley 1581). La sincronización de la principal con "Mi
+   distribuidora" se queda: ahí se editan los datos de la cuenta y de su sucursal principal.
 6. **Bonos** por sucursal (reglas, billetera, reporte, vencimiento).
 7. **Perfiles y permisos de usuarios** en el panel; menú y botones según permisos.
 8. **Docs**: `contabilidad.md` (fase 1 ✅), `bonos.md` (billetera por sucursal), `AGENTS.md` (modelo de datos con

@@ -33,6 +33,7 @@ INSERT INTO carrito_items (cliente_id, producto_id, cantidad)
 SELECT $1, p.id, $2
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 WHERE p.id = $3 AND p.activo AND p.bloqueado_en IS NULL
 ON CONFLICT (cliente_id, producto_id) DO UPDATE SET cantidad = EXCLUDED.cantidad
 `
@@ -56,16 +57,17 @@ const listarCarrito = `-- name: ListarCarrito :many
 
 SELECT ci.producto_id, ci.cantidad,
        p.slug, p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct,
-       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
-       pr.visibilidad_precios,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.ciudad AS proveedor_ciudad,
+       su.visibilidad_precios,
        c.slug AS categoria_slug, c.nombre AS categoria_nombre,
-       (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado')::boolean AS disponible
+       (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado' AND su.activa)::boolean AS disponible
 FROM carrito_items ci
 JOIN productos p ON p.id = ci.producto_id
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id AND c.activa
 WHERE ci.cliente_id = $1
-ORDER BY pr.nombre, pr.id, ci.agregado_en, ci.producto_id
+ORDER BY su.nombre, su.id, ci.agregado_en, ci.producto_id
 `
 
 type ListarCarritoRow struct {
@@ -89,8 +91,9 @@ type ListarCarritoRow struct {
 
 // Carrito de una ferretería con sesión. Siempre filtra por el cliente de la
 // sesión. Solo se agregan productos visibles en la tienda; si después dejan de
-// estarlo (desactivado, bloqueado o distribuidora suspendida), siguen en el
-// carrito marcados como no disponibles para que la ferretería los vea y los quite.
+// estarlo (desactivado, bloqueado, sucursal desactivada o cuenta suspendida),
+// siguen en el carrito marcados como no disponibles para que la ferretería los
+// vea y los quite. El vendedor es la sucursal.
 func (q *Queries) ListarCarrito(ctx context.Context, clienteID int64) ([]ListarCarritoRow, error) {
 	rows, err := q.db.Query(ctx, listarCarrito, clienteID)
 	if err != nil {
@@ -171,6 +174,7 @@ INSERT INTO carrito_items (cliente_id, producto_id, cantidad)
 SELECT $1, p.id, $2
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id AND pr.estado = 'verificado'
+JOIN sucursales su ON su.id = p.sucursal_id AND su.activa
 WHERE p.id = $3 AND p.activo AND p.bloqueado_en IS NULL
 ON CONFLICT (cliente_id, producto_id)
 DO UPDATE SET cantidad = LEAST(carrito_items.cantidad + EXCLUDED.cantidad, $4::integer)

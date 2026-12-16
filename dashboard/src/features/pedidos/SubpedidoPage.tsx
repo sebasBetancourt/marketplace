@@ -8,6 +8,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { AreaTexto } from '@/components/ui/AreaTexto'
 import { Boton } from '@/components/ui/Boton'
 import { useUsuario } from '@/features/auth/contexto'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import { porcentaje } from '@/features/bonos/textos'
 import {
   useCambiarEstado,
@@ -88,6 +89,7 @@ function Detalle({
   setAviso: (a: string | null) => void
 }) {
   const usuario = useUsuario()
+  const { sucursales } = useSucursalActual()
   const editarPrecios = useEditarPrecios(sub.id)
   // Precios acordados como texto (solo dígitos) mientras se editan.
   const inicial = Object.fromEntries(sub.items.map((i) => [i.id, i.precio_acordado?.toString() ?? '']))
@@ -301,24 +303,27 @@ function Detalle({
             {sub.cliente.nit && <p className="text-zinc-600">NIT {sub.cliente.nit}</p>}
             <p className="text-zinc-600">{sub.cliente.ciudad}</p>
             {sub.cliente.email && <p className="truncate text-zinc-600">{sub.cliente.email}</p>}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <a
-                href={`https://wa.me/${sub.cliente.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(
-                  `Hola, te escribo de ${sub.proveedor.nombre} por tu pedido #${sub.pedido_id} en S.T.A.R.`,
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 font-medium shadow-xs hover:bg-zinc-50"
-              >
-                <MessageCircle className="size-4" aria-hidden="true" /> WhatsApp
-              </a>
-              <a
-                href={`tel:${sub.cliente.telefono}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 font-medium shadow-xs hover:bg-zinc-50"
-              >
-                <Phone className="size-4" aria-hidden="true" /> {sub.cliente.telefono}
-              </a>
-            </div>
+            {/* Sin el módulo Clientes la API no manda el contacto (Ley 1581). */}
+            {sub.cliente.telefono && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={`https://wa.me/${sub.cliente.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(
+                    `Hola, te escribo de ${sub.sucursal.nombre} por tu pedido #${sub.pedido_id} en S.T.A.R.`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 font-medium shadow-xs hover:bg-zinc-50"
+                >
+                  <MessageCircle className="size-4" aria-hidden="true" /> WhatsApp
+                </a>
+                <a
+                  href={`tel:${sub.cliente.telefono}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 font-medium shadow-xs hover:bg-zinc-50"
+                >
+                  <Phone className="size-4" aria-hidden="true" /> {sub.cliente.telefono}
+                </a>
+              </div>
+            )}
           </Tarjeta>
           <Tarjeta className="p-4 text-sm">
             <h2 className="mb-2 font-semibold">Entrega</h2>
@@ -328,6 +333,7 @@ function Detalle({
               <div>Recibido el {formatoFechaHora(sub.creado_en)}</div>
               {sub.operador && <div>Lo gestiona {sub.operador.nombre}</div>}
               {usuario.proveedor_id === null && <div>Distribuidora: {sub.proveedor.nombre}</div>}
+              {sucursales.length > 1 && <div>Sucursal: {sub.sucursal.nombre}</div>}
             </dl>
           </Tarjeta>
         </div>

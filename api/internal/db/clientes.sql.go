@@ -65,23 +65,36 @@ func (q *Queries) BuscarClienteExistente(ctx context.Context, arg BuscarClienteE
 const contarClientes = `-- name: ContarClientes :one
 SELECT count(*)
 FROM clientes c
-LEFT JOIN proveedor_clientes pc ON pc.cliente_id = c.id AND pc.proveedor_id = $1
-WHERE ($1::bigint IS NULL OR pc.proveedor_id IS NOT NULL)
-  AND ($2::origen_cliente IS NULL OR pc.origen = $2)
-  AND ($3::text IS NULL
-       OR c.razon_social ILIKE '%' || $3 || '%'
-       OR c.nit ILIKE '%' || $3 || '%'
-       OR c.ciudad ILIKE '%' || $3 || '%')
+LEFT JOIN LATERAL (
+    -- El primer vínculo con las sucursales visibles (con el origen pedido, si se filtra).
+    SELECT pc.origen, pc.creado_en FROM proveedor_clientes pc
+    WHERE pc.cliente_id = c.id AND pc.proveedor_id = $1
+      AND ($2::bigint[] IS NULL OR pc.sucursal_id = ANY($2::bigint[]))
+      AND ($3::origen_cliente IS NULL OR pc.origen = $3)
+    ORDER BY pc.creado_en LIMIT 1
+) pc ON true
+WHERE ($1::bigint IS NULL OR pc.creado_en IS NOT NULL)
+  AND ($3::origen_cliente IS NULL OR pc.origen IS NOT NULL)
+  AND ($4::text IS NULL
+       OR c.razon_social ILIKE '%' || $4 || '%'
+       OR c.nit ILIKE '%' || $4 || '%'
+       OR c.ciudad ILIKE '%' || $4 || '%')
 `
 
 type ContarClientesParams struct {
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 	Origen      NullOrigenCliente
 	Busqueda    pgtype.Text
 }
 
 func (q *Queries) ContarClientes(ctx context.Context, arg ContarClientesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, contarClientes, arg.ProveedorID, arg.Origen, arg.Busqueda)
+	row := q.db.QueryRow(ctx, contarClientes,
+		arg.ProveedorID,
+		arg.SucursalIds,
+		arg.Origen,
+		arg.Busqueda,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -130,28 +143,43 @@ func (q *Queries) ExigirCambioPassword(ctx context.Context, id int64) error {
 const listarClientes = `-- name: ListarClientes :many
 
 SELECT c.id, c.razon_social, c.nit, c.ciudad, c.telefono, c.email, c.estado, c.creado_en,
-       pc.origen, pc.creado_en AS vinculado_en,
+       coalesce(pc.origen::text, '')::text AS origen, pc.creado_en AS vinculado_en,
        (SELECT count(*) FROM pedidos_proveedor pp JOIN pedidos p ON p.id = pp.pedido_id
          WHERE p.cliente_id = c.id
-           AND ($1::bigint IS NULL OR pp.proveedor_id = $1)) AS pedidos,
+           AND ($1::bigint IS NULL OR pp.proveedor_id = $1)
+           AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))) AS pedidos,
        (SELECT max(pp.creado_en) FROM pedidos_proveedor pp JOIN pedidos p ON p.id = pp.pedido_id
          WHERE p.cliente_id = c.id
-           AND ($1::bigint IS NULL OR pp.proveedor_id = $1))::timestamptz AS ultimo_pedido_en,
-       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta
+           AND ($1::bigint IS NULL OR pp.proveedor_id = $1)
+           AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[])))::timestamptz AS ultimo_pedido_en,
+       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta,
+       -- Sucursales (visibles) donde es cliente.
+       (SELECT coalesce(array_agg(su.nombre ORDER BY su.nombre), '{}') FROM proveedor_clientes pc2
+        JOIN sucursales su ON su.id = pc2.sucursal_id
+        WHERE pc2.cliente_id = c.id AND pc2.proveedor_id = $1
+          AND ($2::bigint[] IS NULL OR pc2.sucursal_id = ANY($2::bigint[])))::text[] AS sucursales
 FROM clientes c
-LEFT JOIN proveedor_clientes pc ON pc.cliente_id = c.id AND pc.proveedor_id = $1
-WHERE ($1::bigint IS NULL OR pc.proveedor_id IS NOT NULL)
-  AND ($2::origen_cliente IS NULL OR pc.origen = $2)
-  AND ($3::text IS NULL
-       OR c.razon_social ILIKE '%' || $3 || '%'
-       OR c.nit ILIKE '%' || $3 || '%'
-       OR c.ciudad ILIKE '%' || $3 || '%')
+LEFT JOIN LATERAL (
+    -- El primer vínculo con las sucursales visibles (con el origen pedido, si se filtra).
+    SELECT pc.origen, pc.creado_en FROM proveedor_clientes pc
+    WHERE pc.cliente_id = c.id AND pc.proveedor_id = $1
+      AND ($2::bigint[] IS NULL OR pc.sucursal_id = ANY($2::bigint[]))
+      AND ($3::origen_cliente IS NULL OR pc.origen = $3)
+    ORDER BY pc.creado_en LIMIT 1
+) pc ON true
+WHERE ($1::bigint IS NULL OR pc.creado_en IS NOT NULL)
+  AND ($3::origen_cliente IS NULL OR pc.origen IS NOT NULL)
+  AND ($4::text IS NULL
+       OR c.razon_social ILIKE '%' || $4 || '%'
+       OR c.nit ILIKE '%' || $4 || '%'
+       OR c.ciudad ILIKE '%' || $4 || '%')
 ORDER BY ultimo_pedido_en DESC NULLS LAST, c.razon_social, c.id
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListarClientesParams struct {
 	ProveedorID    pgtype.Int8
+	SucursalIds    []int64
 	Origen         NullOrigenCliente
 	Busqueda       pgtype.Text
 	Desplazamiento int32
@@ -167,22 +195,24 @@ type ListarClientesRow struct {
 	Email          pgtype.Text
 	Estado         EstadoCliente
 	CreadoEn       pgtype.Timestamptz
-	Origen         NullOrigenCliente
+	Origen         string
 	VinculadoEn    pgtype.Timestamptz
 	Pedidos        int64
 	UltimoPedidoEn pgtype.Timestamptz
 	TieneCuenta    bool
+	Sucursales     []string
 }
 
 // ---------------------------------------------------------------------------
 // "Mis clientes" (dashboard)
-// Con proveedor_id: solo las ferreterías vinculadas a esa distribuidora (le
-// pidieron o ella las registró) y solo sus pedidos con ella.
+// Con proveedor_id: solo las ferreterías vinculadas a sus sucursales visibles
+// (les pidieron o las registraron) y solo sus pedidos con ellas.
 // Sin proveedor_id (superadmin): todas, con todos sus pedidos.
 // ---------------------------------------------------------------------------
 func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) ([]ListarClientesRow, error) {
 	rows, err := q.db.Query(ctx, listarClientes,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.Origen,
 		arg.Busqueda,
 		arg.Desplazamiento,
@@ -209,6 +239,7 @@ func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) 
 			&i.Pedidos,
 			&i.UltimoPedidoEn,
 			&i.TieneCuenta,
+			&i.Sucursales,
 		); err != nil {
 			return nil, err
 		}
@@ -222,16 +253,26 @@ func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) 
 
 const obtenerClientePanel = `-- name: ObtenerClientePanel :one
 SELECT c.id, c.razon_social, c.nit, c.ciudad, c.direccion, c.telefono, c.email, c.estado, c.creado_en,
-       c.acepta_datos_en, pc.origen, pc.creado_en AS vinculado_en,
-       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta
+       c.acepta_datos_en, coalesce(pc.origen::text, '')::text AS origen, pc.creado_en AS vinculado_en,
+       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta,
+       (SELECT coalesce(array_agg(su.nombre ORDER BY su.nombre), '{}') FROM proveedor_clientes pc2
+        JOIN sucursales su ON su.id = pc2.sucursal_id
+        WHERE pc2.cliente_id = c.id AND pc2.proveedor_id = $1
+          AND ($2::bigint[] IS NULL OR pc2.sucursal_id = ANY($2::bigint[])))::text[] AS sucursales
 FROM clientes c
-LEFT JOIN proveedor_clientes pc ON pc.cliente_id = c.id AND pc.proveedor_id = $1
-WHERE c.id = $2
-  AND ($1::bigint IS NULL OR pc.proveedor_id IS NOT NULL)
+LEFT JOIN LATERAL (
+    SELECT pc.origen, pc.creado_en FROM proveedor_clientes pc
+    WHERE pc.cliente_id = c.id AND pc.proveedor_id = $1
+      AND ($2::bigint[] IS NULL OR pc.sucursal_id = ANY($2::bigint[]))
+    ORDER BY pc.creado_en LIMIT 1
+) pc ON true
+WHERE c.id = $3
+  AND ($1::bigint IS NULL OR pc.creado_en IS NOT NULL)
 `
 
 type ObtenerClientePanelParams struct {
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 	ID          int64
 }
 
@@ -246,13 +287,14 @@ type ObtenerClientePanelRow struct {
 	Estado        EstadoCliente
 	CreadoEn      pgtype.Timestamptz
 	AceptaDatosEn pgtype.Timestamptz
-	Origen        NullOrigenCliente
+	Origen        string
 	VinculadoEn   pgtype.Timestamptz
 	TieneCuenta   bool
+	Sucursales    []string
 }
 
 func (q *Queries) ObtenerClientePanel(ctx context.Context, arg ObtenerClientePanelParams) (ObtenerClientePanelRow, error) {
-	row := q.db.QueryRow(ctx, obtenerClientePanel, arg.ProveedorID, arg.ID)
+	row := q.db.QueryRow(ctx, obtenerClientePanel, arg.ProveedorID, arg.SucursalIds, arg.ID)
 	var i ObtenerClientePanelRow
 	err := row.Scan(
 		&i.ID,
@@ -268,20 +310,23 @@ func (q *Queries) ObtenerClientePanel(ctx context.Context, arg ObtenerClientePan
 		&i.Origen,
 		&i.VinculadoEn,
 		&i.TieneCuenta,
+		&i.Sucursales,
 	)
 	return i, err
 }
 
 const subpedidosDeCliente = `-- name: SubpedidosDeCliente :many
-SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pr.nombre AS proveedor_nombre,
+SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pr.nombre AS proveedor_nombre, su.nombre AS sucursal_nombre,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
        (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
           FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id)::bigint AS total_sin_iva
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE p.cliente_id = $1
   AND ($2::bigint IS NULL OR pp.proveedor_id = $2)
+  AND ($3::bigint[] IS NULL OR pp.sucursal_id = ANY($3::bigint[]))
 ORDER BY pp.creado_en DESC, pp.id DESC
 LIMIT 50
 `
@@ -289,6 +334,7 @@ LIMIT 50
 type SubpedidosDeClienteParams struct {
 	ClienteID   int64
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 }
 
 type SubpedidosDeClienteRow struct {
@@ -297,12 +343,13 @@ type SubpedidosDeClienteRow struct {
 	Estado          EstadoPedido
 	CreadoEn        pgtype.Timestamptz
 	ProveedorNombre string
+	SucursalNombre  string
 	Productos       int64
 	TotalSinIva     int64
 }
 
 func (q *Queries) SubpedidosDeCliente(ctx context.Context, arg SubpedidosDeClienteParams) ([]SubpedidosDeClienteRow, error) {
-	rows, err := q.db.Query(ctx, subpedidosDeCliente, arg.ClienteID, arg.ProveedorID)
+	rows, err := q.db.Query(ctx, subpedidosDeCliente, arg.ClienteID, arg.ProveedorID, arg.SucursalIds)
 	if err != nil {
 		return nil, err
 	}
@@ -316,6 +363,7 @@ func (q *Queries) SubpedidosDeCliente(ctx context.Context, arg SubpedidosDeClien
 			&i.Estado,
 			&i.CreadoEn,
 			&i.ProveedorNombre,
+			&i.SucursalNombre,
 			&i.Productos,
 			&i.TotalSinIva,
 		); err != nil {

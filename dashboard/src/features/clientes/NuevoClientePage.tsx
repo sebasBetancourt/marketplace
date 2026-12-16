@@ -7,6 +7,8 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
 import { useCrearCliente } from '@/features/clientes/api'
+import { CampoSucursal } from '@/features/sucursales/CampoSucursal'
+import { sucursalPorDefecto, useSucursalActual } from '@/features/sucursales/contexto'
 import { CamposCliente } from '@/features/clientes/CamposCliente'
 import { clienteVacio, type ErroresCliente, type ValoresCliente } from '@/features/clientes/valores'
 import { esErrorApi } from '@/lib/api/errores'
@@ -22,6 +24,8 @@ export function NuevoClientePage() {
   const [conCuenta, setConCuenta] = useState(false)
   const [cuenta, setCuenta] = useState<ValoresCuenta>(cuentaVacia)
   const [autorizado, setAutorizado] = useState(false)
+  const sucursal = useSucursalActual()
+  const [sucursalId, setSucursalId] = useState<number | undefined>(undefined)
   const [errores, setErrores] = useState<ErroresCliente & { autorizado?: string; general?: string }>({})
   const [erroresCuenta, setErroresCuenta] = useState<Partial<Record<'nombre' | 'email' | 'celular' | 'password', string>>>({})
 
@@ -38,6 +42,7 @@ export function NuevoClientePage() {
       {
         ...v,
         autorizado,
+        sucursal_id: sucursalId ?? sucursalPorDefecto(sucursal),
         cuenta: conCuenta
           ? {
               nombre: cuenta.nombre,
@@ -91,6 +96,16 @@ export function NuevoClientePage() {
           </p>
           <CamposCliente valores={v} errores={errores} cambiar={cambiar} />
         </Tarjeta>
+
+        {sucursal.sucursales.length > 1 && (
+          <Tarjeta className="p-5">
+            <CampoSucursal
+              valor={sucursalId ?? sucursalPorDefecto(sucursal)}
+              onCambiar={setSucursalId}
+              ayuda="La ferretería queda en Mis clientes de esta sucursal."
+            />
+          </Tarjeta>
+        )}
 
         <Tarjeta className="p-5">
           <label className="flex items-start gap-2 text-sm">

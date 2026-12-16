@@ -49,7 +49,7 @@ type paginaResponse struct {
 func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 	s, _ := auth.SesionDe(r.Context())
 	q := r.URL.Query()
-	f := Filtro{Busqueda: q.Get("q")}
+	f := Filtro{Busqueda: q.Get("q"), SucursalID: sucursalDeConsulta(r)}
 	if v := q.Get("origen"); v != "" {
 		o := db.OrigenCliente(v)
 		if !o.Valid() {
@@ -98,7 +98,8 @@ func (d datosRequest) datos() Datos {
 
 type crearRequest struct {
 	datosRequest
-	Autorizado bool `json:"autorizado"`
+	Autorizado bool   `json:"autorizado"`
+	SucursalID *int64 `json:"sucursal_id"`
 	Cuenta     *struct {
 		Nombre           string `json:"nombre"`
 		Email            string `json:"email"`
@@ -114,7 +115,7 @@ func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
 		return
 	}
-	in := Nuevo{Datos: req.datos(), Autorizado: req.Autorizado}
+	in := Nuevo{Datos: req.datos(), Autorizado: req.Autorizado, SucursalID: req.SucursalID}
 	if req.Cuenta != nil {
 		in.Cuenta = &Cuenta{
 			Nombre: req.Cuenta.Nombre, Email: req.Cuenta.Email, Celular: req.Cuenta.Celular,
@@ -167,4 +168,12 @@ func entero(v string, defecto, minimo, maximo int32) int32 {
 		return defecto
 	}
 	return min(max(int32(n), minimo), maximo)
+}
+
+// sucursalDeConsulta lee ?sucursal= (la elegida en el selector del panel).
+func sucursalDeConsulta(r *http.Request) *int64 {
+	if v, err := strconv.ParseInt(r.URL.Query().Get("sucursal"), 10, 64); err == nil && v > 0 {
+		return &v
+	}
+	return nil
 }

@@ -74,16 +74,18 @@ func (q *Queries) CambiarEstadoSubpedido(ctx context.Context, arg CambiarEstadoS
 const carritoParaPedido = `-- name: CarritoParaPedido :many
 
 
-SELECT ci.producto_id, ci.cantidad, p.proveedor_id, pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre,
-       pr.visibilidad_precios, p.sku, p.nombre, p.unidad_venta,
+SELECT ci.producto_id, ci.cantidad, p.proveedor_id, p.sucursal_id,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.visibilidad_precios,
+       p.sku, p.nombre, p.unidad_venta,
        p.precio, p.iva_pct, p.categoria_id, c.padre_id AS categoria_padre_id,
-       (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado')::boolean AS disponible
+       (p.activo AND p.bloqueado_en IS NULL AND pr.estado = 'verificado' AND su.activa)::boolean AS disponible
 FROM carrito_items ci
 JOIN productos p ON p.id = ci.producto_id
 JOIN proveedores pr ON pr.id = p.proveedor_id
+JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE ci.cliente_id = $1
-ORDER BY p.proveedor_id, ci.agregado_en, ci.producto_id
+ORDER BY p.sucursal_id, ci.agregado_en, ci.producto_id
 FOR UPDATE OF ci
 `
 
@@ -91,6 +93,7 @@ type CarritoParaPedidoRow struct {
 	ProductoID         int64
 	Cantidad           int32
 	ProveedorID        int64
+	SucursalID         int64
 	ProveedorSlug      string
 	ProveedorNombre    string
 	VisibilidadPrecios VisibilidadPrecios
@@ -104,10 +107,10 @@ type CarritoParaPedidoRow struct {
 	Disponible         bool
 }
 
-// Pedidos. Un pedido de la ferretería se divide en un subpedido por
-// distribuidora (pedidos_proveedor) y el estado vive en el subpedido.
-// La ferretería solo ve lo suyo (cliente_id de la sesión) y cada distribuidora
-// solo sus subpedidos (proveedor_id de la sesión).
+// Pedidos. Un pedido de la ferretería se divide en un subpedido por sucursal
+// (pedidos_proveedor) y el estado vive en el subpedido. La ferretería solo ve
+// lo suyo (cliente_id de la sesión) y cada cuenta solo sus subpedidos
+// (proveedor_id de la sesión), y dentro de ella las sucursales del usuario.
 // ---------------------------------------------------------------------------
 // Enviar el pedido (desde el carrito)
 // ---------------------------------------------------------------------------
@@ -125,6 +128,7 @@ func (q *Queries) CarritoParaPedido(ctx context.Context, clienteID int64) ([]Car
 			&i.ProductoID,
 			&i.Cantidad,
 			&i.ProveedorID,
+			&i.SucursalID,
 			&i.ProveedorSlug,
 			&i.ProveedorNombre,
 			&i.VisibilidadPrecios,
@@ -153,18 +157,25 @@ FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 WHERE ($1::bigint IS NULL OR pp.proveedor_id = $1)
-  AND ($2::estado_pedido IS NULL OR pp.estado = $2)
-  AND ($3::text IS NULL OR c.razon_social ILIKE '%' || $3 || '%')
+  AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))
+  AND ($3::estado_pedido IS NULL OR pp.estado = $3)
+  AND ($4::text IS NULL OR c.razon_social ILIKE '%' || $4 || '%')
 `
 
 type ContarBandejaParams struct {
 	ProveedorID pgtype.Int8
+	SucursalIds []int64
 	Estado      NullEstadoPedido
 	Busqueda    pgtype.Text
 }
 
 func (q *Queries) ContarBandeja(ctx context.Context, arg ContarBandejaParams) (int64, error) {
-	row := q.db.QueryRow(ctx, contarBandeja, arg.ProveedorID, arg.Estado, arg.Busqueda)
+	row := q.db.QueryRow(ctx, contarBandeja,
+		arg.ProveedorID,
+		arg.SucursalIds,
+		arg.Estado,
+		arg.Busqueda,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -174,8 +185,14 @@ const contarBandejaPorEstado = `-- name: ContarBandejaPorEstado :many
 SELECT pp.estado, count(*) AS cantidad
 FROM pedidos_proveedor pp
 WHERE ($1::bigint IS NULL OR pp.proveedor_id = $1)
+  AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))
 GROUP BY pp.estado
 `
+
+type ContarBandejaPorEstadoParams struct {
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+}
 
 type ContarBandejaPorEstadoRow struct {
 	Estado   EstadoPedido
@@ -183,8 +200,8 @@ type ContarBandejaPorEstadoRow struct {
 }
 
 // Para los números de las pestañas.
-func (q *Queries) ContarBandejaPorEstado(ctx context.Context, proveedorID pgtype.Int8) ([]ContarBandejaPorEstadoRow, error) {
-	rows, err := q.db.Query(ctx, contarBandejaPorEstado, proveedorID)
+func (q *Queries) ContarBandejaPorEstado(ctx context.Context, arg ContarBandejaPorEstadoParams) ([]ContarBandejaPorEstadoRow, error) {
+	rows, err := q.db.Query(ctx, contarBandejaPorEstado, arg.ProveedorID, arg.SucursalIds)
 	if err != nil {
 		return nil, err
 	}
@@ -290,16 +307,17 @@ func (q *Queries) CrearPedido(ctx context.Context, arg CrearPedidoParams) (int64
 
 const crearSubpedido = `-- name: CrearSubpedido :one
 INSERT INTO pedidos_proveedor (pedido_id, proveedor_id, sucursal_id)
-VALUES ($1, $2, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $2 AND s.es_principal)) RETURNING id
+VALUES ($1, $2, $3) RETURNING id
 `
 
 type CrearSubpedidoParams struct {
 	PedidoID    int64
 	ProveedorID int64
+	SucursalID  int64
 }
 
 func (q *Queries) CrearSubpedido(ctx context.Context, arg CrearSubpedidoParams) (int64, error) {
-	row := q.db.QueryRow(ctx, crearSubpedido, arg.PedidoID, arg.ProveedorID)
+	row := q.db.QueryRow(ctx, crearSubpedido, arg.PedidoID, arg.ProveedorID, arg.SucursalID)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -491,7 +509,7 @@ func (q *Queries) FijarPreciosAlConfirmar(ctx context.Context, pedidoProveedorID
 const listarBandeja = `-- name: ListarBandeja :many
 
 SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pp.actualizado_en,
-       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre,
+       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.ciudad AS cliente_ciudad,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
        (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
@@ -502,15 +520,18 @@ FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE ($1::bigint IS NULL OR pp.proveedor_id = $1)
-  AND ($2::estado_pedido IS NULL OR pp.estado = $2)
-  AND ($3::text IS NULL OR c.razon_social ILIKE '%' || $3 || '%')
+  AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))
+  AND ($3::estado_pedido IS NULL OR pp.estado = $3)
+  AND ($4::text IS NULL OR c.razon_social ILIKE '%' || $4 || '%')
 ORDER BY pp.creado_en DESC, pp.id DESC
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListarBandejaParams struct {
 	ProveedorID    pgtype.Int8
+	SucursalIds    []int64
 	Estado         NullEstadoPedido
 	Busqueda       pgtype.Text
 	Desplazamiento int32
@@ -525,6 +546,8 @@ type ListarBandejaRow struct {
 	ActualizadoEn      pgtype.Timestamptz
 	ProveedorID        int64
 	ProveedorNombre    string
+	SucursalID         int64
+	SucursalNombre     string
 	ClienteID          int64
 	ClienteRazonSocial string
 	ClienteCiudad      string
@@ -539,6 +562,7 @@ type ListarBandejaRow struct {
 func (q *Queries) ListarBandeja(ctx context.Context, arg ListarBandejaParams) ([]ListarBandejaRow, error) {
 	rows, err := q.db.Query(ctx, listarBandeja,
 		arg.ProveedorID,
+		arg.SucursalIds,
 		arg.Estado,
 		arg.Busqueda,
 		arg.Desplazamiento,
@@ -559,6 +583,8 @@ func (q *Queries) ListarBandeja(ctx context.Context, arg ListarBandejaParams) ([
 			&i.ActualizadoEn,
 			&i.ProveedorID,
 			&i.ProveedorNombre,
+			&i.SucursalID,
+			&i.SucursalNombre,
 			&i.ClienteID,
 			&i.ClienteRazonSocial,
 			&i.ClienteCiudad,
@@ -650,7 +676,7 @@ const obtenerSubpedidoPanel = `-- name: ObtenerSubpedidoPanel :one
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.creado_en, pp.actualizado_en,
        pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
        p.direccion_entrega, p.notas,
-       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre,
+       pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.nit AS cliente_nit, c.ciudad AS cliente_ciudad,
        c.telefono AS cliente_telefono, c.email AS cliente_email,
        o.id AS operador_id, o.nombre AS operador_nombre
@@ -658,6 +684,7 @@ FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 LEFT JOIN usuarios o ON o.id = pp.operador_id
 WHERE pp.id = $1
   AND ($2::bigint IS NULL OR pp.proveedor_id = $2)
@@ -682,6 +709,8 @@ type ObtenerSubpedidoPanelRow struct {
 	Notas              pgtype.Text
 	ProveedorID        int64
 	ProveedorNombre    string
+	SucursalID         int64
+	SucursalNombre     string
 	ClienteID          int64
 	ClienteRazonSocial string
 	ClienteNit         pgtype.Text
@@ -709,6 +738,8 @@ func (q *Queries) ObtenerSubpedidoPanel(ctx context.Context, arg ObtenerSubpedid
 		&i.Notas,
 		&i.ProveedorID,
 		&i.ProveedorNombre,
+		&i.SucursalID,
+		&i.SucursalNombre,
 		&i.ClienteID,
 		&i.ClienteRazonSocial,
 		&i.ClienteNit,
@@ -747,7 +778,7 @@ func (q *Queries) RegistrarEventoPedido(ctx context.Context, arg RegistrarEvento
 
 const subpedidoParaCambio = `-- name: SubpedidoParaCambio :one
 
-SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.estado, p.cliente_id
+SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.sucursal_id, pp.estado, p.cliente_id
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 WHERE pp.id = $1
@@ -758,6 +789,7 @@ type SubpedidoParaCambioRow struct {
 	ID          int64
 	PedidoID    int64
 	ProveedorID int64
+	SucursalID  int64
 	Estado      EstadoPedido
 	ClienteID   int64
 }
@@ -772,6 +804,7 @@ func (q *Queries) SubpedidoParaCambio(ctx context.Context, id int64) (SubpedidoP
 		&i.ID,
 		&i.PedidoID,
 		&i.ProveedorID,
+		&i.SucursalID,
 		&i.Estado,
 		&i.ClienteID,
 	)
@@ -781,14 +814,14 @@ func (q *Queries) SubpedidoParaCambio(ctx context.Context, id int64) (SubpedidoP
 const subpedidosDePedidos = `-- name: SubpedidosDePedidos :many
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.actualizado_en,
        pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
-       pr.slug AS proveedor_slug, pr.nombre AS proveedor_nombre, pr.ciudad AS proveedor_ciudad,
-       pr.whatsapp AS proveedor_whatsapp, pr.visibilidad_precios,
+       su.slug AS proveedor_slug, su.nombre AS proveedor_nombre, su.ciudad AS proveedor_ciudad,
+       su.whatsapp AS proveedor_whatsapp, su.visibilidad_precios,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
        (SELECT coalesce(sum(d.cantidad), 0) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id)::bigint AS unidades
 FROM pedidos_proveedor pp
-JOIN proveedores pr ON pr.id = pp.proveedor_id
+JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE pp.pedido_id = ANY($1::bigint[])
-ORDER BY pp.pedido_id, pr.nombre, pp.id
+ORDER BY pp.pedido_id, su.nombre, pp.id
 `
 
 type SubpedidosDePedidosRow struct {
@@ -809,7 +842,7 @@ type SubpedidosDePedidosRow struct {
 	Unidades           int64
 }
 
-// Subpedidos de varios pedidos, con su distribuidora y cuántos productos llevan.
+// Subpedidos de varios pedidos, con su vendedor (la sucursal) y cuántos productos llevan.
 func (q *Queries) SubpedidosDePedidos(ctx context.Context, pedidoIds []int64) ([]SubpedidosDePedidosRow, error) {
 	rows, err := q.db.Query(ctx, subpedidosDePedidos, pedidoIds)
 	if err != nil {
@@ -848,21 +881,23 @@ func (q *Queries) SubpedidosDePedidos(ctx context.Context, pedidoIds []int64) ([
 
 const vincularClienteProveedor = `-- name: VincularClienteProveedor :exec
 INSERT INTO proveedor_clientes (proveedor_id, sucursal_id, cliente_id, origen, creado_por)
-VALUES ($1, (SELECT s.id FROM sucursales s WHERE s.proveedor_id = $1 AND s.es_principal), $2, $3, $4)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (sucursal_id, cliente_id) DO NOTHING
 `
 
 type VincularClienteProveedorParams struct {
 	ProveedorID int64
+	SucursalID  int64
 	ClienteID   int64
 	Origen      OrigenCliente
 	CreadoPor   pgtype.Int8
 }
 
-// La ferretería queda en "Mis clientes" de la distribuidora.
+// La ferretería queda en "Mis clientes" de la sucursal.
 func (q *Queries) VincularClienteProveedor(ctx context.Context, arg VincularClienteProveedorParams) error {
 	_, err := q.db.Exec(ctx, vincularClienteProveedor,
 		arg.ProveedorID,
+		arg.SucursalID,
 		arg.ClienteID,
 		arg.Origen,
 		arg.CreadoPor,

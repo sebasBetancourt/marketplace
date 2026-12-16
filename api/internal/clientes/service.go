@@ -19,6 +19,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 )
 
 const (
@@ -64,13 +65,15 @@ type Cliente struct {
 	Pedidos        int64             `json:"pedidos"`
 	UltimoPedidoEn *time.Time        `json:"ultimo_pedido_en"`
 	TieneCuenta    bool              `json:"tiene_cuenta"`
+	Sucursales     []string          `json:"sucursales"` // donde es cliente (las visibles)
 }
 
 type Filtro struct {
-	Busqueda string
-	Origen   *db.OrigenCliente
-	Limite   int32
-	Desde    int32
+	SucursalID *int64 // la elegida en el selector del panel
+	Busqueda   string
+	Origen     *db.OrigenCliente
+	Limite     int32
+	Desde      int32
 }
 
 func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cliente, int64, error) {
@@ -83,18 +86,25 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cl
 		return nil, 0, err
 	}
 	busqueda := pgtype.Text{String: validacion.EscaparLike(texto), Valid: texto != ""}
+	sucursales, err := actor.SucursalesVisibles(f.SucursalID)
+	if err != nil {
+		return []Cliente{}, 0, nil
+	}
 	origen := db.NullOrigenCliente{}
 	// El origen es de la relación con una distribuidora: para el superadmin no aplica.
 	if f.Origen != nil && prov.Valid {
 		origen = db.NullOrigenCliente{OrigenCliente: *f.Origen, Valid: true}
 	}
 	filas, err := s.q.ListarClientes(ctx, db.ListarClientesParams{
-		ProveedorID: prov, Origen: origen, Busqueda: busqueda, Limite: f.Limite, Desplazamiento: f.Desde,
+		ProveedorID: prov, SucursalIds: sucursales, Origen: origen, Busqueda: busqueda,
+		Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
-	total, err := s.q.ContarClientes(ctx, db.ContarClientesParams{ProveedorID: prov, Origen: origen, Busqueda: busqueda})
+	total, err := s.q.ContarClientes(ctx, db.ContarClientesParams{
+		ProveedorID: prov, SucursalIds: sucursales, Origen: origen, Busqueda: busqueda,
+	})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -104,6 +114,7 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cl
 			ID: c.ID, RazonSocial: c.RazonSocial, NIT: ptrTexto(c.Nit), Ciudad: c.Ciudad, Telefono: c.Telefono,
 			Email: ptrTexto(c.Email), Estado: c.Estado, CreadoEn: c.CreadoEn.Time, Origen: ptrOrigen(c.Origen),
 			Pedidos: c.Pedidos, UltimoPedidoEn: ptrFecha(c.UltimoPedidoEn), TieneCuenta: c.TieneCuenta,
+			Sucursales: c.Sucursales,
 		}
 	}
 	return res, total, nil
@@ -115,6 +126,7 @@ type PedidoDeCliente struct {
 	Estado      db.EstadoPedido `json:"estado"`
 	CreadoEn    time.Time       `json:"creado_en"`
 	Proveedor   string          `json:"proveedor"`
+	Sucursal    string          `json:"sucursal"`
 	Productos   int64           `json:"productos"`
 	TotalSinIva int64           `json:"total_sin_iva"`
 }
@@ -133,6 +145,7 @@ type Detalle struct {
 	Origen        *db.OrigenCliente `json:"origen"`
 	VinculadoEn   *time.Time        `json:"vinculado_en"`
 	TieneCuenta   bool              `json:"tiene_cuenta"`
+	Sucursales    []string          `json:"sucursales"`
 	Pedidos       []PedidoDeCliente `json:"pedidos"`
 }
 
@@ -143,14 +156,19 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Det
 	if err != nil {
 		return Detalle{}, err
 	}
-	c, err := s.q.ObtenerClientePanel(ctx, db.ObtenerClientePanelParams{ID: id, ProveedorID: prov})
+	// Visible si es cliente de alguna de las sucursales del usuario.
+	sucursales, err := actor.SucursalesVisibles(nil)
+	if err != nil {
+		return Detalle{}, err
+	}
+	c, err := s.q.ObtenerClientePanel(ctx, db.ObtenerClientePanelParams{ID: id, ProveedorID: prov, SucursalIds: sucursales})
 	if database.NoEncontrado(err) {
 		return Detalle{}, auth.ErrNoEncontrado
 	}
 	if err != nil {
 		return Detalle{}, err
 	}
-	pedidos, err := s.q.SubpedidosDeCliente(ctx, db.SubpedidosDeClienteParams{ClienteID: id, ProveedorID: prov})
+	pedidos, err := s.q.SubpedidosDeCliente(ctx, db.SubpedidosDeClienteParams{ClienteID: id, ProveedorID: prov, SucursalIds: sucursales})
 	if err != nil {
 		return Detalle{}, err
 	}
@@ -158,12 +176,12 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Det
 		ID: c.ID, RazonSocial: c.RazonSocial, NIT: ptrTexto(c.Nit), Ciudad: c.Ciudad, Direccion: c.Direccion,
 		Telefono: c.Telefono, Email: ptrTexto(c.Email), Estado: c.Estado, CreadoEn: c.CreadoEn.Time,
 		AceptaDatosEn: ptrFecha(c.AceptaDatosEn), Origen: ptrOrigen(c.Origen), VinculadoEn: ptrFecha(c.VinculadoEn),
-		TieneCuenta: c.TieneCuenta, Pedidos: make([]PedidoDeCliente, len(pedidos)),
+		TieneCuenta: c.TieneCuenta, Sucursales: c.Sucursales, Pedidos: make([]PedidoDeCliente, len(pedidos)),
 	}
 	for i, p := range pedidos {
 		d.Pedidos[i] = PedidoDeCliente{
 			ID: p.ID, PedidoID: p.PedidoID, Estado: p.Estado, CreadoEn: p.CreadoEn.Time,
-			Proveedor: p.ProveedorNombre, Productos: p.Productos, TotalSinIva: p.TotalSinIva,
+			Proveedor: p.ProveedorNombre, Sucursal: p.SucursalNombre, Productos: p.Productos, TotalSinIva: p.TotalSinIva,
 		}
 	}
 	return d, nil
@@ -222,6 +240,8 @@ type Nuevo struct {
 	// La distribuidora declara que la ferretería la autorizó (Ley 1581).
 	Autorizado bool
 	Cuenta     *Cuenta
+	// Sucursal en cuyo "Mis clientes" queda. Sin ella, la principal.
+	SucursalID *int64
 }
 
 type Resultado struct {
@@ -238,6 +258,10 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, in Nuevo, m auth
 		return Resultado{}, validacion.Nuevo("proveedor", "Solo una distribuidora registra sus propios clientes")
 	}
 	proveedorID := *actor.ProveedorID
+	sucursalID, err := sucursales.Resolver(ctx, s.q, actor, in.SucursalID)
+	if err != nil {
+		return Resultado{}, err
+	}
 	if !in.Autorizado {
 		return Resultado{}, validacion.Nuevo("autorizado", "Confirma que la ferretería te autorizó a registrar sus datos")
 	}
@@ -272,7 +296,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, in Nuevo, m auth
 		}
 
 		if err := q.VincularClienteProveedor(ctx, db.VincularClienteProveedorParams{
-			ProveedorID: proveedorID, ClienteID: clienteID, Origen: db.OrigenClienteManual,
+			ProveedorID: proveedorID, SucursalID: sucursalID, ClienteID: clienteID, Origen: db.OrigenClienteManual,
 			CreadoPor: pgtype.Int8{Int64: actor.UsuarioID, Valid: true},
 		}); err != nil {
 			return err
@@ -373,9 +397,11 @@ func ptrFecha(v pgtype.Timestamptz) *time.Time {
 	return &v.Time
 }
 
-func ptrOrigen(v db.NullOrigenCliente) *db.OrigenCliente {
-	if !v.Valid {
+// ptrOrigen: "" = sin vínculo (el superadmin ve todos los clientes).
+func ptrOrigen(v string) *db.OrigenCliente {
+	if v == "" {
 		return nil
 	}
-	return &v.OrigenCliente
+	o := db.OrigenCliente(v)
+	return &o
 }

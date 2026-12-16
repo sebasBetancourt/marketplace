@@ -1136,6 +1136,7 @@ paths:
       parameters:
         - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoPedido" } }
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social de la ferretería" }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -1312,6 +1313,7 @@ paths:
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social, NIT o ciudad" }
         - { name: origen, in: query, schema: { $ref: "#/components/schemas/OrigenCliente" } }
+        - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -1347,6 +1349,7 @@ paths:
                   required: [autorizado]
                   properties:
                     autorizado: { type: boolean, description: "La ferretería autorizó el registro de sus datos (Ley 1581)" }
+                    sucursal_id: { type: [integer, "null"], format: int64, description: "Sucursal en cuyo Mis clientes queda. Sin ella, la principal" }
                     cuenta:
                       type: object
                       required: [nombre, password_temporal]
@@ -2194,7 +2197,7 @@ components:
 
     FilaBandeja:
       type: object
-      required: [id, pedido_id, estado, creado_en, actualizado_en, proveedor, cliente, productos, total_sin_iva, sin_precio]
+      required: [id, pedido_id, estado, creado_en, actualizado_en, proveedor, sucursal, cliente, productos, total_sin_iva, sin_precio]
       properties:
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -2202,6 +2205,7 @@ components:
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
         proveedor: { $ref: "#/components/schemas/ReferenciaId" }
+        sucursal: { $ref: "#/components/schemas/ReferenciaId" }
         cliente:
           type: object
           required: [id, razon_social, ciudad]
@@ -2245,7 +2249,7 @@ components:
 
     SubpedidoPanel:
       type: object
-      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, operador, cliente, items, eventos, transiciones, precios_editables, bono]
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono]
       properties:
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -2256,11 +2260,13 @@ components:
         direccion_entrega: { type: string }
         notas: { type: [string, "null"] }
         proveedor: { $ref: "#/components/schemas/ReferenciaId" }
+        sucursal: { $ref: "#/components/schemas/ReferenciaId" }
         operador:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/ReferenciaId"
         cliente:
+          description: "Ley 1581: sin el permiso clientes:ver, nit y email vienen en null y telefono vacío."
           type: object
           required: [id, razon_social, nit, ciudad, telefono, email]
           properties:
@@ -2304,7 +2310,7 @@ components:
 
     ClienteFila:
       type: object
-      required: [id, razon_social, nit, ciudad, telefono, email, estado, creado_en, origen, pedidos, ultimo_pedido_en, tiene_cuenta]
+      required: [id, razon_social, nit, ciudad, telefono, email, estado, creado_en, origen, pedidos, ultimo_pedido_en, tiene_cuenta, sucursales]
       properties:
         id: { type: integer, format: int64 }
         razon_social: { type: string }
@@ -2321,10 +2327,11 @@ components:
         pedidos: { type: integer, format: int64 }
         ultimo_pedido_en: { type: [string, "null"], format: date-time }
         tiene_cuenta: { type: boolean }
+        sucursales: { type: array, items: { type: string }, description: "Sucursales (visibles) donde es cliente" }
 
     ClienteDetalle:
       type: object
-      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, pedidos]
+      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, sucursales, pedidos]
       properties:
         id: { type: integer, format: int64 }
         razon_social: { type: string }
@@ -2342,17 +2349,19 @@ components:
             - $ref: "#/components/schemas/OrigenCliente"
         vinculado_en: { type: [string, "null"], format: date-time }
         tiene_cuenta: { type: boolean }
+        sucursales: { type: array, items: { type: string } }
         pedidos:
           type: array
           items:
             type: object
-            required: [id, pedido_id, estado, creado_en, proveedor, productos, total_sin_iva]
+            required: [id, pedido_id, estado, creado_en, proveedor, sucursal, productos, total_sin_iva]
             properties:
               id: { type: integer, format: int64, description: "Subpedido" }
               pedido_id: { type: integer, format: int64 }
               estado: { $ref: "#/components/schemas/EstadoPedido" }
               creado_en: { type: string, format: date-time }
               proveedor: { type: string }
+              sucursal: { type: string }
               productos: { type: integer, format: int64 }
               total_sin_iva: { type: integer, format: int64 }
 

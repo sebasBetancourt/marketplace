@@ -165,22 +165,26 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 			}
 		}
 
-		// Las filas vienen ordenadas por distribuidora.
-		subpedidos := map[int64]int64{}
-		porSlug := map[string]int64{}
+		// Un subpedido por sucursal (el vendedor). Las filas vienen ordenadas por sucursal.
+		subpedidos := map[int64]int64{} // sucursal → subpedido
+		porSlug := map[string]int64{}   // slug del vendedor → sucursal
 		nombres := map[int64]string{}
-		totales := map[int64]int64{} // valor sin IVA conocido por distribuidora
+		cuentaDe := map[int64]int64{} // sucursal → proveedor (la billetera aún es por cuenta, paso 6)
+		totales := map[int64]int64{}  // valor sin IVA conocido por sucursal
 		sinPrecio := map[int64]bool{}
 		for i, f := range filas {
-			subID, ok := subpedidos[f.ProveedorID]
+			subID, ok := subpedidos[f.SucursalID]
 			if !ok {
-				subID, err = q.CrearSubpedido(ctx, db.CrearSubpedidoParams{PedidoID: pedidoID, ProveedorID: f.ProveedorID})
+				subID, err = q.CrearSubpedido(ctx, db.CrearSubpedidoParams{
+					PedidoID: pedidoID, ProveedorID: f.ProveedorID, SucursalID: f.SucursalID,
+				})
 				if err != nil {
 					return err
 				}
-				subpedidos[f.ProveedorID] = subID
-				porSlug[f.ProveedorSlug] = f.ProveedorID
-				nombres[f.ProveedorID] = f.ProveedorNombre
+				subpedidos[f.SucursalID] = subID
+				porSlug[f.ProveedorSlug] = f.SucursalID
+				nombres[f.SucursalID] = f.ProveedorNombre
+				cuentaDe[f.SucursalID] = f.ProveedorID
 				if err := q.MarcarBonoEvaluado(ctx, subID); err != nil {
 					return err
 				}
@@ -191,7 +195,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 					return err
 				}
 				if err := q.VincularClienteProveedor(ctx, db.VincularClienteProveedorParams{
-					ProveedorID: f.ProveedorID, ClienteID: clienteID, Origen: db.OrigenClientePedido,
+					ProveedorID: f.ProveedorID, SucursalID: f.SucursalID, ClienteID: clienteID, Origen: db.OrigenClientePedido,
 				}); err != nil {
 					return err
 				}
@@ -210,9 +214,9 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 			}
 			// Solo cuenta lo que la ferretería puede ver: el tope no debe revelar precios ocultos.
 			if f.Precio.Valid && f.VisibilidadPrecios != db.VisibilidadPreciosOculto {
-				totales[f.ProveedorID] += f.Precio.Int64 * int64(f.Cantidad)
+				totales[f.SucursalID] += f.Precio.Int64 * int64(f.Cantidad)
 			} else {
-				sinPrecio[f.ProveedorID] = true
+				sinPrecio[f.SucursalID] = true
 			}
 		}
 
@@ -221,17 +225,17 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 			if u.Monto == 0 {
 				continue
 			}
-			provID, ok := porSlug[u.Proveedor]
+			sucID, ok := porSlug[u.Proveedor]
 			if !ok || u.Monto < 0 {
-				return validacion.Nuevo("bonos", "Solo puedes usar saldo con las distribuidoras de este pedido")
+				return validacion.Nuevo("bonos", "Solo puedes usar saldo con los proveedores de este pedido")
 			}
 			// Con todos los precios conocidos, no se usa más que el valor del pedido.
-			if !sinPrecio[provID] && u.Monto > totales[provID] {
-				return validacion.Nuevof("bonos", "No puedes usar más saldo que el valor del pedido (%s)", bonos.Pesos(totales[provID]))
+			if !sinPrecio[sucID] && u.Monto > totales[sucID] {
+				return validacion.Nuevof("bonos", "No puedes usar más saldo que el valor del pedido (%s)", bonos.Pesos(totales[sucID]))
 			}
-			subID := subpedidos[provID]
-			if err := bonos.Usar(ctx, q, provID, clienteID, &subID, u.Monto, db.TipoMovimientoBilleteraUso,
-				&actor.UsuarioID, fmt.Sprintf("Pedido #%d", pedidoID), nombres[provID]); err != nil {
+			subID := subpedidos[sucID]
+			if err := bonos.Usar(ctx, q, cuentaDe[sucID], clienteID, &subID, u.Monto, db.TipoMovimientoBilleteraUso,
+				&actor.UsuarioID, fmt.Sprintf("Pedido #%d", pedidoID), nombres[sucID]); err != nil {
 				return err
 			}
 			if err := q.MarcarBonoUsado(ctx, db.MarcarBonoUsadoParams{ID: subID, BonoUsado: u.Monto}); err != nil {
@@ -566,10 +570,11 @@ func alcance(actor auth.Sesion) (pgtype.Int8, error) {
 }
 
 type Filtro struct {
-	Estado   *db.EstadoPedido
-	Busqueda string
-	Limite   int32
-	Desde    int32
+	SucursalID *int64 // la elegida en el selector del panel
+	Estado     *db.EstadoPedido
+	Busqueda   string
+	Limite     int32
+	Desde      int32
 }
 
 type Referencia struct {
@@ -584,6 +589,7 @@ type FilaBandeja struct {
 	CreadoEn      time.Time       `json:"creado_en"`
 	ActualizadoEn time.Time       `json:"actualizado_en"`
 	Proveedor     Referencia      `json:"proveedor"`
+	Sucursal      Referencia      `json:"sucursal"`
 	Cliente       struct {
 		ID          int64  `json:"id"`
 		RazonSocial string `json:"razon_social"`
@@ -599,6 +605,10 @@ func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]F
 	if err != nil {
 		return nil, 0, nil, err
 	}
+	sucursales, err := actor.SucursalesVisibles(f.SucursalID)
+	if err != nil {
+		return []FilaBandeja{}, 0, map[db.EstadoPedido]int64{}, nil
+	}
 	texto, err := validacion.Texto("q", f.Busqueda, 100, false)
 	if err != nil {
 		return nil, 0, nil, err
@@ -609,16 +619,19 @@ func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]F
 		estado = db.NullEstadoPedido{EstadoPedido: *f.Estado, Valid: true}
 	}
 	filas, err := s.q.ListarBandeja(ctx, db.ListarBandejaParams{
-		ProveedorID: prov, Estado: estado, Busqueda: busqueda, Limite: f.Limite, Desplazamiento: f.Desde,
+		ProveedorID: prov, SucursalIds: sucursales, Estado: estado, Busqueda: busqueda,
+		Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	total, err := s.q.ContarBandeja(ctx, db.ContarBandejaParams{ProveedorID: prov, Estado: estado, Busqueda: busqueda})
+	total, err := s.q.ContarBandeja(ctx, db.ContarBandejaParams{
+		ProveedorID: prov, SucursalIds: sucursales, Estado: estado, Busqueda: busqueda,
+	})
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	conteos, err := s.q.ContarBandejaPorEstado(ctx, prov)
+	conteos, err := s.q.ContarBandejaPorEstado(ctx, db.ContarBandejaPorEstadoParams{ProveedorID: prov, SucursalIds: sucursales})
 	if err != nil {
 		return nil, 0, nil, err
 	}
@@ -631,6 +644,7 @@ func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]F
 		res[i] = FilaBandeja{
 			ID: f.ID, PedidoID: f.PedidoID, Estado: f.Estado, CreadoEn: f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
 			Proveedor: Referencia{ID: f.ProveedorID, Nombre: f.ProveedorNombre},
+			Sucursal:  Referencia{ID: f.SucursalID, Nombre: f.SucursalNombre},
 			Productos: f.Productos, TotalSinIva: f.TotalSinIva, SinPrecio: f.SinPrecio,
 		}
 		res[i].Cliente.ID, res[i].Cliente.RazonSocial, res[i].Cliente.Ciudad = f.ClienteID, f.ClienteRazonSocial, f.ClienteCiudad
@@ -673,6 +687,7 @@ type SubpedidoPanel struct {
 	DireccionEntrega string            `json:"direccion_entrega"`
 	Notas            *string           `json:"notas"`
 	Proveedor        Referencia        `json:"proveedor"`
+	Sucursal         Referencia        `json:"sucursal"`
 	Operador         *Referencia       `json:"operador"`
 	Cliente          ClientePanel      `json:"cliente"`
 	Items            []ItemPanel       `json:"items"`
@@ -694,6 +709,9 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	if err != nil {
 		return SubpedidoPanel{}, err
 	}
+	if _, err := actor.SucursalesVisibles(&p.SucursalID); err != nil {
+		return SubpedidoPanel{}, auth.ErrNoEncontrado
+	}
 	detalles, err := s.q.DetallesSubpedidoPanel(ctx, id)
 	if err != nil {
 		return SubpedidoPanel{}, err
@@ -707,6 +725,7 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 		CreadoEn: p.CreadoEn.Time, ActualizadoEn: p.ActualizadoEn.Time,
 		DireccionEntrega: p.DireccionEntrega, Notas: ptrTexto(p.Notas),
 		Proveedor: Referencia{ID: p.ProveedorID, Nombre: p.ProveedorNombre},
+		Sucursal:  Referencia{ID: p.SucursalID, Nombre: p.SucursalNombre},
 		Cliente: ClientePanel{
 			ID: p.ClienteID, RazonSocial: p.ClienteRazonSocial, NIT: ptrTexto(p.ClienteNit), Ciudad: p.ClienteCiudad,
 			Telefono: p.ClienteTelefono, Email: ptrTexto(p.ClienteEmail),
@@ -716,6 +735,11 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	}
 	if res.Transiciones == nil {
 		res.Transiciones = []db.EstadoPedido{}
+	}
+	// Ley 1581: los datos de contacto de la ferretería solo los ve quien tiene
+	// el módulo Clientes. El resto ve la razón social y la ciudad.
+	if !actor.Puede(auth.PermClientesVer) {
+		res.Cliente.NIT, res.Cliente.Email, res.Cliente.Telefono = nil, nil, ""
 	}
 	if p.OperadorID.Valid {
 		res.Operador = &Referencia{ID: p.OperadorID.Int64, Nombre: p.OperadorNombre.String}
@@ -757,6 +781,9 @@ func bloquear(ctx context.Context, q *db.Queries, actor auth.Sesion, id int64) (
 	}
 	sp, err := q.SubpedidoParaCambio(ctx, id)
 	if database.NoEncontrado(err) || (err == nil && prov.Valid && sp.ProveedorID != prov.Int64) {
+		return db.SubpedidoParaCambioRow{}, auth.ErrNoEncontrado
+	}
+	if _, errSuc := actor.SucursalesVisibles(&sp.SucursalID); err == nil && errSuc != nil {
 		return db.SubpedidoParaCambioRow{}, auth.ErrNoEncontrado
 	}
 	return sp, err

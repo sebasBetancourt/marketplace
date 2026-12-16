@@ -93,6 +93,11 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
       />
 
       <div className="mb-4 flex flex-col gap-2 empty:hidden">
+        {c.sucursales.length > 1 && (
+          <p className="text-sm text-zinc-600">
+            Cliente de: <strong className="font-medium text-zinc-900">{c.sucursales.join(', ')}</strong>
+          </p>
+        )}
         {llegada?.creado && <Alerta tipo="info">Cliente agregado.</Alerta>}
         {llegada?.vinculado && (
           <Alerta tipo="info">
@@ -132,7 +137,10 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
                             <Link to={`/pedidos/${p.id}`} className="font-medium text-zinc-900 hover:underline">
                               #{p.pedido_id}
                             </Link>
-                            <p className="text-xs text-zinc-500">{formatoFechaHora(p.creado_en)}</p>
+                            <p className="text-xs text-zinc-500">
+                              {formatoFechaHora(p.creado_en)}
+                              {c.sucursales.length > 1 && ` · ${p.sucursal}`}
+                            </p>
                           </td>
                           <td className="px-4 py-3">
                             <EstadoPedidoInsignia estado={p.estado} />

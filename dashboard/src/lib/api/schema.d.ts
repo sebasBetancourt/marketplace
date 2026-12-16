@@ -1849,6 +1849,7 @@ export interface components {
             /** Format: date-time */
             actualizado_en: string;
             proveedor: components["schemas"]["ReferenciaId"];
+            sucursal: components["schemas"]["ReferenciaId"];
             cliente: {
                 /** Format: int64 */
                 id: number;
@@ -1911,7 +1912,9 @@ export interface components {
             direccion_entrega: string;
             notas: string | null;
             proveedor: components["schemas"]["ReferenciaId"];
+            sucursal: components["schemas"]["ReferenciaId"];
             operador: null | components["schemas"]["ReferenciaId"];
+            /** @description Ley 1581: sin el permiso clientes:ver, nit y email vienen en null y telefono vacío. */
             cliente: {
                 /** Format: int64 */
                 id: number;
@@ -1983,6 +1986,8 @@ export interface components {
             /** Format: date-time */
             ultimo_pedido_en: string | null;
             tiene_cuenta: boolean;
+            /** @description Sucursales (visibles) donde es cliente */
+            sucursales: string[];
         };
         ClienteDetalle: {
             /** Format: int64 */
@@ -2006,6 +2011,7 @@ export interface components {
             /** Format: date-time */
             vinculado_en: string | null;
             tiene_cuenta: boolean;
+            sucursales: string[];
             pedidos: {
                 /**
                  * Format: int64
@@ -2018,6 +2024,7 @@ export interface components {
                 /** Format: date-time */
                 creado_en: string;
                 proveedor: string;
+                sucursal: string;
                 /** Format: int64 */
                 productos: number;
                 /** Format: int64 */
@@ -4236,6 +4243,8 @@ export interface operations {
                 estado?: components["schemas"]["EstadoPedido"];
                 /** @description Razón social de la ferretería */
                 q?: string;
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -4499,6 +4508,8 @@ export interface operations {
                 /** @description Razón social, NIT o ciudad */
                 q?: string;
                 origen?: components["schemas"]["OrigenCliente"];
+                /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
+                sucursal?: number;
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -4538,6 +4549,11 @@ export interface operations {
                 "application/json": components["schemas"]["DatosCliente"] & {
                     /** @description La ferretería autorizó el registro de sus datos (Ley 1581) */
                     autorizado: boolean;
+                    /**
+                     * Format: int64
+                     * @description Sucursal en cuyo Mis clientes queda. Sin ella, la principal
+                     */
+                    sucursal_id?: number | null;
                     cuenta?: {
                         nombre: string;
                         email?: string;

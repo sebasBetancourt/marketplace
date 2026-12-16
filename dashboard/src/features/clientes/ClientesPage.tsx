@@ -216,6 +216,7 @@ function Fila({ cliente: c, conOrigen, onAbrir }: { cliente: ClienteFila; conOri
         <p className="text-xs text-zinc-500">
           {c.ciudad}
           {c.nit && ` · NIT ${c.nit}`}
+          {c.sucursales.length > 1 && ` · ${c.sucursales.join(', ')}`}
         </p>
       </td>
       <td className="px-4 py-3 whitespace-nowrap tabular-nums text-zinc-700">{c.telefono}</td>

@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { useUsuario } from '@/features/auth/contexto'
+import { useSucursalActual } from '@/features/sucursales/contexto'
 import { POR_PAGINA, useBandeja, type EstadoPedido, type FilaBandeja } from '@/features/pedidos/api'
 import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
 import { formatoFechaHora } from '@/lib/fecha'
@@ -28,6 +29,8 @@ export function PedidosPage() {
   const [params, setParams] = useSearchParams()
   // El superadmin y el operador sin distribuidora ven los pedidos de todas.
   const conProveedor = usuario.proveedor_id === null
+  const { actual, sucursales } = useSucursalActual()
+  const conSucursal = !conProveedor && actual === null && sucursales.length > 1
 
   const estado = (params.get('estado') as EstadoPedido | null) ?? undefined
   const q = params.get('q') ?? ''
@@ -158,7 +161,8 @@ export function PedidosPage() {
                   </tr>
                 ))}
               {datos?.items.map((f) => (
-                <Fila key={f.id} fila={f} conProveedor={conProveedor} onAbrir={() => navigate(`/pedidos/${f.id}`)} />
+                <Fila key={f.id} fila={f} conProveedor={conProveedor}
+                  conSucursal={conSucursal} onAbrir={() => navigate(`/pedidos/${f.id}`)} />
               ))}
             </tbody>
           </table>
@@ -208,7 +212,17 @@ export function PedidosPage() {
   )
 }
 
-function Fila({ fila: f, conProveedor, onAbrir }: { fila: FilaBandeja; conProveedor: boolean; onAbrir: () => void }) {
+function Fila({
+  fila: f,
+  conProveedor,
+  conSucursal,
+  onAbrir,
+}: {
+  fila: FilaBandeja
+  conProveedor: boolean
+  conSucursal: boolean
+  onAbrir: () => void
+}) {
   const nuevo = f.estado === 'pendiente'
   return (
     <tr onClick={onAbrir} className="cursor-pointer hover:bg-zinc-50">
@@ -221,7 +235,10 @@ function Fila({ fila: f, conProveedor, onAbrir }: { fila: FilaBandeja; conProvee
         >
           #{f.pedido_id}
         </Link>
-        <p className="text-xs text-zinc-500">{formatoFechaHora(f.creado_en)}</p>
+        <p className="text-xs text-zinc-500">
+          {formatoFechaHora(f.creado_en)}
+          {conSucursal && ` · ${f.sucursal.nombre}`}
+        </p>
       </td>
       <td className="px-4 py-3">
         <span className={nuevo ? 'font-semibold' : ''}>{f.cliente.razon_social}</span>
@@ -239,7 +256,12 @@ function Fila({ fila: f, conProveedor, onAbrir }: { fila: FilaBandeja; conProvee
           </span>
         )}
       </td>
-      {conProveedor && <td className="px-4 py-3 text-zinc-600">{f.proveedor.nombre}</td>}
+      {conProveedor && (
+        <td className="px-4 py-3 text-zinc-600">
+          {f.proveedor.nombre}
+          {f.sucursal.nombre !== f.proveedor.nombre && <span className="block text-xs text-zinc-500">{f.sucursal.nombre}</span>}
+        </td>
+      )}
     </tr>
   )
 }
