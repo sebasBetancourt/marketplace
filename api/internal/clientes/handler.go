@@ -38,10 +38,14 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/", h.crear)
 		r.Put("/{id}", h.editar)
 		r.Put("/{id}/fiscal", h.editarFiscal)
-		r.Put("/{id}/condiciones", h.editarCondiciones)
-		r.Post("/{id}/bloqueo", h.cambiarBloqueo)
 		r.Post("/{id}/invitacion", h.invitar)
 		r.Post("/importar", h.importar)
+	})
+	// Condiciones comerciales y bloqueo: del módulo Cartera (docs/plan-fase3-cartera.md, D10).
+	r.Group(func(r chi.Router) {
+		r.Use(h.auth.RequerirPermiso(auth.PermCarteraGestionar))
+		r.Put("/{id}/condiciones", h.editarCondiciones)
+		r.Post("/{id}/bloqueo", h.cambiarBloqueo)
 	})
 }
 

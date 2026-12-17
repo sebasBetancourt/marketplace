@@ -50,7 +50,8 @@ type Venta struct {
 type Condicion struct {
 	FormaPago string `json:"forma_pago"`
 	PlazoDias int32  `json:"plazo_dias"` // el del cliente o el de la sucursal
-	Cupo      Cupo   `json:"cupo"`
+	// null para quien no tiene el permiso de ver Cartera.
+	Cupo *Cupo `json:"cupo"`
 }
 
 type Cupo struct {
@@ -68,7 +69,7 @@ func CondicionDe(ctx context.Context, q *db.Queries, sucursalID, clienteID int64
 	if err != nil {
 		return Condicion{}, err
 	}
-	res := Condicion{FormaPago: c.FormaPago, PlazoDias: c.PlazoCreditoDefecto, Cupo: Cupo{Usado: usado}}
+	res := Condicion{FormaPago: c.FormaPago, PlazoDias: c.PlazoCreditoDefecto, Cupo: &Cupo{Usado: usado}}
 	if c.PlazoDias.Valid {
 		res.PlazoDias = c.PlazoDias.Int32
 	}

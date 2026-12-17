@@ -49,9 +49,9 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermPedidosGestionar))
 		r.Post("/{id}/estado", h.cambiarEstado)
 		r.Put("/{id}/precios", h.editarPrecios)
-		// Pedidos confirmados antes de la cartera (D12). Pasa a cartera:gestionar en el paso 5.
-		r.Post("/{id}/cartera", h.registrarEnCartera)
 	})
+	// Pedidos confirmados antes de la cartera (docs/plan-fase3-cartera.md, D12).
+	r.With(h.auth.RequerirPermiso(auth.PermCarteraGestionar)).Post("/{id}/cartera", h.registrarEnCartera)
 }
 
 func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err error) {

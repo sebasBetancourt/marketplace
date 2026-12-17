@@ -789,6 +789,9 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	if res.Condicion, err = cartera.CondicionDe(ctx, s.q, p.SucursalID, p.ClienteID); err != nil {
 		return SubpedidoPanel{}, err
 	}
+	if !actor.Puede(auth.PermCarteraVer) {
+		res.Condicion.Cupo = nil // el cupo es de Cartera; la sugerencia de contado o crédito sí se ve
+	}
 	if res.Transiciones == nil || !actor.Puede(auth.PermPedidosGestionar) {
 		res.Transiciones = []db.EstadoPedido{}
 	}

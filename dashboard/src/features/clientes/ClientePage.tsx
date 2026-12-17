@@ -160,7 +160,8 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
           <CondicionesPorSucursal
             clienteId={c.id}
             condiciones={c.condiciones}
-            puedeEditar={gestionaEnCuenta(usuario, 'clientes:administrar')}
+            // Condiciones y bloqueo son del módulo Cartera.
+            puedeEditar={gestionaEnCuenta(usuario, 'cartera:gestionar')}
             conCuenta={esSuperadmin}
           />
           <Tarjeta className="p-4 text-sm">

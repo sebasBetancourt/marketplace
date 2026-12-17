@@ -500,8 +500,10 @@ func (s *Service) aplicarFila(ctx context.Context, q *db.Queries, actor auth.Ses
 		return err
 	}
 
-	// Condiciones en la sucursal.
-	if f.formaPago != "" {
+	// Condiciones en la sucursal: son del módulo Cartera (docs/plan-fase3-cartera.md, D10).
+	if f.formaPago != "" && !actor.Puede(auth.PermCarteraGestionar) {
+		res.Avisos = append(res.Avisos, "Las condiciones de pago no se fijaron: necesitas el permiso de Cartera")
+	} else if f.formaPago != "" {
 		c, err := armarCondiciones(f.formaPago, f.plazo, f.cupo, plazoDefecto)
 		if err != nil {
 			return err

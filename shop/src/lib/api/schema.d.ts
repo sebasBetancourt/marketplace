@@ -1186,7 +1186,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Registrar en cartera un subpedido confirmado antes de la fase 3 (permiso pedidos:gestionar)
+         * Registrar en cartera un subpedido confirmado antes de la fase 3 (permiso cartera:gestionar)
          * @description Para un subpedido confirmado o entregado sin forma de pago. A crédito crea la cuenta con las fechas reales en
          *     que se confirmó y se entregó. 409 ya_en_cartera si ya tiene forma de pago.
          */
@@ -1276,7 +1276,8 @@ export interface paths {
          * Vista previa o aplicar un CSV de clientes (permiso clientes:administrar; solo una distribuidora)
          * @description Busca cada ferretería por tipo y número de documento y, si no, por teléfono. Si existe, completa los datos
          *     vacíos (no pisa los llenos) y la vincula a la sucursal; si no, la crea. Las condiciones se fijan en la sucursal.
-         *     No crea cuentas (se invitan aparte). Sin aplicar=true no escribe nada. Aplicar es todo o nada: con filas con
+         *     No crea cuentas (se invitan aparte). Las condiciones solo se fijan con el permiso cartera:gestionar (si no, la fila
+         *     lleva un aviso). Sin aplicar=true no escribe nada. Aplicar es todo o nada: con filas con
          *     error responde 422 con la vista en `vista`.
          */
         post: operations["importarClientes"];
@@ -1345,7 +1346,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Condiciones comerciales en una sucursal (permiso clientes:administrar; solo una distribuidora)
+         * Condiciones comerciales en una sucursal (permiso cartera:gestionar; solo una distribuidora)
          * @description A crédito sin plazo_dias se usa el plazo por defecto de la sucursal. A contado no hay plazo ni cupo.
          *     404 si la ferretería no es cliente de esa sucursal.
          */
@@ -1369,7 +1370,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Bloquear o desbloquear los pedidos nuevos a una sucursal (permiso clientes:administrar)
+         * Bloquear o desbloquear los pedidos nuevos a una sucursal (permiso cartera:gestionar)
          * @description El motivo es obligatorio al bloquear. El bloqueo es siempre manual y se audita.
          */
         post: operations["bloqueoCliente"];
@@ -2455,6 +2456,7 @@ export interface components {
             forma_pago: components["schemas"]["FormaPago"];
             /** @description El del cliente o, si no tiene, el de la sucursal */
             plazo_dias: number;
+            /** @description null para quien no tiene el permiso cartera:ver */
             cupo: {
                 /**
                  * Format: int64
@@ -2471,7 +2473,7 @@ export interface components {
                  * @description Puede ser negativo si se superó
                  */
                 disponible: number | null;
-            };
+            } | null;
         };
         /**
          * @description La única regla de totales (la que se congela en la cuenta por cobrar): el bono es un descuento antes del IVA,

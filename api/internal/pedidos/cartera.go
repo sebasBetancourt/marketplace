@@ -82,7 +82,7 @@ func registrarVenta(ctx context.Context, q *db.Queries, actor auth.Sesion, sp db
 	}
 	datos := map[string]any{"subpedido_id": sp.ID, "total": t.Total, "plazo_dias": v.PlazoDias}
 	// Superar el cupo avisa, no bloquea: queda anotado.
-	if cond.Cupo.Disponible != nil && t.Total > *cond.Cupo.Disponible {
+	if cond.Cupo != nil && cond.Cupo.Disponible != nil && t.Total > *cond.Cupo.Disponible {
 		datos["supera_cupo"] = t.Total - *cond.Cupo.Disponible
 	}
 	audit.RegistrarCon(ctx, q, auditoria.Evento{

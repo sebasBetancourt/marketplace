@@ -99,13 +99,13 @@ INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
 SELECT $1, v.nombre, v.permisos
 FROM (VALUES
     ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver']),
-    ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver']),
-    ('Cajero',      ARRAY['productos:ver', 'stock:ver']),
+    ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver', 'cartera:ver', 'cartera:gestionar']),
+    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar']),
     ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver'])
 ) AS v (nombre, permisos)
 `
 
-// Perfiles de permisos de partida de una cuenta nueva (los mismos de la migración 00009).
+// Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009 y 00012).
 func (q *Queries) CrearPerfilesPartida(ctx context.Context, proveedorID int64) error {
 	_, err := q.db.Exec(ctx, crearPerfilesPartida, proveedorID)
 	return err

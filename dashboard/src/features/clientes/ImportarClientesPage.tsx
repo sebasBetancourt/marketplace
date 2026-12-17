@@ -124,6 +124,7 @@ export function ImportarClientesPage() {
             <li>
               <code className="text-xs">forma_pago</code> (contado o credito), <code className="text-xs">plazo_dias</code> y{' '}
               <code className="text-xs">cupo</code>: las condiciones en la sucursal. A crédito sin plazo, el de la sucursal.
+              Se fijan solo si tienes el permiso de Cartera.
             </li>
           </ul>
         </details>

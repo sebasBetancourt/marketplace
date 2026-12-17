@@ -218,7 +218,19 @@ Vista o consulta `saldo_cuenta = total + sum(movimientos)`. Todo con `proveedor_
      editar (sin ellos se conservan). El panel los manda en `null` hasta el paso 6.
    - Pruebas: 53 de punta a punta (`e2e-fase3-recibos.sh`), incluido el consecutivo con 5 pagos simultáneos y el
      perfil *Cajero*; siguen pasando las de confirmar, bonos y clientes.
-5. **Permisos**: módulo Cartera y paso de condiciones y bloqueo.
+5. ✅ **Permisos**: módulo Cartera y paso de condiciones y bloqueo.
+   - Condiciones (`PUT /clientes/{id}/condiciones`), bloqueo (`POST /clientes/{id}/bloqueo`) y registrar en cartera
+     (`POST /pedidos/{id}/cartera`) piden `cartera:gestionar`. El superadmin recibe 403 (antes 422).
+   - La importación de clientes fija condiciones solo con `cartera:gestionar`; sin él, la fila lleva el aviso "Las
+     condiciones de pago no se fijaron: necesitas el permiso de Cartera" y queda de contado.
+   - El cupo en el detalle del pedido (`condicion.cupo`) solo con `cartera:ver`; sin él va en `null`. La sugerencia
+     de contado o crédito sí se ve, porque quien confirma la necesita.
+   - Las cuentas nuevas nacen con los perfiles *Cartera* y *Cajero* con `cartera:ver` y `cartera:gestionar`, igual
+     que los que actualizó la migración 00012.
+   - Panel: las tarjetas de condiciones y bloqueo se editan con `cartera:gestionar`; la ayuda de la importación lo
+     explica.
+   - Pruebas: 12 de punta a punta (`e2e-fase3-permisos.sh`); en `e2e-fase2-api.sh` el perfil de equipo que edita
+     condiciones ahora lleva Cartera. Siguen pasando clientes, importación, confirmar, recibos, bonos y bloqueo.
 6. **Panel**: confirmar, Cartera, estado de cuenta, registrar pago, impresión, configuración en Sucursales.
 7. **Tienda**: estado de cuenta.
 8. **Cartera inicial**: importación.
