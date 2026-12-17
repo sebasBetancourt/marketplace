@@ -68,7 +68,7 @@ export function AppLayout() {
 
   return (
     <SucursalProvider>
-      <div className="flex h-dvh bg-tinta">
+      <div className="flex h-dvh bg-tinta print:block print:h-auto print:bg-white">
         {/* Fondo oscuro detrás del menú en celular */}
         {abiertoMovil && (
           <button
@@ -79,7 +79,7 @@ export function AppLayout() {
         )}
 
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-tinta px-3 py-3 text-white transition-transform md:static md:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 print:hidden flex-col bg-tinta px-3 py-3 text-white transition-transform md:static md:translate-x-0 ${
             abiertoMovil ? 'translate-x-0' : '-translate-x-full'
           } ${compacto ? 'md:w-16' : 'md:w-60'}`}
           aria-label="Menú del dashboard"
@@ -188,15 +188,15 @@ export function AppLayout() {
         </aside>
 
         {/* El contenido va en un panel claro con esquinas redondeadas sobre el fondo negro. */}
-        <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-          <div className="flex items-center gap-3 px-4 py-3 text-white md:hidden">
+        <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2 print:block print:p-0">
+          <div className="flex items-center gap-3 px-4 py-3 text-white md:hidden print:hidden">
             <button onClick={() => setAbiertoMovil(true)} className="rounded-md p-1.5 hover:bg-white/10" aria-label="Abrir menú">
               <Menu className="size-5" />
             </button>
             <Logo tamano={28} />
             <span className="text-sm font-bold tracking-wide">S.T.A.R</span>
           </div>
-          <main className="flex-1 overflow-y-auto bg-zinc-100 px-4 py-4 md:rounded-xl md:px-6">
+          <main className="flex-1 overflow-y-auto bg-zinc-100 px-4 py-4 md:rounded-xl md:px-6 print:overflow-visible print:bg-white print:p-0">
             <div className="mx-auto max-w-5xl">
               {usuario.rol === 'proveedor' && <AvisoSuspension />}
               <Outlet />

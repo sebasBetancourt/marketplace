@@ -32,7 +32,7 @@ const vacio: Valores = {
   email: '',
   visibilidad_precios: 'registrados',
   plazo_credito_defecto: 30,
-  // null = se conserva (al crear, RC y sin fecha de corte). Los campos llegan en el paso 6 de la fase 3.
+  // Al crear: RC y sin fecha de corte (se cambian al editar).
   prefijo_recibo: null,
   fecha_corte_cartera: null,
 }
@@ -47,8 +47,8 @@ function desde(s: Sucursal): Valores {
     email: s.email ?? '',
     visibilidad_precios: s.visibilidad_precios,
     plazo_credito_defecto: s.plazo_credito_defecto,
-    prefijo_recibo: null,
-    fecha_corte_cartera: null,
+    prefijo_recibo: s.prefijo_recibo,
+    fecha_corte_cartera: s.fecha_corte_cartera?.slice(0, 10) ?? '',
   }
 }
 
@@ -242,7 +242,7 @@ function Formulario({ sucursal }: { sucursal?: Sucursal }) {
         </Tarjeta>
 
         <Tarjeta className="p-5">
-          <h2 className="mb-1 text-sm font-semibold">Crédito</h2>
+          <h2 className="mb-1 text-sm font-semibold">Crédito y cartera</h2>
           <p className="mb-4 text-sm text-zinc-600">
             Plazo que se propone al pasar un cliente a crédito en esta sucursal. En cada cliente lo puedes cambiar.
           </p>
@@ -260,6 +260,25 @@ function Formulario({ sucursal }: { sucursal?: Sucursal }) {
               error={errores.plazo_credito_defecto}
             />
           </div>
+          {sucursal && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Campo
+                etiqueta="Prefijo de los recibos de caja"
+                value={v.prefijo_recibo ?? ''}
+                onChange={(e) => cambiar('prefijo_recibo', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                ayuda={`Los recibos quedan ${v.prefijo_recibo || 'RC'}-0001, ${v.prefijo_recibo || 'RC'}-0002… La numeración sigue aunque lo cambies.`}
+                error={errores.prefijo_recibo}
+              />
+              <Campo
+                etiqueta="Fecha de corte con Siscontri (opcional)"
+                type="date"
+                value={v.fecha_corte_cartera ?? ''}
+                onChange={(e) => cambiar('fecha_corte_cartera', e.target.value)}
+                ayuda="Hasta esta fecha la cartera vive en Siscontri y se importa como saldo inicial."
+                error={errores.fecha_corte_cartera}
+              />
+            </div>
+          )}
         </Tarjeta>
 
         <div>

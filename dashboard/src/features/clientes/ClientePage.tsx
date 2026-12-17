@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, MessageCircle, Phone, UserRound } from 'lucide-react'
+import { ArrowLeft, MessageCircle, Phone, UserRound, Wallet } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
@@ -164,6 +164,14 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
             puedeEditar={gestionaEnCuenta(usuario, 'cartera:gestionar')}
             conCuenta={esSuperadmin}
           />
+          {puede(usuario, 'cartera:ver') && (
+            <Link
+              to={`/cartera/clientes/${c.id}`}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+            >
+              <Wallet className="size-4" aria-hidden="true" /> Estado de cuenta y pagos
+            </Link>
+          )}
           <Tarjeta className="p-4 text-sm">
             <h2 className="mb-2 font-semibold">Contacto</h2>
             <div className="flex flex-wrap gap-2">

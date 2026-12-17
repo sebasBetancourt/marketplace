@@ -1,3 +1,6 @@
+import { CamposVenta } from '@/features/cartera/CamposVenta'
+import { CuentaDelPedido } from '@/features/cartera/CuentaDelPedido'
+import { ventaInicial, type Venta } from '@/features/cartera/textos'
 import { useState } from 'react'
 import { ArrowLeft, Gift, Inbox, MessageCircle, Phone, TriangleAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router'
@@ -297,6 +300,7 @@ function Detalle({
 
         <div className="flex min-w-0 flex-col gap-4">
           <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
+          <CuentaDelPedido sub={sub} />
           <BonoSubpedido sub={sub} precios={precios} />
           {(sub.estado === 'confirmado' || sub.estado === 'entregado') && gestionaEnCuenta(usuario, 'stock:ajustar') && (
             <SalidaInventario subId={sub.id} />
@@ -493,6 +497,9 @@ function Acciones({
 }) {
   const cambiar = useCambiarEstado(sub.id)
   const [rechazando, setRechazando] = useState(false)
+  // Al confirmar se elige contado o crédito (sugerido por la condición del cliente).
+  const [confirmando, setConfirmando] = useState(false)
+  const [venta, setVenta] = useState<Venta>(() => ventaInicial(sub))
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState<{ mensaje: string; campo?: string } | null>(null)
 
@@ -501,10 +508,17 @@ function Acciones({
   function ir(estado: EstadoPedido, conMotivo?: string) {
     setError(null)
     setAviso(null)
+    const conVenta =
+      estado === 'confirmado'
+        ? { forma_pago: venta.forma, plazo_dias: venta.forma === 'credito' ? Number(venta.plazo) || null : null }
+        : {}
     cambiar.mutate(
-      { estado, motivo: conMotivo },
+      { estado, motivo: conMotivo, ...conVenta },
       {
-        onSuccess: () => setAviso(`Pedido ${estados[estado].texto.toLowerCase()}. La ferretería ya ve el cambio.`),
+        onSuccess: () => {
+          setConfirmando(false)
+          setAviso(`Pedido ${estados[estado].texto.toLowerCase()}. La ferretería ya ve el cambio.`)
+        },
         onError: (e) => setError({ mensaje: e.message, campo: esErrorApi(e) ? e.campo : undefined }),
       },
     )
@@ -524,13 +538,29 @@ function Acciones({
       {preciosSinGuardar && (
         <p className="mb-3 text-xs text-zinc-600">Guarda los precios antes de cambiar el estado.</p>
       )}
-      {!rechazando ? (
+      {confirmando ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-zinc-700">
+            Total: <strong className="tabular-nums">{formatoCOP(sub.totales.total)}</strong>
+          </p>
+          <CamposVenta sub={sub} venta={venta} onCambiar={setVenta} />
+          {error?.campo && <Alerta tipo="error">{error.mensaje}</Alerta>}
+          <div className="flex gap-2">
+            <Boton onClick={() => ir('confirmado')} cargando={cambiar.isPending}>
+              Confirmar pedido
+            </Boton>
+            <Boton variante="texto" onClick={() => setConfirmando(false)}>
+              Cancelar
+            </Boton>
+          </div>
+        </div>
+      ) : !rechazando ? (
         <div className="flex flex-col gap-2">
           {principales.map((t) => (
             <Boton
               key={t}
               variante={t === 'en_negociacion' ? 'secundario' : 'primario'}
-              onClick={() => ir(t)}
+              onClick={() => (t === 'confirmado' ? setConfirmando(true) : ir(t))}
               disabled={preciosSinGuardar || cambiar.isPending}
               className="w-full"
             >

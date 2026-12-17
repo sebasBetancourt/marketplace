@@ -47,7 +47,8 @@ function useAlGuardar() {
 export function useCambiarEstado(id: number) {
   const alGuardar = useAlGuardar()
   return useMutation({
-    mutationFn: (body: { estado: EstadoPedido; motivo?: string }) =>
+    // Al confirmar: forma de pago y plazo (sin ellos, la condición del cliente).
+    mutationFn: (body: { estado: EstadoPedido; motivo?: string; forma_pago?: 'contado' | 'credito'; plazo_dias?: number | null }) =>
       llamar(api.POST('/pedidos/{id}/estado', { params: { path: { id } }, body })),
     onSuccess: alGuardar,
   })

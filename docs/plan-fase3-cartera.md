@@ -231,7 +231,24 @@ Vista o consulta `saldo_cuenta = total + sum(movimientos)`. Todo con `proveedor_
      explica.
    - Pruebas: 12 de punta a punta (`e2e-fase3-permisos.sh`); en `e2e-fase2-api.sh` el perfil de equipo que edita
      condiciones ahora lleva Cartera. Siguen pasando clientes, importación, confirmar, recibos, bonos y bloqueo.
-6. **Panel**: confirmar, Cartera, estado de cuenta, registrar pago, impresión, configuración en Sucursales.
+6. ✅ **Panel**: confirmar, Cartera, estado de cuenta, registrar pago, impresión, configuración en Sucursales.
+   - Pedido: "Confirmar" abre contado o crédito (sugerido por la condición), plazo ("corre desde la entrega"), cupo y
+     aviso si lo supera. Tarjeta **Pago** con la cuenta (saldo, vencimiento, estado) y, en los pedidos viejos sin forma
+     de pago, **Registrar en cartera**.
+   - **Cartera** (menú, con `cartera:ver`): tarjetas por cobrar (con lo por entregar), vencido por edades, recaudado
+     del mes y saldo a favor; pestañas Todos, Vencidos y Con saldo a favor; búsqueda.
+   - **Estado de cuenta** (`/cartera/clientes/:id`, también desde la ficha del cliente): por sucursal, saldo, vencido,
+     saldo a favor y cupo; cuentas abiertas (usar saldo a favor, anular sin abonos), pagos, cuentas pagadas y anuladas
+     (con su recibo de pago final) y movimientos de saldo a favor (registrar devolución).
+   - **Registrar pago**: valor, fecha (no futura), medio, cuenta bancaria (las activas de la cuenta o de la sucursal),
+     referencia y notas; reparto sugerido en el mismo orden que la API o elegido a mano; muestra lo que queda a favor.
+     Al guardar, abre el recibo.
+   - **Recibo** y **pago final** imprimibles (el menú y el fondo no salen al imprimir); anular recibo con motivo.
+   - **Cuentas bancarias** (`/cartera/cuentas-bancarias`, dueño): agregar, editar y desactivar.
+   - **Sucursales**: tarjeta "Crédito y cartera" con el prefijo del recibo y la fecha de corte (al editar).
+   - Revisado en el navegador contra el entorno aislado: cartera, estado de cuenta, pago con reparto sugerido (el
+     recibo coincidió), confirmar a crédito y Sucursales; en celular sin scroll horizontal (las tablas se desplazan
+     dentro de su tarjeta).
 7. **Tienda**: estado de cuenta.
 8. **Cartera inicial**: importación.
 9. **Docs**: `contabilidad.md` (fase 3 ✅), `AGENTS.md`, `auth.md` (módulo Cartera) y `scope.md`.
