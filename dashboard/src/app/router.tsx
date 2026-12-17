@@ -9,6 +9,7 @@ import { ReglaBonoPage } from '@/features/bonos/ReglaBonoPage'
 import { ReporteBonosPage } from '@/features/bonos/ReporteBonosPage'
 import { ClientePage } from '@/features/clientes/ClientePage'
 import { ClientesPage } from '@/features/clientes/ClientesPage'
+import { ImportarClientesPage } from '@/features/clientes/ImportarClientesPage'
 import { NuevoClientePage } from '@/features/clientes/NuevoClientePage'
 import { SeguridadPage } from '@/features/cuenta/SeguridadPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
           { path: 'bonos/:id', element: <ReglaBonoPage /> },
           { path: 'clientes', element: <ClientesPage /> },
           { path: 'clientes/nuevo', element: <NuevoClientePage /> },
+          { path: 'clientes/importar', element: <ImportarClientesPage /> },
           { path: 'clientes/:id', element: <ClientePage /> },
           { path: 'categorias', element: <CategoriasPage /> },
           { path: 'proveedores', element: <ProveedoresPage /> },

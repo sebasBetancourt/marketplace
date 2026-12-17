@@ -9,6 +9,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
 const (
@@ -39,6 +40,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Put("/{id}/fiscal", h.editarFiscal)
 		r.Put("/{id}/condiciones", h.editarCondiciones)
 		r.Post("/{id}/bloqueo", h.cambiarBloqueo)
+		r.Post("/{id}/invitacion", h.invitar)
+		r.Post("/importar", h.importar)
 	})
 }
 
@@ -317,6 +320,56 @@ func (h *Handler) guardarUbicacion(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.svc.GuardarUbicacion(r.Context(), s, *req.Latitud, *req.Longitud, auth.MetaDe(r))
 	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) invitar(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.svc.Invitar(r.Context(), s, id, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, res)
+}
+
+// importar: multipart con el archivo (csv), la sucursal (sucursal_id) y la
+// declaración de que las ferreterías autorizaron sus datos (autorizado=true).
+// Sin ?aplicar=true es solo la vista previa.
+func (h *Handler) importar(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "Sube un archivo CSV")
+		return
+	}
+	f, _, err := r.FormFile("csv")
+	if err != nil {
+		httpx.WriteValidacion(w, "csv", "Sube un archivo CSV")
+		return
+	}
+	defer f.Close()
+	s, _ := auth.SesionDe(r.Context())
+	var sucursalID *int64
+	if v, err := strconv.ParseInt(r.FormValue("sucursal_id"), 10, 64); err == nil && v > 0 {
+		sucursalID = &v
+	}
+	res, err := h.svc.Importar(r.Context(), s, sucursalID, r.FormValue("autorizado") == "true", f,
+		r.URL.Query().Get("aplicar") == "true", auth.MetaDe(r))
+	if err != nil {
+		// Con filas con error, al aplicar: 422 con la vista para mostrarlas.
+		if v, ok := validacion.Como(err); ok && len(res.Filas) > 0 {
+			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"error": map[string]any{"code": "validacion", "message": v.Mensaje, "campo": v.Campo},
+				"vista": res,
+			})
+			return
+		}
 		h.auth.ResponderError(w, r, err)
 		return
 	}

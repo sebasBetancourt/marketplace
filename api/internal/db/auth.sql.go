@@ -12,6 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const aceptarDatosCliente = `-- name: AceptarDatosCliente :exec
+UPDATE clientes SET acepta_datos_en = coalesce(acepta_datos_en, now()), actualizado_en = now() WHERE id = $1
+`
+
+// La ferretería acepta el tratamiento de datos al crear su cuenta (Ley 1581).
+func (q *Queries) AceptarDatosCliente(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, aceptarDatosCliente, id)
+	return err
+}
+
 const activarTOTP = `-- name: ActivarTOTP :execrows
 UPDATE usuarios
 SET totp_activado_en = now(), totp_ultimo_paso = $1
@@ -406,6 +416,46 @@ func (q *Queries) GuardarSecretoTOTP(ctx context.Context, arg GuardarSecretoTOTP
 	return result.RowsAffected(), nil
 }
 
+const invitacionPorToken = `-- name: InvitacionPorToken :one
+
+SELECT i.id, i.cliente_id, i.vence_en, i.usada_en, i.anulada_en, c.razon_social, c.ciudad,
+       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta
+FROM invitaciones_cliente i
+JOIN clientes c ON c.id = i.cliente_id
+WHERE i.token_hash = $1
+FOR UPDATE OF i
+`
+
+type InvitacionPorTokenRow struct {
+	ID          int64
+	ClienteID   int64
+	VenceEn     pgtype.Timestamptz
+	UsadaEn     pgtype.Timestamptz
+	AnuladaEn   pgtype.Timestamptz
+	RazonSocial string
+	Ciudad      string
+	TieneCuenta bool
+}
+
+// ---------------------------------------------------------------------------
+// Registro con invitación (docs/plan-fase2-clientes.md, D10)
+// ---------------------------------------------------------------------------
+func (q *Queries) InvitacionPorToken(ctx context.Context, tokenHash []byte) (InvitacionPorTokenRow, error) {
+	row := q.db.QueryRow(ctx, invitacionPorToken, tokenHash)
+	var i InvitacionPorTokenRow
+	err := row.Scan(
+		&i.ID,
+		&i.ClienteID,
+		&i.VenceEn,
+		&i.UsadaEn,
+		&i.AnuladaEn,
+		&i.RazonSocial,
+		&i.Ciudad,
+		&i.TieneCuenta,
+	)
+	return i, err
+}
+
 const listarSesionesVigentes = `-- name: ListarSesionesVigentes :many
 SELECT id, canal, ip, user_agent, creado_en, ultimo_uso_en, expira_en
 FROM sesiones
@@ -606,5 +656,19 @@ UPDATE sesiones SET ultimo_uso_en = now() WHERE id = $1
 
 func (q *Queries) TocarSesion(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, tocarSesion, id)
+	return err
+}
+
+const usarInvitacion = `-- name: UsarInvitacion :exec
+UPDATE invitaciones_cliente SET usada_en = now(), usuario_id = $1 WHERE id = $2
+`
+
+type UsarInvitacionParams struct {
+	UsuarioID pgtype.Int8
+	ID        int64
+}
+
+func (q *Queries) UsarInvitacion(ctx context.Context, arg UsarInvitacionParams) error {
+	_, err := q.db.Exec(ctx, usarInvitacion, arg.UsuarioID, arg.ID)
 	return err
 }

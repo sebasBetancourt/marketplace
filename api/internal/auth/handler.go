@@ -44,6 +44,9 @@ func (h *Handler) Routes(r chi.Router) {
 	r.With(sensible).Post("/2fa", h.verificar2FA)
 	r.With(sensible).Post("/registro", h.registro)
 	r.With(sensible).Post("/registro-proveedor", h.registroProveedor)
+	// Invitaciones: los intentos con enlaces inválidos cuentan en el mismo límite.
+	r.With(sensible).Get("/invitacion/{token}", h.verInvitacion)
+	r.With(sensible).Post("/registro-invitacion", h.registroInvitacion)
 
 	// Lo único que puede hacer quien debe cambiar la contraseña.
 	r.Group(func(r chi.Router) {
@@ -228,6 +231,41 @@ func (h *Handler) registro(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := h.svc.RegistrarCliente(r.Context(), RegistroCliente(req), meta(r))
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	h.cookies.poner(w, res.Token, res.Expira)
+	u := nuevoUsuarioResponse(res.Usuario)
+	httpx.WriteJSON(w, http.StatusCreated, loginResponse{Usuario: &u})
+}
+
+func (h *Handler) verInvitacion(w http.ResponseWriter, r *http.Request) {
+	inv, err := h.svc.VerInvitacion(r.Context(), chi.URLParam(r, "token"))
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, inv)
+}
+
+type registroInvitacionRequest struct {
+	Token       string `json:"token"`
+	Nombre      string `json:"nombre"`
+	Email       string `json:"email"`
+	Celular     string `json:"celular"`
+	Password    string `json:"password"`
+	AceptaDatos bool   `json:"acepta_datos"`
+}
+
+// registroInvitacion crea la cuenta de una ferretería ya registrada (con su
+// enlace de invitación) y deja la sesión iniciada.
+func (h *Handler) registroInvitacion(w http.ResponseWriter, r *http.Request) {
+	var req registroInvitacionRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	res, err := h.svc.RegistrarConInvitacion(r.Context(), RegistroInvitacion(req), meta(r))
 	if err != nil {
 		h.responderError(w, r, err)
 		return
@@ -501,6 +539,9 @@ func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err err
 		httpx.WriteError(w, http.StatusUnauthorized, "credenciales_invalidas", "Usuario o contraseña incorrectos")
 	case errors.Is(err, ErrPasswordActual):
 		httpx.WriteError(w, http.StatusUnauthorized, "password_actual_incorrecta", "La contraseña actual no es correcta")
+	case errors.Is(err, ErrInvitacionInvalida):
+		httpx.WriteError(w, http.StatusNotFound, "invitacion_invalida",
+			"Este enlace ya no sirve: se usó, venció o tu proveedor generó uno nuevo. Pídele que te envíe otro.")
 	case errors.Is(err, ErrCodigoRequerido):
 		httpx.WriteError(w, http.StatusBadRequest, "codigo_requerido", "Ingresa el código de tu app de verificación")
 	case errors.Is(err, ErrPasswordCorto), errors.Is(err, ErrPasswordLargo), errors.Is(err, ErrPasswordIgual):

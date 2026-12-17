@@ -146,3 +146,22 @@ WHERE id = @id;
 UPDATE usuarios
 SET password_hash = @password_hash, debe_cambiar_password = false, actualizado_en = now()
 WHERE id = @id;
+
+-- ---------------------------------------------------------------------------
+-- Registro con invitación (docs/plan-fase2-clientes.md, D10)
+-- ---------------------------------------------------------------------------
+
+-- name: InvitacionPorToken :one
+SELECT i.id, i.cliente_id, i.vence_en, i.usada_en, i.anulada_en, c.razon_social, c.ciudad,
+       EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta
+FROM invitaciones_cliente i
+JOIN clientes c ON c.id = i.cliente_id
+WHERE i.token_hash = @token_hash
+FOR UPDATE OF i;
+
+-- name: UsarInvitacion :exec
+UPDATE invitaciones_cliente SET usada_en = now(), usuario_id = @usuario_id WHERE id = @id;
+
+-- La ferretería acepta el tratamiento de datos al crear su cuenta (Ley 1581).
+-- name: AceptarDatosCliente :exec
+UPDATE clientes SET acepta_datos_en = coalesce(acepta_datos_en, now()), actualizado_en = now() WHERE id = @id;

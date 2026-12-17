@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Search, UserRound } from 'lucide-react'
+import { Plus, Search, Upload, UserRound } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
@@ -80,12 +80,20 @@ export function ClientesPage() {
   }
 
   const botonAgregar = puedeAgregar && (
-    <Link
+    <>
+      <Link
+        to="/clientes/importar"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+      >
+        <Upload className="size-4" aria-hidden="true" /> Importar
+      </Link>
+      <Link
       to="/clientes/nuevo"
       className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
     >
-      <Plus className="size-4" aria-hidden="true" /> Agregar cliente
-    </Link>
+        <Plus className="size-4" aria-hidden="true" /> Agregar cliente
+      </Link>
+    </>
   )
 
   if (datos && datos.total === 0 && !q && !origen && !filtro && pagina === 1) {

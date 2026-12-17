@@ -169,6 +169,8 @@ type Detalle struct {
 	Fiscal        Fiscal            `json:"fiscal"`
 	// Por cada sucursal visible donde es cliente.
 	Condiciones []Condicion `json:"condiciones"`
+	// Enlace de invitación a la tienda sin usar (solo si no tiene cuenta).
+	Invitacion *InvitacionVigente `json:"invitacion"`
 }
 
 // Obtener responde "no encontrado" si la ferretería no es cliente de la
@@ -211,6 +213,11 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Det
 	}
 	if d.Condiciones, err = s.condiciones(ctx, prov, sucursales, id); err != nil {
 		return Detalle{}, err
+	}
+	if !d.TieneCuenta {
+		if d.Invitacion, err = s.invitacionVigente(ctx, id); err != nil {
+			return Detalle{}, err
+		}
 	}
 	return d, nil
 }

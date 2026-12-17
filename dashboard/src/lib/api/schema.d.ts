@@ -97,6 +97,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/invitacion/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Ferretería de un enlace de invitación (público)
+         * @description Para mostrar "Vas a crear la cuenta de …". 404 invitacion_invalida si se usó, venció o se anuló. Cuenta en el límite de peticiones del registro.
+         */
+        get: operations["verInvitacion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/registro-invitacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crear la cuenta de una ferretería ya registrada, con su enlace de invitación
+         * @description La cuenta queda ligada a la ferretería de la invitación (no se crea otra), se registra la aceptación del
+         *     tratamiento de datos (Ley 1581), el enlace queda usado y la sesión iniciada en la tienda.
+         */
+        post: operations["registroInvitacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/registro-proveedor": {
         parameters: {
             query?: never;
@@ -1194,6 +1237,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clientes/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vista previa o aplicar un CSV de clientes (permiso clientes:administrar; solo una distribuidora)
+         * @description Busca cada ferretería por tipo y número de documento y, si no, por teléfono. Si existe, completa los datos
+         *     vacíos (no pisa los llenos) y la vincula a la sucursal; si no, la crea. Las condiciones se fijan en la sucursal.
+         *     No crea cuentas (se invitan aparte). Sin aplicar=true no escribe nada. Aplicar es todo o nada: con filas con
+         *     error responde 422 con la vista en `vista`.
+         */
+        post: operations["importarClientes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}/invitacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generar el enlace de invitación a la tienda (permiso clientes:administrar; solo una distribuidora)
+         * @description Para una ferretería sin cuenta. Anula el anterior y vence en 7 días. El token se muestra una sola vez: el panel
+         *     arma el enlace {tienda}/registro?invitacion={token}.
+         */
+        post: operations["invitarCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clientes/{id}/fiscal": {
         parameters: {
             query?: never;
@@ -2199,6 +2288,41 @@ export interface components {
             fiscal: components["schemas"]["DatosFiscales"];
             /** @description Por cada sucursal visible donde es cliente */
             condiciones: components["schemas"]["CondicionesCliente"][];
+            /** @description Enlace de invitación sin usar ni vencer (solo si no tiene cuenta). El token no se vuelve a mostrar */
+            invitacion: null | {
+                /** Format: date-time */
+                creado_en: string;
+                /** Format: date-time */
+                vence_en: string;
+                proveedor: string;
+            };
+        };
+        VistaImportacionClientes: {
+            aplicada: boolean;
+            resumen: {
+                crear: number;
+                vincular: number;
+                actualizar: number;
+                errores: number;
+            };
+            filas: components["schemas"]["FilaImportacionClientes"][];
+        };
+        FilaImportacionClientes: {
+            /** @description Fila del archivo (el encabezado es la 1) */
+            fila: number;
+            razon_social: string;
+            documento: string | null;
+            /**
+             * @description vincular: ya estaba en S.T.A.R; actualizar: ya era cliente de la sucursal
+             * @enum {string}
+             */
+            accion: "crear" | "vincular" | "actualizar" | "error";
+            /** @description Campos vacíos que se completan */
+            cambios: string[];
+            /** @description "A crédito · 30 días" o "De contado"; null si el archivo no las trae */
+            condiciones: string | null;
+            avisos: string[];
+            error: string | null;
         };
         Municipio: {
             /**
@@ -3139,6 +3263,67 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Bloqueado"];
+        };
+    };
+    verInvitacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        razon_social: string;
+                        ciudad: string;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            429: components["responses"]["Bloqueado"];
+        };
+    };
+    registroInvitacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    nombre: string;
+                    email?: string;
+                    celular?: string;
+                    password: string;
+                    acepta_datos: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Cuenta creada y sesión iniciada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["Bloqueado"];
         };
@@ -4929,6 +5114,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClienteDetalle"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    importarClientes: {
+        parameters: {
+            query?: {
+                aplicar?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Máximo 2 MB y 2.000 filas
+                     */
+                    csv: string;
+                    /**
+                     * Format: int64
+                     * @description Sin ella, la principal
+                     */
+                    sucursal_id?: number;
+                    /**
+                     * @description Las ferreterías autorizaron el registro de sus datos (Ley 1581)
+                     * @enum {string}
+                     */
+                    autorizado: "true";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaImportacionClientes"];
+                };
+            };
+            /** @description Error de validación; con filas con error al aplicar, trae `vista` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"] & {
+                        vista?: components["schemas"]["VistaImportacionClientes"];
+                    };
+                };
+            };
+        };
+    };
+    invitarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitación creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                        /** Format: date-time */
+                        vence_en: string;
+                    };
                 };
             };
             404: components["responses"]["Error"];

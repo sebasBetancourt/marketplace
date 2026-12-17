@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
-import { llamar } from '@/lib/api/errores'
+import { ErrorApi, llamar } from '@/lib/api/errores'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type ClienteFila = components['schemas']['ClienteFila']
@@ -109,5 +109,61 @@ export function useMunicipios(q: string) {
     enabled: texto.length >= 2,
     staleTime: 24 * 60 * 60 * 1000,
     placeholderData: keepPreviousData,
+  })
+}
+
+export type VistaImportacionClientes = components['schemas']['VistaImportacionClientes']
+
+// Error al importar: con filas con error al aplicar, la API devuelve la vista para mostrarlas.
+export class ErrorImportacion extends ErrorApi {
+  readonly vista: VistaImportacionClientes | null
+  constructor(status: number, codigo: string, mensaje: string, campo: string | undefined, vista: VistaImportacionClientes | null) {
+    super(status, codigo, mensaje, campo)
+    this.vista = vista
+  }
+}
+
+export function useImportarClientes() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { csv: File; aplicar: boolean; sucursalId?: number; autorizado: boolean }) => {
+      const body = new FormData()
+      body.append('csv', v.csv)
+      if (v.sucursalId) body.append('sucursal_id', String(v.sucursalId))
+      body.append('autorizado', v.autorizado ? 'true' : 'false')
+      let res: Response
+      try {
+        res = await fetch(`/api/clientes/importar?aplicar=${v.aplicar ? 'true' : 'false'}`, {
+          method: 'POST',
+          body,
+          credentials: 'include',
+        })
+      } catch {
+        throw new ErrorApi(0, 'sin_conexion', 'No hay conexión con el servidor. Revisa tu internet.')
+      }
+      const cuerpo = await res.json().catch(() => null)
+      if (!res.ok) {
+        throw new ErrorImportacion(
+          res.status,
+          cuerpo?.error?.code ?? 'error_desconocido',
+          cuerpo?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.',
+          cuerpo?.error?.campo,
+          cuerpo?.vista ?? null,
+        )
+      }
+      return cuerpo as VistaImportacionClientes
+    },
+    onSuccess: (_r, v) => {
+      if (v.aplicar) void queryClient.invalidateQueries({ queryKey: ['clientes'] })
+    },
+  })
+}
+
+// Genera el enlace de invitación a la tienda (el token se ve una sola vez).
+export function useInvitarCliente(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => llamar(api.POST('/clientes/{id}/invitacion', { params: { path: { id } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['cliente', id] }),
   })
 }

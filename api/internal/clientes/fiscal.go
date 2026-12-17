@@ -489,28 +489,11 @@ func (s *Service) EditarCondiciones(ctx context.Context, actor auth.Sesion, id i
 		if err != nil {
 			return err
 		}
-		p := db.ActualizarCondicionesParams{ClienteID: id, SucursalID: suc, ProveedorID: prov, FormaPago: in.FormaPago}
-		switch in.FormaPago {
-		case "contado":
-			// A contado no hay plazo ni cupo.
-		case "credito":
-			plazo := antes.PlazoCreditoDefecto
-			if in.PlazoDias != nil {
-				plazo = *in.PlazoDias
-			}
-			if plazo < 1 || plazo > 365 {
-				return validacion.Nuevo("plazo_dias", "El plazo debe estar entre 1 y 365 días")
-			}
-			p.PlazoDias = pgtype.Int4{Int32: plazo, Valid: true}
-			if in.Cupo != nil {
-				if *in.Cupo <= 0 {
-					return validacion.Nuevo("cupo", "Escribe un cupo mayor a cero, o déjalo vacío para no tener límite")
-				}
-				p.Cupo = pgtype.Int8{Int64: *in.Cupo, Valid: true}
-			}
-		default:
-			return validacion.Nuevo("forma_pago", "Elige contado o crédito")
+		p, err := armarCondiciones(in.FormaPago, in.PlazoDias, in.Cupo, antes.PlazoCreditoDefecto)
+		if err != nil {
+			return err
 		}
+		p.ClienteID, p.SucursalID, p.ProveedorID = id, suc, prov
 		if err := q.ActualizarCondiciones(ctx, p); err != nil {
 			return err
 		}
@@ -531,6 +514,34 @@ func (s *Service) EditarCondiciones(ctx context.Context, actor auth.Sesion, id i
 		return Detalle{}, err
 	}
 	return s.Obtener(ctx, actor, id)
+}
+
+// armarCondiciones valida contado o crédito (el panel y la importación usan la
+// misma regla). A contado no hay plazo ni cupo; a crédito sin plazo, el de la
+// sucursal; cupo vacío = sin límite.
+func armarCondiciones(forma string, plazoDias *int32, cupo *int64, plazoDefecto int32) (db.ActualizarCondicionesParams, error) {
+	p := db.ActualizarCondicionesParams{FormaPago: forma}
+	switch forma {
+	case "contado":
+	case "credito":
+		plazo := plazoDefecto
+		if plazoDias != nil {
+			plazo = *plazoDias
+		}
+		if plazo < 1 || plazo > 365 {
+			return p, validacion.Nuevo("plazo_dias", "El plazo debe estar entre 1 y 365 días")
+		}
+		p.PlazoDias = pgtype.Int4{Int32: plazo, Valid: true}
+		if cupo != nil {
+			if *cupo <= 0 {
+				return p, validacion.Nuevo("cupo", "Escribe un cupo mayor a cero, o déjalo vacío para no tener límite")
+			}
+			p.Cupo = pgtype.Int8{Int64: *cupo, Valid: true}
+		}
+	default:
+		return p, validacion.Nuevo("forma_pago", "Elige contado o crédito")
+	}
+	return p, nil
 }
 
 type DatosBloqueo struct {

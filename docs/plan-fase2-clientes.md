@@ -283,7 +283,20 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    - `Permissions-Policy` de la tienda pasa a `geolocation=(self)` (antes la bloqueaba del todo); `seguridad.md` lo anota.
    - Pruebas: 20 de punta a punta (`e2e-fase2-tienda.sh`). La revisión visual en el navegador queda pendiente: había un
      `next dev` de la tienda corriendo y Next no permite otro en la misma carpeta.
-7. **Importación** de clientes (API y pantalla) e **invitaciones** a la tienda.
+7. ✅ **Importación** de clientes (API y pantalla) e **invitaciones** a la tienda.
+   - `POST /clientes/importar` (multipart: `csv`, `sucursal_id`, `autorizado`; `?aplicar=true`). La vista previa corre
+     lo mismo en una transacción que se deshace: lo que muestra es lo que pasa. Por fila: crear, vincular (ya estaba en
+     S.T.A.R), actualizar (ya era cliente de la sucursal) o error; qué campos vacíos se completan, condiciones y avisos
+     (NIT deducido, misma ferretería que otra fila, documento distinto al registrado). Aplicar con errores: 422 con la
+     vista. El municipio acepta código DANE, nombre o "nombre, departamento" (si hay homónimos, pide el departamento).
+   - Plantilla propia (sin archivo de Siscontri): `/clientes/importar` en el panel, con explicación de columnas y la
+     casilla de Ley 1581.
+   - Invitaciones: `POST /clientes/{id}/invitacion` (token de 32 bytes, se guarda su hash, 7 días, anula la anterior);
+     la ficha muestra la vigente. El panel arma `{VITE_TIENDA_URL}/registro?invitacion=…` con "Enviar por WhatsApp" y
+     "Copiar". Tienda: `GET /auth/invitacion/{token}` y `POST /auth/registro-invitacion` (mismo límite por IP que el
+     login y el registro); la cuenta queda ligada a esa ferretería, registra `acepta_datos_en` y lleva a *Mi ferretería*.
+   - Pruebas: 46 de punta a punta (`e2e-fase2-importar.sh`). Panel revisado en el navegador (vista previa, aplicar e
+     invitación); el registro con invitación en la tienda queda por revisar a la vista.
 8. **Docs**: `contabilidad.md` (fase 2 ✅), `AGENTS.md`, `auth.md` (quién edita datos fiscales) y `scope.md`.
 
 ## 7. Verificación

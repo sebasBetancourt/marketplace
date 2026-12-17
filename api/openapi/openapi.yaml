@@ -103,6 +103,60 @@ paths:
         "422": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Bloqueado" }
 
+  /auth/invitacion/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string, maxLength: 100 } }
+    get:
+      tags: [auth]
+      summary: Ferretería de un enlace de invitación (público)
+      description: Para mostrar "Vas a crear la cuenta de …". 404 invitacion_invalida si se usó, venció o se anuló. Cuenta en el límite de peticiones del registro.
+      operationId: verInvitacion
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [razon_social, ciudad]
+                properties:
+                  razon_social: { type: string }
+                  ciudad: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
+
+  /auth/registro-invitacion:
+    post:
+      tags: [auth]
+      summary: Crear la cuenta de una ferretería ya registrada, con su enlace de invitación
+      description: |
+        La cuenta queda ligada a la ferretería de la invitación (no se crea otra), se registra la aceptación del
+        tratamiento de datos (Ley 1581), el enlace queda usado y la sesión iniciada en la tienda.
+      operationId: registroInvitacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, nombre, password, acepta_datos]
+              properties:
+                token: { type: string }
+                nombre: { type: string }
+                email: { type: string }
+                celular: { type: string }
+                password: { type: string }
+                acepta_datos: { type: boolean }
+      responses:
+        "201":
+          description: Cuenta creada y sesión iniciada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Bloqueado" }
+
   /auth/registro-proveedor:
     post:
       tags: [auth]
@@ -1400,6 +1454,70 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /clientes/importar:
+    post:
+      tags: [clientes]
+      summary: Vista previa o aplicar un CSV de clientes (permiso clientes:administrar; solo una distribuidora)
+      description: |
+        Busca cada ferretería por tipo y número de documento y, si no, por teléfono. Si existe, completa los datos
+        vacíos (no pisa los llenos) y la vincula a la sucursal; si no, la crea. Las condiciones se fijan en la sucursal.
+        No crea cuentas (se invitan aparte). Sin aplicar=true no escribe nada. Aplicar es todo o nada: con filas con
+        error responde 422 con la vista en `vista`.
+      operationId: importarClientes
+      parameters:
+        - { name: aplicar, in: query, schema: { type: boolean, default: false } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [csv, autorizado]
+              properties:
+                csv: { type: string, format: binary, description: "Máximo 2 MB y 2.000 filas" }
+                sucursal_id: { type: integer, format: int64, description: "Sin ella, la principal" }
+                autorizado: { type: string, enum: ["true"], description: "Las ferreterías autorizaron el registro de sus datos (Ley 1581)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VistaImportacionClientes" }
+        "422":
+          description: Error de validación; con filas con error al aplicar, trae `vista`
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Error" }
+                  - type: object
+                    properties:
+                      vista: { $ref: "#/components/schemas/VistaImportacionClientes" }
+
+  /clientes/{id}/invitacion:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [clientes]
+      summary: Generar el enlace de invitación a la tienda (permiso clientes:administrar; solo una distribuidora)
+      description: |
+        Para una ferretería sin cuenta. Anula el anterior y vence en 7 días. El token se muestra una sola vez: el panel
+        arma el enlace {tienda}/registro?invitacion={token}.
+      operationId: invitarCliente
+      responses:
+        "201":
+          description: Invitación creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, vence_en]
+                properties:
+                  token: { type: string }
+                  vence_en: { type: string, format: date-time }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /clientes/{id}/fiscal:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -2511,7 +2629,7 @@ components:
 
     ClienteDetalle:
       type: object
-      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, sucursales, pedidos, fiscal, condiciones]
+      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, sucursales, pedidos, fiscal, condiciones, invitacion]
       properties:
         id: { type: integer, format: int64 }
         razon_social: { type: string }
@@ -2549,6 +2667,49 @@ components:
           type: array
           description: Por cada sucursal visible donde es cliente
           items: { $ref: "#/components/schemas/CondicionesCliente" }
+        invitacion:
+          description: Enlace de invitación sin usar ni vencer (solo si no tiene cuenta). El token no se vuelve a mostrar
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [creado_en, vence_en, proveedor]
+              properties:
+                creado_en: { type: string, format: date-time }
+                vence_en: { type: string, format: date-time }
+                proveedor: { type: string }
+
+    VistaImportacionClientes:
+      type: object
+      required: [filas, resumen, aplicada]
+      properties:
+        aplicada: { type: boolean }
+        resumen:
+          type: object
+          required: [crear, vincular, actualizar, errores]
+          properties:
+            crear: { type: integer }
+            vincular: { type: integer }
+            actualizar: { type: integer }
+            errores: { type: integer }
+        filas:
+          type: array
+          items: { $ref: "#/components/schemas/FilaImportacionClientes" }
+
+    FilaImportacionClientes:
+      type: object
+      required: [fila, razon_social, documento, accion, cambios, condiciones, avisos, error]
+      properties:
+        fila: { type: integer, description: "Fila del archivo (el encabezado es la 1)" }
+        razon_social: { type: string }
+        documento: { type: [string, "null"] }
+        accion:
+          type: string
+          enum: [crear, vincular, actualizar, error]
+          description: "vincular: ya estaba en S.T.A.R; actualizar: ya era cliente de la sucursal"
+        cambios: { type: array, items: { type: string }, description: "Campos vacíos que se completan" }
+        condiciones: { type: [string, "null"], description: "\"A crédito · 30 días\" o \"De contado\"; null si el archivo no las trae" }
+        avisos: { type: array, items: { type: string } }
+        error: { type: [string, "null"] }
 
     Municipio:
       type: object

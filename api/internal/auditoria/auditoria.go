@@ -56,6 +56,8 @@ const (
 	ClienteCondiciones   = "cliente_condiciones"
 	ClienteBloqueado     = "cliente_bloqueado"
 	ClienteDesbloqueado  = "cliente_desbloqueado"
+	ClienteInvitado      = "cliente_invitado"
+	ClientesImportados   = "clientes_importados"
 	ProveedorEditado     = "proveedor_editado"
 	SucursalCreada       = "sucursal_creada"
 	SucursalEditada      = "sucursal_editada"

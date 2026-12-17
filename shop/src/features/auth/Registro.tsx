@@ -3,6 +3,7 @@
 import { ShoppingCart, Store, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FormularioRegistro } from "@/features/auth/FormularioRegistro";
+import { FormularioRegistroInvitacion } from "@/features/auth/FormularioRegistroInvitacion";
 import { FormularioRegistroProveedor } from "@/features/auth/FormularioRegistroProveedor";
 
 type Tipo = "comprar" | "vender";
@@ -29,6 +30,8 @@ export function Registro() {
   const router = useRouter();
   const ruta = usePathname();
   const tipo = params.get("tipo") as Tipo | null;
+  // Enlace de invitación de un proveedor: la ferretería ya existe.
+  const invitacion = params.get("invitacion");
 
   function elegir(t: Tipo | null) {
     const p = new URLSearchParams(params);
@@ -37,6 +40,8 @@ export function Registro() {
     const qs = p.toString();
     router.replace(qs ? `${ruta}?${qs}` : ruta, { scroll: false });
   }
+
+  if (invitacion) return <FormularioRegistroInvitacion token={invitacion} />;
 
   if (tipo === "comprar" || tipo === "vender") {
     const volver = (

@@ -11,6 +11,7 @@ import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
 import { BilleteraCliente } from '@/features/bonos/BilleteraCliente'
 import { useCliente, type ClienteDetalle } from '@/features/clientes/api'
 import { CondicionesPorSucursal } from '@/features/clientes/TarjetaCondiciones'
+import { TarjetaCuentaTienda } from '@/features/clientes/TarjetaCuentaTienda'
 import { TarjetaFiscal } from '@/features/clientes/TarjetaFiscal'
 import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
 import { esErrorApi } from '@/lib/api/errores'
@@ -181,18 +182,7 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
               </a>
             </div>
           </Tarjeta>
-          <Tarjeta className="p-4 text-sm">
-            <h2 className="mb-2 font-semibold">Cuenta en la tienda</h2>
-            <p>{c.tiene_cuenta ? 'Tiene cuenta: puede hacer pedidos en línea.' : 'No tiene cuenta todavía.'}</p>
-            <p className="mt-2 text-xs text-zinc-500">
-              {c.acepta_datos_en
-                ? `Aceptó el tratamiento de datos el ${formatoFechaHora(c.acepta_datos_en)}`
-                : 'Aún no ha aceptado la política de tratamiento de datos (la registraste tú con su autorización).'}
-            </p>
-            {c.vinculado_en && (
-              <p className="mt-1 text-xs text-zinc-500">Es tu cliente desde el {formatoFechaHora(c.vinculado_en)}</p>
-            )}
-          </Tarjeta>
+          <TarjetaCuentaTienda cliente={c} puedeInvitar={gestionaEnCuenta(usuario, 'clientes:administrar')} />
         </div>
       </div>
     </>

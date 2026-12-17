@@ -149,6 +149,21 @@ func (q *Queries) ActualizarUbicacionCliente(ctx context.Context, arg Actualizar
 	return err
 }
 
+const anularInvitacionesCliente = `-- name: AnularInvitacionesCliente :exec
+
+UPDATE invitaciones_cliente SET anulada_en = now()
+WHERE cliente_id = $1 AND usada_en IS NULL AND anulada_en IS NULL
+`
+
+// ---------------------------------------------------------------------------
+// Invitaciones a la tienda (D10)
+// ---------------------------------------------------------------------------
+// Generar una nueva anula la anterior (una sola vigente por ferretería).
+func (q *Queries) AnularInvitacionesCliente(ctx context.Context, clienteID int64) error {
+	_, err := q.db.Exec(ctx, anularInvitacionesCliente, clienteID)
+	return err
+}
+
 const bloqueosDeCliente = `-- name: BloqueosDeCliente :many
 
 SELECT su.slug, su.nombre, su.whatsapp, pc.motivo_bloqueo
@@ -280,6 +295,91 @@ func (q *Queries) CambiarBloqueoCliente(ctx context.Context, arg CambiarBloqueoC
 		arg.ClienteID,
 		arg.SucursalID,
 		arg.ProveedorID,
+	)
+	return err
+}
+
+const clientePorDocumento = `-- name: ClientePorDocumento :one
+
+SELECT id FROM clientes WHERE coalesce(tipo_documento, '31') = $1 AND nit = $2
+`
+
+type ClientePorDocumentoParams struct {
+	TipoDocumento pgtype.Text
+	Nit           pgtype.Text
+}
+
+// ---------------------------------------------------------------------------
+// Importación de clientes (docs/plan-fase2-clientes.md, sección 5)
+// ---------------------------------------------------------------------------
+// Un número sin tipo cuenta como NIT (igual que el índice único).
+func (q *Queries) ClientePorDocumento(ctx context.Context, arg ClientePorDocumentoParams) (int64, error) {
+	row := q.db.QueryRow(ctx, clientePorDocumento, arg.TipoDocumento, arg.Nit)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const clientePorTelefono = `-- name: ClientePorTelefono :one
+SELECT id FROM clientes WHERE telefono = $1 ORDER BY id LIMIT 1
+`
+
+func (q *Queries) ClientePorTelefono(ctx context.Context, telefono string) (int64, error) {
+	row := q.db.QueryRow(ctx, clientePorTelefono, telefono)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const completarFiscalCliente = `-- name: CompletarFiscalCliente :exec
+UPDATE clientes
+SET tipo_persona = coalesce(tipo_persona, $1),
+    tipo_documento = CASE WHEN nit IS NULL AND $2::text IS NOT NULL THEN $3 ELSE tipo_documento END,
+    dv = CASE WHEN nit IS NULL AND $2::text IS NOT NULL THEN $4 ELSE dv END,
+    nit = coalesce(nit, $2),
+    nombre_comercial = coalesce(nombre_comercial, $5),
+    responsabilidades = CASE WHEN responsabilidades = '{R-99-PN}' AND $6::text[] IS NOT NULL
+                             THEN $6::text[] ELSE responsabilidades END,
+    ciudad = CASE WHEN municipio_codigo IS NULL AND $7::text IS NOT NULL THEN $7 ELSE ciudad END,
+    municipio_codigo = coalesce(municipio_codigo, $8),
+    email = coalesce(email, $9),
+    email_facturacion = coalesce(email_facturacion, $10),
+    fiscal_actualizado_en = now(), fiscal_actualizado_por = $11, actualizado_en = now()
+WHERE id = $12
+`
+
+type CompletarFiscalClienteParams struct {
+	TipoPersona       pgtype.Text
+	Nit               pgtype.Text
+	TipoDocumento     pgtype.Text
+	Dv                pgtype.Int2
+	NombreComercial   pgtype.Text
+	Responsabilidades []string
+	Ciudad            pgtype.Text
+	MunicipioCodigo   pgtype.Text
+	Email             pgtype.Text
+	EmailFacturacion  pgtype.Text
+	UsuarioID         pgtype.Int8
+	ID                int64
+}
+
+// Completa solo lo vacío: nunca pisa lo que ya tiene la ferretería. El
+// documento va completo (tipo, número y DV) o no va. Las responsabilidades
+// se completan si están en "no aplica".
+func (q *Queries) CompletarFiscalCliente(ctx context.Context, arg CompletarFiscalClienteParams) error {
+	_, err := q.db.Exec(ctx, completarFiscalCliente,
+		arg.TipoPersona,
+		arg.Nit,
+		arg.TipoDocumento,
+		arg.Dv,
+		arg.NombreComercial,
+		arg.Responsabilidades,
+		arg.Ciudad,
+		arg.MunicipioCodigo,
+		arg.Email,
+		arg.EmailFacturacion,
+		arg.UsuarioID,
+		arg.ID,
 	)
 	return err
 }
@@ -482,6 +582,33 @@ func (q *Queries) CrearCliente(ctx context.Context, arg CrearClienteParams) (int
 	return id, err
 }
 
+const crearInvitacion = `-- name: CrearInvitacion :one
+INSERT INTO invitaciones_cliente (cliente_id, proveedor_id, creado_por, token_hash, vence_en)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id
+`
+
+type CrearInvitacionParams struct {
+	ClienteID   int64
+	ProveedorID int64
+	CreadoPor   int64
+	TokenHash   []byte
+	VenceEn     pgtype.Timestamptz
+}
+
+func (q *Queries) CrearInvitacion(ctx context.Context, arg CrearInvitacionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, crearInvitacion,
+		arg.ClienteID,
+		arg.ProveedorID,
+		arg.CreadoPor,
+		arg.TokenHash,
+		arg.VenceEn,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const exigirCambioPassword = `-- name: ExigirCambioPassword :exec
 UPDATE usuarios SET debe_cambiar_password = true WHERE id = $1
 `
@@ -562,6 +689,27 @@ func (q *Queries) FiscalDeCliente(ctx context.Context, id int64) (FiscalDeClient
 		&i.ActualizadoPorCuenta,
 		&i.ActualizadoPorFerreteria,
 	)
+	return i, err
+}
+
+const invitacionVigente = `-- name: InvitacionVigente :one
+SELECT i.creado_en, i.vence_en, pr.nombre AS proveedor_nombre
+FROM invitaciones_cliente i
+JOIN proveedores pr ON pr.id = i.proveedor_id
+WHERE i.cliente_id = $1 AND i.usada_en IS NULL AND i.anulada_en IS NULL AND i.vence_en > now()
+`
+
+type InvitacionVigenteRow struct {
+	CreadoEn        pgtype.Timestamptz
+	VenceEn         pgtype.Timestamptz
+	ProveedorNombre string
+}
+
+// La vigente (sin usar, sin anular y sin vencer), para mostrarla en la ficha.
+func (q *Queries) InvitacionVigente(ctx context.Context, clienteID int64) (InvitacionVigenteRow, error) {
+	row := q.db.QueryRow(ctx, invitacionVigente, clienteID)
+	var i InvitacionVigenteRow
+	err := row.Scan(&i.CreadoEn, &i.VenceEn, &i.ProveedorNombre)
 	return i, err
 }
 
@@ -716,6 +864,46 @@ func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) 
 	return items, nil
 }
 
+const municipiosPorNombre = `-- name: MunicipiosPorNombre :many
+SELECT codigo, nombre, departamento_codigo, departamento FROM municipios
+WHERE translate(lower(nombre), 'áéíóúüñ', 'aeiouun') = $1::text
+  AND ($2::text = '' OR translate(lower(departamento), 'áéíóúüñ', 'aeiouun') = $2::text)
+ORDER BY codigo
+LIMIT 5
+`
+
+type MunicipiosPorNombreParams struct {
+	Nombre       string
+	Departamento string
+}
+
+// Municipios con ese nombre exacto (sin tildes ni mayúsculas), y opcionalmente
+// ese departamento. Más de uno = hay que usar el código DANE.
+func (q *Queries) MunicipiosPorNombre(ctx context.Context, arg MunicipiosPorNombreParams) ([]Municipio, error) {
+	rows, err := q.db.Query(ctx, municipiosPorNombre, arg.Nombre, arg.Departamento)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Municipio{}
+	for rows.Next() {
+		var i Municipio
+		if err := rows.Scan(
+			&i.Codigo,
+			&i.Nombre,
+			&i.DepartamentoCodigo,
+			&i.Departamento,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const obtenerClientePanel = `-- name: ObtenerClientePanel :one
 SELECT c.id, c.razon_social, c.nit, c.ciudad, c.direccion, c.telefono, c.email, c.estado, c.creado_en,
        c.acepta_datos_en, coalesce(pc.origen::text, '')::text AS origen, pc.creado_en AS vinculado_en,
@@ -794,6 +982,17 @@ func (q *Queries) ObtenerMunicipio(ctx context.Context, codigo string) (Municipi
 		&i.Departamento,
 	)
 	return i, err
+}
+
+const plazoCreditoDeSucursal = `-- name: PlazoCreditoDeSucursal :one
+SELECT plazo_credito_defecto FROM sucursales WHERE id = $1
+`
+
+func (q *Queries) PlazoCreditoDeSucursal(ctx context.Context, id int64) (int32, error) {
+	row := q.db.QueryRow(ctx, plazoCreditoDeSucursal, id)
+	var plazo_credito_defecto int32
+	err := row.Scan(&plazo_credito_defecto)
+	return plazo_credito_defecto, err
 }
 
 const subpedidosDeCliente = `-- name: SubpedidosDeCliente :many
