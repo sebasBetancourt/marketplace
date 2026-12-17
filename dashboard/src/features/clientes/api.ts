@@ -8,6 +8,16 @@ export type ClienteFila = components['schemas']['ClienteFila']
 export type ClienteDetalle = components['schemas']['ClienteDetalle']
 export type DatosCliente = components['schemas']['DatosCliente']
 export type OrigenCliente = components['schemas']['OrigenCliente']
+export type DatosFiscales = components['schemas']['DatosFiscales']
+export type DatosFiscalesEntrada = components['schemas']['DatosFiscalesEntrada']
+export type CondicionesCliente = components['schemas']['CondicionesCliente']
+export type Municipio = components['schemas']['Municipio']
+export type Responsabilidad = components['schemas']['Responsabilidad']
+export type FormaPago = components['schemas']['FormaPago']
+// Filtros de la lista que se combinan con la pestaña de origen.
+export type FiltroCliente = 'credito' | 'bloqueado' | 'fiscal'
+export type DatosCondiciones = { sucursal_id: number; forma_pago: FormaPago; plazo_dias: number | null; cupo: number | null }
+export type DatosBloqueo = { sucursal_id: number; bloqueado: boolean; motivo?: string }
 export type NuevoCliente = DatosCliente & {
   autorizado: boolean
   // Sucursal en cuyo "Mis clientes" queda. Sin ella, la principal.
@@ -17,7 +27,7 @@ export type NuevoCliente = DatosCliente & {
 
 export const POR_PAGINA = 50
 
-export function useClientes(f: { q?: string; origen?: OrigenCliente; pagina?: number }) {
+export function useClientes(f: { q?: string; origen?: OrigenCliente; filtro?: FiltroCliente; pagina?: number }) {
   const { parametro: sucursal } = useSucursalActual()
   return useQuery({
     queryKey: ['clientes', f, sucursal],
@@ -25,7 +35,16 @@ export function useClientes(f: { q?: string; origen?: OrigenCliente; pagina?: nu
       llamar(
         api.GET('/clientes', {
           params: {
-            query: { q: f.q || undefined, origen: f.origen, pagina: f.pagina, por_pagina: POR_PAGINA, sucursal },
+            query: {
+              q: f.q || undefined,
+              origen: f.origen,
+              credito: f.filtro === 'credito' || undefined,
+              bloqueado: f.filtro === 'bloqueado' || undefined,
+              fiscal: f.filtro === 'fiscal' ? 'incompleto' : undefined,
+              pagina: f.pagina,
+              por_pagina: POR_PAGINA,
+              sucursal,
+            },
           },
         }),
       ),
@@ -51,13 +70,44 @@ export function useCrearCliente() {
   })
 }
 
-export function useEditarCliente(id: number) {
+// Las tres ediciones de la ficha devuelven el cliente completo.
+function useEdicionCliente<T>(id: number, llamada: (body: T) => Promise<ClienteDetalle>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: DatosCliente) => llamar(api.PUT('/clientes/{id}', { params: { path: { id } }, body })),
+    mutationFn: llamada,
     onSuccess: (c) => {
       queryClient.setQueryData(['cliente', id], c)
       void queryClient.invalidateQueries({ queryKey: ['clientes'] })
     },
+  })
+}
+
+export function useEditarFiscal(id: number) {
+  return useEdicionCliente(id, (body: DatosFiscalesEntrada) =>
+    llamar(api.PUT('/clientes/{id}/fiscal', { params: { path: { id } }, body })),
+  )
+}
+
+export function useEditarCondiciones(id: number) {
+  return useEdicionCliente(id, (body: DatosCondiciones) =>
+    llamar(api.PUT('/clientes/{id}/condiciones', { params: { path: { id } }, body })),
+  )
+}
+
+export function useBloqueoCliente(id: number) {
+  return useEdicionCliente(id, (body: DatosBloqueo) =>
+    llamar(api.POST('/clientes/{id}/bloqueo', { params: { path: { id } }, body })),
+  )
+}
+
+// Búsqueda de municipios (DIVIPOLA). Con menos de 2 letras no consulta.
+export function useMunicipios(q: string) {
+  const texto = q.trim()
+  return useQuery({
+    queryKey: ['municipios', texto.toLowerCase()],
+    queryFn: () => llamar(api.GET('/municipios', { params: { query: { q: texto } } })),
+    enabled: texto.length >= 2,
+    staleTime: 24 * 60 * 60 * 1000,
+    placeholderData: keepPreviousData,
   })
 }

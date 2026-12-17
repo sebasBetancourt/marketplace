@@ -262,7 +262,16 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    los vínculos (un bloqueo simultáneo espera o se ve), que ninguna sucursal del carrito tenga bloqueada a la
    ferretería; si alguna la tiene, 422 `cliente_bloqueado` con `bloqueos` y no crea nada ni vacía el carrito.
    `GET /carrito` trae `bloqueos`. Pruebas: 17 de punta a punta (`e2e-fase2-bloqueo.sh`), más las del paso 3 y bonos.
-5. **Panel**: tarjetas de la ficha, insignias y filtros de la lista, plazo por defecto en Sucursales.
+5. ✅ **Panel**: tarjetas de la ficha, insignias y filtros de la lista, plazo por defecto en Sucursales.
+   - Ficha: **Datos de facturación** (vista y formulario; DV calculado al escribir, buscador de municipio,
+     responsabilidades con explicación, "Responsable de IVA", ubicación con "Ver en Google Maps" y "Última edición") y
+     una tarjeta **Condiciones con {sucursal}** por sucursal visible (o la del selector), con el bloqueo dentro de la
+     misma tarjeta en lugar de una tarjeta aparte. El formulario de bloqueo avisa que la ferretería verá el motivo.
+   - La tarjeta "Datos" y el "Editar datos" del superadmin (`PUT /clientes/{id}`) se reemplazan por Datos de
+     facturación, que cubre los mismos campos; queda una tarjeta **Contacto** con WhatsApp y teléfono.
+   - Lista: columna **Condiciones** ("A crédito · N días", "Bloqueado", "Faltan datos") y filtros "A crédito",
+     "Bloqueados" y "Faltan datos para facturar" (`?filtro=` en la URL). El documento se muestra sin la etiqueta "NIT".
+   - Revisado en el navegador (escritorio y 375 px) contra el entorno aislado.
 6. **Tienda**: *Mi ferretería*, ubicación y avisos de bloqueo en carrito y envío.
 7. **Importación** de clientes (API y pantalla) e **invitaciones** a la tienda.
 8. **Docs**: `contabilidad.md` (fase 2 ✅), `AGENTS.md`, `auth.md` (quién edita datos fiscales) y `scope.md`.

@@ -8,13 +8,20 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Insignia } from '@/components/ui/Insignia'
 import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta } from '@/features/auth/permisos'
-import { POR_PAGINA, useClientes, type ClienteFila, type OrigenCliente } from '@/features/clientes/api'
+import { POR_PAGINA, useClientes, type ClienteFila, type FiltroCliente, type OrigenCliente } from '@/features/clientes/api'
+import { resumenCondicion } from '@/features/clientes/documento'
 import { formatoFechaHora } from '@/lib/fecha'
 
 const pestanas: { valor: OrigenCliente | undefined; texto: string }[] = [
   { valor: undefined, texto: 'Todos' },
   { valor: 'pedido', texto: 'Me hicieron pedidos' },
   { valor: 'manual', texto: 'Registrados por mí' },
+]
+
+const filtros: { valor: FiltroCliente; texto: string }[] = [
+  { valor: 'credito', texto: 'A crédito' },
+  { valor: 'bloqueado', texto: 'Bloqueados' },
+  { valor: 'fiscal', texto: 'Faltan datos para facturar' },
 ]
 
 export function ClientesPage() {
@@ -27,6 +34,7 @@ export function ClientesPage() {
 
   const origen = (params.get('origen') as OrigenCliente | null) ?? undefined
   const q = params.get('q') ?? ''
+  const filtro = filtros.find((f) => f.valor === params.get('filtro'))?.valor
   const pagina = Math.max(1, Number(params.get('pagina')) || 1)
 
   const [texto, setTexto] = useState(q)
@@ -43,13 +51,22 @@ export function ClientesPage() {
     return () => clearTimeout(t)
   }, [texto, q, setParams])
 
-  const consulta = useClientes({ q, origen, pagina })
+  const consulta = useClientes({ q, origen, filtro, pagina })
   const datos = consulta.data
 
   function cambiarOrigen(o: OrigenCliente | undefined) {
     setParams((p) => {
       if (o) p.set('origen', o)
       else p.delete('origen')
+      p.delete('pagina')
+      return p
+    })
+  }
+
+  function cambiarFiltro(f: FiltroCliente | undefined) {
+    setParams((p) => {
+      if (f) p.set('filtro', f)
+      else p.delete('filtro')
       p.delete('pagina')
       return p
     })
@@ -71,7 +88,7 @@ export function ClientesPage() {
     </Link>
   )
 
-  if (datos && datos.total === 0 && !q && !origen && pagina === 1) {
+  if (datos && datos.total === 0 && !q && !origen && !filtro && pagina === 1) {
     return (
       <>
         <PageHeader titulo="Clientes" icono={UserRound} />
@@ -131,11 +148,29 @@ export function ClientesPage() {
             <input
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              placeholder="Buscar por nombre, NIT o ciudad"
+              placeholder="Buscar por nombre, documento o ciudad"
               aria-label="Buscar clientes"
               className="w-full bg-transparent outline-none"
             />
           </label>
+        </div>
+
+        <div className="flex flex-wrap gap-2 border-b border-zinc-200 px-3 py-2" role="group" aria-label="Filtrar por condiciones">
+          {filtros.map((f) => {
+            const activo = f.valor === filtro
+            return (
+              <button
+                key={f.valor}
+                onClick={() => cambiarFiltro(activo ? undefined : f.valor)}
+                aria-pressed={activo}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                  activo ? 'border-tinta bg-tinta text-white' : 'border-zinc-300 text-zinc-700 hover:bg-zinc-50'
+                }`}
+              >
+                {f.texto}
+              </button>
+            )
+          })}
         </div>
 
         <div className="overflow-x-auto">
@@ -146,6 +181,7 @@ export function ClientesPage() {
                 <th scope="col" className="px-4 py-2.5 font-medium">Teléfono</th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">Pedidos</th>
                 <th scope="col" className="px-4 py-2.5 font-medium">Último pedido</th>
+                <th scope="col" className="px-4 py-2.5 font-medium">Condiciones</th>
                 {esProveedor && <th scope="col" className="px-4 py-2.5 font-medium">Origen</th>}
               </tr>
             </thead>
@@ -153,7 +189,7 @@ export function ClientesPage() {
               {consulta.isPending &&
                 Array.from({ length: 5 }, (_, i) => (
                   <tr key={i} aria-hidden="true">
-                    <td className="px-4 py-3" colSpan={esProveedor ? 5 : 4}>
+                    <td className="px-4 py-3" colSpan={esProveedor ? 6 : 5}>
                       <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-100" />
                     </td>
                   </tr>
@@ -168,7 +204,7 @@ export function ClientesPage() {
         {datos && datos.total === 0 && (
           <div className="px-4 py-12 text-center">
             <p className="text-sm font-medium">Ningún cliente coincide con la búsqueda</p>
-            <p className="mt-1 text-sm text-zinc-500">Prueba con otra palabra o revisa la pestaña seleccionada.</p>
+            <p className="mt-1 text-sm text-zinc-500">Prueba con otra palabra o revisa la pestaña y el filtro seleccionados.</p>
             <button
               onClick={() => {
                 setTexto('')
@@ -218,7 +254,7 @@ function Fila({ cliente: c, conOrigen, onAbrir }: { cliente: ClienteFila; conOri
         </Link>
         <p className="text-xs text-zinc-500">
           {c.ciudad}
-          {c.nit && ` · NIT ${c.nit}`}
+          {c.nit && ` · ${c.nit}`}
           {c.sucursales.length > 1 && ` · ${c.sucursales.join(', ')}`}
         </p>
       </td>
@@ -226,6 +262,13 @@ function Fila({ cliente: c, conOrigen, onAbrir }: { cliente: ClienteFila; conOri
       <td className="px-4 py-3 text-right tabular-nums">{c.pedidos}</td>
       <td className="px-4 py-3 whitespace-nowrap text-zinc-600">
         {c.ultimo_pedido_en ? formatoFechaHora(c.ultimo_pedido_en) : '—'}
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex flex-wrap gap-1">
+          {c.forma_pago === 'credito' && <Insignia tono="gris">{resumenCondicion(c)}</Insignia>}
+          {c.bloqueado && <Insignia tono="rojo">Bloqueado</Insignia>}
+          {!c.fiscal_completo && <Insignia tono="amarillo">Faltan datos</Insignia>}
+        </div>
       </td>
       {conOrigen && (
         <td className="px-4 py-3">

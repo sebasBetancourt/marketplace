@@ -31,8 +31,7 @@ const vacio: Valores = {
   whatsapp: '',
   email: '',
   visibilidad_precios: 'registrados',
-  // null: la API pone 30 al crear (el campo llega en el paso 5 de la fase 2).
-  plazo_credito_defecto: null,
+  plazo_credito_defecto: 30,
 }
 
 function desde(s: Sucursal): Valores {
@@ -237,6 +236,27 @@ function Formulario({ sucursal }: { sucursal?: Sucursal }) {
           </fieldset>
         </Tarjeta>
 
+        <Tarjeta className="p-5">
+          <h2 className="mb-1 text-sm font-semibold">Crédito</h2>
+          <p className="mb-4 text-sm text-zinc-600">
+            Plazo que se propone al pasar un cliente a crédito en esta sucursal. En cada cliente lo puedes cambiar.
+          </p>
+          <div className="sm:w-56">
+            <Campo
+              etiqueta="Plazo de crédito por defecto (días)"
+              inputMode="numeric"
+              value={v.plazo_credito_defecto ?? ''}
+              placeholder="30"
+              onChange={(e) => {
+                const n = Number(e.target.value.replace(/\D/g, '').slice(0, 3))
+                cambiar('plazo_credito_defecto', n || null)
+              }}
+              ayuda="Entre 1 y 365 días."
+              error={errores.plazo_credito_defecto}
+            />
+          </div>
+        </Tarjeta>
+
         <div>
           <Boton type="submit" cargando={guardando} disabled={!cambiado}>
             {sucursal ? 'Guardar cambios' : 'Crear sucursal'}
@@ -279,7 +299,7 @@ function Activacion({ sucursal }: { sucursal: Sucursal }) {
       ) : confirmando ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-zinc-800">¿Desactivar {sucursal.nombre}?</span>
-          <Boton cargando={cambiar.isPending} onClick={() => aplicar(false)} className="bg-red-700 hover:bg-red-800">
+          <Boton cargando={cambiar.isPending} onClick={() => aplicar(false)} className="!bg-red-700 hover:!bg-red-800">
             Sí, desactivar
           </Boton>
           <Boton variante="texto" onClick={() => setConfirmando(false)}>
