@@ -98,8 +98,9 @@ function Detalle({
   const [errorPrecios, setErrorPrecios] = useState<string | null>(null)
 
   const cambiados = sub.items.filter((i) => precios[i.id] !== inicial[i.id])
-  let subtotal = 0
-  let iva = 0
+  // Subtotal en vivo mientras se editan los precios; el IVA y el total los
+  // calcula la API (la misma regla que la cartera) con los precios guardados.
+  let subtotalEnEdicion = 0
   let sinPrecio = 0
   for (const it of sub.items) {
     const p = vigente(precios[it.id], it.precio_estandar)
@@ -107,15 +108,11 @@ function Detalle({
       sinPrecio++
       continue
     }
-    subtotal += p * it.cantidad
-    iva += Math.round((p * it.iva_pct) / 100) * it.cantidad
+    subtotalEnEdicion += p * it.cantidad
   }
+  const editando = cambiados.length > 0
+  const { subtotal, descuento, iva, total } = sub.totales
   const stockBajo = sub.items.filter((i) => i.stock_insuficiente).length
-  // Saldo de bonos de la ferretería: descuento antes del IVA. Antes de confirmar
-  // está reservado; al confirmar queda lo aplicado (nunca más que el subtotal).
-  const cerrado = sub.estado === 'cancelado' || sub.estado === 'rechazado'
-  const descuento = cerrado && sub.bono.aplicado === null ? 0 : Math.min(sub.bono.aplicado ?? sub.bono.usado, subtotal)
-  const ivaNeto = subtotal > 0 ? Math.round((iva * (subtotal - descuento)) / subtotal) : 0
 
   function guardarPrecios() {
     setErrorPrecios(null)
@@ -243,24 +240,30 @@ function Detalle({
             <dl className="flex flex-col items-end gap-1 border-t border-zinc-200 px-4 py-3 text-sm">
               <div className="flex gap-6">
                 <dt className="text-zinc-600">Subtotal</dt>
-                <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal)}</dd>
+                <dd className="w-28 text-right tabular-nums">{formatoCOP(editando ? subtotalEnEdicion : subtotal)}</dd>
               </div>
-              {descuento > 0 && (
-                <div className="flex gap-6">
-                  <dt className="text-zinc-600">
-                    {sub.bono.aplicado === null ? 'Bono reservado (se aplica al confirmar)' : 'Bono de la ferretería'}
-                  </dt>
-                  <dd className="w-28 text-right tabular-nums">−{formatoCOP(descuento)}</dd>
-                </div>
+              {editando ? (
+                <p className="text-xs text-zinc-500">El bono, el IVA y el total se calculan al guardar los precios.</p>
+              ) : (
+                <>
+                  {descuento > 0 && (
+                    <div className="flex gap-6">
+                      <dt className="text-zinc-600">
+                        {sub.bono.aplicado === null ? 'Bono reservado (se aplica al confirmar)' : 'Bono de la ferretería'}
+                      </dt>
+                      <dd className="w-28 text-right tabular-nums">−{formatoCOP(descuento)}</dd>
+                    </div>
+                  )}
+                  <div className="flex gap-6">
+                    <dt className="text-zinc-600">IVA</dt>
+                    <dd className="w-28 text-right tabular-nums">{formatoCOP(iva)}</dd>
+                  </div>
+                  <div className="flex gap-6 font-semibold">
+                    <dt>Total</dt>
+                    <dd className="w-28 text-right tabular-nums">{formatoCOP(total)}</dd>
+                  </div>
+                </>
               )}
-              <div className="flex gap-6">
-                <dt className="text-zinc-600">IVA</dt>
-                <dd className="w-28 text-right tabular-nums">{formatoCOP(ivaNeto)}</dd>
-              </div>
-              <div className="flex gap-6 font-semibold">
-                <dt>Total</dt>
-                <dd className="w-28 text-right tabular-nums">{formatoCOP(subtotal - descuento + ivaNeto)}</dd>
-              </div>
               {sinPrecio > 0 && (
                 <p className="text-xs text-zinc-500">
                   {sinPrecio === 1 ? '1 producto sin precio' : `${sinPrecio} productos sin precio`}: ponle el precio acordado

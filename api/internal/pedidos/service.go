@@ -326,6 +326,19 @@ type BonoSubpedido struct {
 
 // descontado: el saldo que restará del valor del subpedido. Lo aplicado si ya
 // se confirmó; si no, lo reservado (que se aplicará al confirmar).
+// bonoParaTotales: el descuento que entra en los totales. Confirmado, el
+// aplicado; antes de confirmar, el saldo reservado (se aplicará al confirmar,
+// nunca más que el subtotal); cancelado o rechazado sin aplicar, nada.
+func bonoParaTotales(estado db.EstadoPedido, b BonoSubpedido) int64 {
+	switch {
+	case b.Aplicado != nil:
+		return *b.Aplicado
+	case estado == db.EstadoPedidoPendiente || estado == db.EstadoPedidoEnNegociacion:
+		return b.Usado
+	}
+	return 0
+}
+
 func (b BonoSubpedido) descontado() *int64 {
 	if b.Aplicado != nil {
 		return b.Aplicado
@@ -379,7 +392,9 @@ type Evento struct {
 
 type SubpedidoCliente struct {
 	SubpedidoResumen
-	Bono          BonoSubpedido `json:"bono"`
+	Bono BonoSubpedido `json:"bono"`
+	// Con los precios que la ferretería puede ver (los ocultos no cuentan).
+	Totales       Totales       `json:"totales"`
 	MotivoEstado  *string       `json:"motivo_estado"`
 	ActualizadoEn time.Time     `json:"actualizado_en"`
 	PuedeCancelar bool          `json:"puede_cancelar"`
@@ -483,6 +498,11 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 			b.Estimado = &est
 		}
 		res.Subpedidos[i].Bono = b
+		lineas := make([]LineaTotal, len(it))
+		for j, x := range it {
+			lineas[j] = LineaTotal{Precio: x.Precio, Cantidad: x.Cantidad, IvaPct: x.IvaPct}
+		}
+		res.Subpedidos[i].Totales = CalcularTotales(lineas, bonoParaTotales(sp.Estado, b))
 	}
 	for _, e := range eventos {
 		i := pos[e.PedidoProveedorID]
@@ -713,6 +733,8 @@ type SubpedidoPanel struct {
 	Transiciones     []db.EstadoPedido `json:"transiciones"`
 	PreciosEditables bool              `json:"precios_editables"`
 	Bono             BonoSubpedido     `json:"bono"`
+	// Con los precios guardados (el acordado o, si no hay, el estándar).
+	Totales Totales `json:"totales"`
 }
 
 func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64) (SubpedidoPanel, error) {
@@ -789,6 +811,11 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	if ok && n > 0 {
 		res.Bono.Estimado = &est
 	}
+	lineas := make([]LineaTotal, len(it))
+	for j := range it {
+		lineas[j] = LineaTotal{Precio: precioVisible(j), Cantidad: it[j].Cantidad, IvaPct: it[j].IvaPct}
+	}
+	res.Totales = CalcularTotales(lineas, bonoParaTotales(res.Estado, res.Bono))
 	for i, e := range eventos {
 		res.Eventos[i] = eventoDe(e)
 	}

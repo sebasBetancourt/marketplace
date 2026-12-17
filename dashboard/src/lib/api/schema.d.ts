@@ -2064,6 +2064,8 @@ export interface components {
         };
         SubpedidoCliente: components["schemas"]["SubpedidoResumen"] & {
             bono: components["schemas"]["BonoSubpedido"];
+            /** @description Con los precios que la ferretería puede ver */
+            totales: components["schemas"]["TotalesSubpedido"];
             motivo_estado: string | null;
             /** Format: date-time */
             actualizado_en: string;
@@ -2176,6 +2178,28 @@ export interface components {
             transiciones: components["schemas"]["EstadoPedido"][];
             precios_editables: boolean;
             bono: components["schemas"]["BonoSubpedido"];
+            /** @description Con los precios guardados */
+            totales: components["schemas"]["TotalesSubpedido"];
+        };
+        /**
+         * @description La única regla de totales (la que se congela en la cuenta por cobrar): el bono es un descuento antes del IVA,
+         *     repartido en proporción a cada línea (mayor residuo); el IVA se calcula por línea sobre el valor descontado,
+         *     redondeado al peso. Antes de confirmar, el descuento es el saldo reservado.
+         */
+        TotalesSubpedido: {
+            /**
+             * Format: int64
+             * @description Sin IVA, solo las líneas con precio
+             */
+            subtotal: number;
+            /** Format: int64 */
+            descuento: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            /** @description false si alguna línea no tiene precio todavía (a convenir) */
+            completo: boolean;
         };
         BonoSubpedido: {
             /**

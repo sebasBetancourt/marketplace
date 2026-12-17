@@ -634,6 +634,48 @@ type Cliente struct {
 	FiscalActualizadoPor pgtype.Int8
 }
 
+type Consecutivo struct {
+	SucursalID int64
+	Tipo       string
+	Siguiente  int32
+}
+
+type CuentasBancaria struct {
+	ID          int64
+	ProveedorID int64
+	SucursalID  pgtype.Int8
+	Banco       string
+	Tipo        string
+	Numero      string
+	Titular     string
+	Activa      bool
+	CreadoEn    pgtype.Timestamptz
+}
+
+type CuentasPorCobrar struct {
+	ID                int64
+	ProveedorID       int64
+	SucursalID        int64
+	ClienteID         int64
+	Origen            string
+	PedidoProveedorID pgtype.Int8
+	NumeroExterno     pgtype.Text
+	Fecha             pgtype.Date
+	PlazoDias         pgtype.Int4
+	EntregadoEn       pgtype.Date
+	VenceEn           pgtype.Date
+	Subtotal          int64
+	Descuento         int64
+	Iva               int64
+	Total             int64
+	FacturaID         pgtype.Int8
+	AnuladaEn         pgtype.Timestamptz
+	AnuladaPor        pgtype.Int8
+	MotivoAnulacion   pgtype.Text
+	CreadoPor         pgtype.Int8
+	CreadoEn          pgtype.Timestamptz
+}
+
 type DetallePedido struct {
 	ID                int64
 	PedidoProveedorID int64
@@ -699,6 +741,30 @@ type MovimientosBilletera struct {
 	SucursalID        int64
 }
 
+type MovimientosCartera struct {
+	ID        int64
+	CuentaID  int64
+	Tipo      string
+	Monto     int64
+	ReciboID  pgtype.Int8
+	CreadoPor pgtype.Int8
+	CreadoEn  pgtype.Timestamptz
+}
+
+type MovimientosSaldoFavor struct {
+	ID          int64
+	ProveedorID int64
+	SucursalID  int64
+	ClienteID   int64
+	Tipo        string
+	Monto       int64
+	ReciboID    pgtype.Int8
+	CuentaID    pgtype.Int8
+	Nota        pgtype.Text
+	CreadoPor   pgtype.Int8
+	CreadoEn    pgtype.Timestamptz
+}
+
 type Municipio struct {
 	Codigo             string
 	Nombre             string
@@ -739,6 +805,7 @@ type PedidoProveedor struct {
 	BonoGanado    pgtype.Int8
 	BonoEvaluado  bool
 	SucursalID    int64
+	FormaPago     pgtype.Text
 }
 
 type PerfilesPermiso struct {
@@ -817,6 +884,26 @@ type ProveedorCliente struct {
 	MotivoBloqueo pgtype.Text
 }
 
+type RecibosCaja struct {
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	ClienteID        int64
+	Prefijo          string
+	Numero           int32
+	Fecha            pgtype.Date
+	Valor            int64
+	Medio            string
+	CuentaBancariaID pgtype.Int8
+	Referencia       pgtype.Text
+	Notas            pgtype.Text
+	AnuladoEn        pgtype.Timestamptz
+	AnuladoPor       pgtype.Int8
+	MotivoAnulacion  pgtype.Text
+	CreadoPor        int64
+	CreadoEn         pgtype.Timestamptz
+}
+
 type ReglasBono struct {
 	ID             int64
 	ProveedorID    int64
@@ -867,6 +954,8 @@ type Sucursale struct {
 	CreadoEn            pgtype.Timestamptz
 	ActualizadoEn       pgtype.Timestamptz
 	PlazoCreditoDefecto int32
+	PrefijoRecibo       string
+	FechaCorteCartera   pgtype.Date
 }
 
 type Usuario struct {

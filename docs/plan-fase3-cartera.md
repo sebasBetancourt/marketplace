@@ -178,8 +178,15 @@ Vista o consulta `saldo_cuenta = total + sum(movimientos)`. Todo con `proveedor_
 
 ## 6. Orden de trabajo
 
-1. **Base de datos**: `00012` y sqlc.
-2. **Totales en Go** con pruebas unitarias; detalle del subpedido devuelve `totales`; frontends los usan.
+1. ✅ **Base de datos**: `00012_cartera.sql` y sqlc. Probada arriba, abajo y arriba; el trigger de solo inserción
+   rechaza `UPDATE` y `DELETE`; los CHECK de total, origen, medio de pago y anulación funcionan. Incluye el CHECK de
+   perfiles con `cartera:ver` y `cartera:gestionar`, y suma el módulo a los perfiles de partida *Cartera* y *Cajero*
+   solo si nadie los editó.
+2. ✅ **Totales en Go** (`pedidos.CalcularTotales`, 6 pruebas unitarias: varios IVA, reparto del bono con mayor
+   residuo, bono mayor que el subtotal, líneas sin precio y montos máximos sin desbordar). El detalle del subpedido
+   (panel y tienda) devuelve `totales`; los dos frontends los muestran. En el panel, mientras hay precios sin guardar,
+   se ve el subtotal en vivo y "el bono, el IVA y el total se calculan al guardar". Antes de confirmar, el descuento
+   es el saldo reservado (la tienda lo muestra como "Total estimado").
 3. **Confirmar con forma de pago** → cuenta por cobrar; cupo; registrar en cartera pedidos viejos (D12).
 4. **Recibos, saldo a favor y anulaciones** (API), consecutivo y cuentas bancarias.
 5. **Permisos**: módulo Cartera y paso de condiciones y bloqueo.
