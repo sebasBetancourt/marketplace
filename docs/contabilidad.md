@@ -30,7 +30,7 @@ exporta para el contador. Ver [Fuera de alcance](#fuera-de-alcance).
 | Permisos | El dueño de la cuenta crea usuarios y les asigna **módulos**, **nivel** y **sucursales**, con perfiles reutilizables (*Cajero*, *Cartera*, *Despachador*, *Contador*). |
 | Cuentas bancarias | Por sucursal o compartidas. Cada transferencia dice **a qué cuenta entró**. |
 | Medios de pago | **Efectivo y transferencia.** Los cheques quedan para otra versión. |
-| Plazo de crédito | Por cliente, **personalizable** en días (sugeridos: 15, 30 y 90). |
+| Plazo de crédito | Por cliente, **personalizable** en días (sugeridos: 15, 30 y 90). Corre **desde la entrega**. |
 | Cupo | Máximo por cliente y sucursal. Superarlo avisa, no bloquea. |
 | Intereses de mora | **Tasa personalizable.** Corren desde el día siguiente al vencimiento. El sistema **los propone y alguien los aprueba**. |
 | Pérdida de bonos por mora | Se pierde **solo el bono ganado con esa factura**, cuando la factura lleva **N días vencida**. N es **personalizable** (ej.: 5 o 6 días). |
@@ -188,7 +188,9 @@ mostrador) o conceptos libres. Una venta de mostrador también se puede converti
 
 ## 6. Cartera (ventas a crédito)
 
-- Cada factura a crédito crea una **cuenta por cobrar** con valor, vencimiento y saldo.
+- Cada **pedido confirmado a crédito** crea una **cuenta por cobrar** con valor, vencimiento y saldo (no depende de la
+  factura: hay ventas que no se facturan electrónicamente; si se facturan, la cuenta se liga a la factura). Vence a
+  partir de la **entrega**. El contado no crea cuenta por cobrar.
 - El **saldo nunca se escribe a mano**: factura + notas débito − notas crédito − abonos. Cada cambio queda en un
   **historial de solo inserción**.
 - Estados: `al día`, `vencida`, `pagada`, `anulada`.
@@ -233,7 +235,7 @@ abono con su fecha, valor, medio y cuenta**, las notas e intereses aplicados y l
 Reglas:
 
 - Un recibo **no se borra**: se **anula** con motivo y se revierte su efecto. Queda en la auditoría.
-- Los pagos de contado también generan su recibo, para que el recaudo cuadre.
+- El recaudo de contado se registra en **Caja** (sección 10), no en cartera.
 
 ## 8. Guía de despacho
 
@@ -347,7 +349,8 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 2. ✅ **Datos fiscales y condiciones de crédito del cliente**, y migración de clientes (CSV con plantilla propia e
    invitaciones a la tienda). Hecha el 16 de diciembre de 2026; detalle en
    [`plan-fase2-clientes.md`](plan-fase2-clientes.md).
-3. **Cartera, recibos de caja y saldo a favor**, con la cartera inicial migrada.
+3. **Cartera, recibos de caja y saldo a favor**, con la cartera inicial migrada. Plan en
+   [`plan-fase3-cartera.md`](plan-fase3-cartera.md).
 4. **Guía de despacho** (impresa y virtual con Google Maps).
 5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
@@ -372,4 +375,5 @@ Detalles que no cambian el diseño y se resuelven en la fase correspondiente:
 
 - Si el bono perdido por mora **se recupera** cuando el cliente paga (propuesta: no).
 - Qué datos del despachador lleva la guía (nombre y cédula, o también vehículo y placa).
-- Formato de numeración de los documentos internos (`RC`, `GD`, `VM`) y si cada sucursal puede elegir su prefijo.
+- Formato de numeración de los documentos internos (`GD`, `VM`). El de recibos ya se decidió: prefijo configurable
+  por sucursal, `RC` por defecto.
