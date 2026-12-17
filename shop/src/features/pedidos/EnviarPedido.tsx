@@ -10,6 +10,7 @@ import { Alerta } from "@/components/ui/Alerta";
 import { Boton } from "@/components/ui/Boton";
 import { Campo } from "@/components/ui/Campo";
 import { useBilletera, type SaldoBilletera } from "@/features/bonos/bonos";
+import { AvisoBloqueo } from "@/features/carrito/AvisoBloqueo";
 import { useCarrito, type ItemCarrito } from "@/features/carrito/CarritoProvider";
 import { api } from "@/lib/api/client";
 import { esErrorApi, llamar } from "@/lib/api/errores";
@@ -96,7 +97,8 @@ export function EnviarPedido() {
       router.push(`/mis-pedidos/${pedido.id}?enviado=1`);
     } catch (err) {
       setEnviando(false);
-      if (esErrorApi(err) && err.codigo === "productos_no_disponibles") {
+      if (esErrorApi(err) && (err.codigo === "productos_no_disponibles" || err.codigo === "cliente_bloqueado")) {
+        // El carrito recargado trae lo que hay que quitar (o los bloqueos, con su motivo).
         await carrito.recargar();
         setErrores({ general: err.message });
       } else if (esErrorApi(err) && err.campo === "direccion_entrega") {
@@ -114,6 +116,9 @@ export function EnviarPedido() {
   return (
     <form onSubmit={enviar} noValidate className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-4">
+        {carrito.bloqueos.map((b) => (
+          <AvisoBloqueo key={b.proveedor_slug} bloqueo={b} />
+        ))}
         <Seccion titulo="Entrega">
           <div className="flex flex-col gap-4">
             {errores.general && (
@@ -200,7 +205,17 @@ export function EnviarPedido() {
             Usas <span className="tabular-nums">{formatoCOP(totalUsado)}</span> de tu saldo de bonos.
           </p>
         )}
-        {noDisponibles > 0 ? (
+        {carrito.bloqueos.length > 0 ? (
+          <div className="mt-4">
+            <Alerta tipo="aviso">
+              Un proveedor no está recibiendo pedidos tuyos.{" "}
+              <Link href="/carrito" className="font-semibold underline">
+                Quita sus productos del carrito
+              </Link>{" "}
+              para enviar el resto.
+            </Alerta>
+          </div>
+        ) : noDisponibles > 0 ? (
           <div className="mt-4">
             <Alerta tipo="aviso">
               Hay productos que ya no están disponibles.{" "}

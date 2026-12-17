@@ -1264,6 +1264,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ferreteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mi ferretería (la ferretería con sesión)
+         * @description Sus datos de facturación y las sucursales que la tienen bloqueada, con el motivo y el WhatsApp. No incluye plazos, cupos ni quién la bloqueó.
+         */
+        get: operations["miFerreteria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ferreteria/fiscal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * La ferretería corrige sus datos de facturación
+         * @description Mismas validaciones que en el panel. El campo ubicacion se ignora (se cambia con /ferreteria/ubicacion).
+         */
+        put: operations["editarMiFiscal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ferreteria/ubicacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Ubicación del local desde el GPS del celular */
+        put: operations["guardarMiUbicacion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/municipios": {
         parameters: {
             query?: never;
@@ -2229,8 +2286,8 @@ export interface components {
             telefono: string;
             email?: string;
             email_facturacion?: string;
-            /** @description Enlace largo de Google Maps o "lat, lng". Vacío = sin ubicación */
-            ubicacion?: string;
+            /** @description Enlace largo de Google Maps o "lat, lng". Vacío = sin ubicación; null o sin el campo = se deja la que tenía */
+            ubicacion?: string | null;
         };
         CondicionesCliente: {
             /** Format: int64 */
@@ -2920,6 +2977,18 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Carrito"];
+            };
+        };
+        /** @description Datos de la ferretería con sesión */
+        MiFerreteria: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    fiscal: components["schemas"]["DatosFiscales"];
+                    bloqueos: components["schemas"]["Bloqueo"][];
+                };
             };
         };
         /** @description Error con el formato único de la API */
@@ -4971,6 +5040,60 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    miFerreteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MiFerreteria"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    editarMiFiscal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosFiscalesEntrada"];
+            };
+        };
+        responses: {
+            200: components["responses"]["MiFerreteria"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    guardarMiUbicacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    latitud: number;
+                    longitud: number;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["MiFerreteria"];
+            403: components["responses"]["Error"];
+            /** @description Fuera de Colombia o coordenadas inválidas */
             422: components["responses"]["Error"];
         };
     };

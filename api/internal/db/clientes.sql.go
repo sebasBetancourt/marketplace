@@ -125,6 +125,75 @@ func (q *Queries) ActualizarFiscalCliente(ctx context.Context, arg ActualizarFis
 	return err
 }
 
+const actualizarUbicacionCliente = `-- name: ActualizarUbicacionCliente :exec
+UPDATE clientes
+SET latitud = $1::float8, longitud = $2::float8,
+    fiscal_actualizado_en = now(), fiscal_actualizado_por = $3, actualizado_en = now()
+WHERE id = $4
+`
+
+type ActualizarUbicacionClienteParams struct {
+	Latitud   float64
+	Longitud  float64
+	UsuarioID pgtype.Int8
+	ID        int64
+}
+
+func (q *Queries) ActualizarUbicacionCliente(ctx context.Context, arg ActualizarUbicacionClienteParams) error {
+	_, err := q.db.Exec(ctx, actualizarUbicacionCliente,
+		arg.Latitud,
+		arg.Longitud,
+		arg.UsuarioID,
+		arg.ID,
+	)
+	return err
+}
+
+const bloqueosDeCliente = `-- name: BloqueosDeCliente :many
+
+SELECT su.slug, su.nombre, su.whatsapp, pc.motivo_bloqueo
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+WHERE pc.cliente_id = $1 AND pc.bloqueado_en IS NOT NULL
+ORDER BY su.nombre, su.id
+`
+
+type BloqueosDeClienteRow struct {
+	Slug          string
+	Nombre        string
+	Whatsapp      pgtype.Text
+	MotivoBloqueo pgtype.Text
+}
+
+// ---------------------------------------------------------------------------
+// Tienda: "Mi ferretería"
+// ---------------------------------------------------------------------------
+// Sucursales que tienen bloqueada a la ferretería (ve el motivo y el WhatsApp, D5).
+func (q *Queries) BloqueosDeCliente(ctx context.Context, clienteID int64) ([]BloqueosDeClienteRow, error) {
+	rows, err := q.db.Query(ctx, bloqueosDeCliente, clienteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BloqueosDeClienteRow{}
+	for rows.Next() {
+		var i BloqueosDeClienteRow
+		if err := rows.Scan(
+			&i.Slug,
+			&i.Nombre,
+			&i.Whatsapp,
+			&i.MotivoBloqueo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const buscarClienteExistente = `-- name: BuscarClienteExistente :one
 SELECT id FROM clientes
 WHERE ($1::text IS NOT NULL AND nit = $1) OR telefono = $2

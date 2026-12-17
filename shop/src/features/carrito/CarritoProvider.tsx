@@ -18,6 +18,8 @@ import type { ProductoCatalogo } from "@/lib/catalogo";
 import { useSesion } from "@/lib/sesion";
 
 export type ItemCarrito = components["schemas"]["ItemCarrito"];
+// Sucursal que tiene bloqueada a la ferretería: sus productos no se envían.
+export type Bloqueo = components["schemas"]["Bloqueo"];
 type Linea = { id: number; cantidad: number };
 
 // cargando: todavía no se sabe si hay sesión.
@@ -101,6 +103,8 @@ type ValorCarrito = {
   items: ItemCarrito[] | null;
   // Para el carrito del navegador: pide a la API los datos de los productos.
   cargarDetalle: () => void;
+  // Sucursales del carrito que tienen bloqueada a la ferretería (solo con cuenta).
+  bloqueos: Bloqueo[];
   // Productos que se quitaron del carrito del navegador porque ya no están a la venta.
   quitadosPorNoDisponibles: number;
   errorCarga: string | null;
@@ -143,7 +147,12 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
   const pidiendo = useRef(new Set<number>());
 
   // --- Cuenta ---
-  const [cuenta, setCuenta] = useState<{ usuarioId: number; items: ItemCarrito[]; error: string | null } | null>(null);
+  const [cuenta, setCuenta] = useState<{
+    usuarioId: number;
+    items: ItemCarrito[];
+    bloqueos: Bloqueo[];
+    error: string | null;
+  } | null>(null);
   // Solo se aplica la respuesta del último cambio: si la ferretería toca "+"
   // varias veces seguidas, una respuesta vieja no pisa a una nueva.
   const version = useRef(0);
@@ -168,12 +177,17 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
       .then((c) => {
         if (locales.length > 0) escribirLocal([]);
         if (!vigente || seq !== version.current) return;
-        setCuenta({ usuarioId, items: c.items, error: null });
+        setCuenta({ usuarioId, items: c.items, bloqueos: c.bloqueos, error: null });
       })
       .catch((e) => {
         if (!vigente) return;
         console.warn("No se pudo cargar el carrito", e);
-        setCuenta({ usuarioId, items: [], error: "No pudimos cargar tu carrito. Recarga la página para intentarlo de nuevo." });
+        setCuenta({
+          usuarioId,
+          items: [],
+          bloqueos: [],
+          error: "No pudimos cargar tu carrito. Recarga la página para intentarlo de nuevo.",
+        });
       });
     return () => {
       vigente = false;
@@ -212,18 +226,19 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
   const cambiarCuenta = useCallback(
     async (
       optimista: (items: ItemCarrito[]) => ItemCarrito[],
-      peticion: () => Promise<{ items: ItemCarrito[] }>,
+      peticion: () => Promise<{ items: ItemCarrito[]; bloqueos: Bloqueo[] }>,
     ): Promise<string | null> => {
       if (!cuentaActual || usuarioId === null) return "Un momento: estamos cargando tu carrito.";
       const anterior = cuentaActual.items;
+      const bloqueos = cuentaActual.bloqueos;
       const seq = ++version.current;
-      setCuenta({ usuarioId, items: optimista(anterior), error: null });
+      setCuenta({ usuarioId, items: optimista(anterior), bloqueos, error: null });
       try {
         const c = await peticion();
-        if (seq === version.current) setCuenta({ usuarioId, items: c.items, error: null });
+        if (seq === version.current) setCuenta({ usuarioId, items: c.items, bloqueos: c.bloqueos, error: null });
         return null;
       } catch (e) {
-        if (seq === version.current) setCuenta({ usuarioId, items: anterior, error: null });
+        if (seq === version.current) setCuenta({ usuarioId, items: anterior, bloqueos, error: null });
         return mensajeDe(e);
       }
     },
@@ -300,7 +315,7 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
     const seq = ++version.current;
     try {
       const c = await llamar(api.GET("/carrito"));
-      if (seq === version.current) setCuenta({ usuarioId, items: c.items, error: null });
+      if (seq === version.current) setCuenta({ usuarioId, items: c.items, bloqueos: c.bloqueos, error: null });
     } catch (e) {
       console.warn("No se pudo recargar el carrito", e);
     }
@@ -326,6 +341,10 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
       cantidadProductos: lineas.length,
       cantidadDe: (id) => porId.get(id) ?? 0,
       items,
+      // Solo las de sucursales que siguen en el carrito (el cambio optimista aún no las actualiza).
+      bloqueos: (modo === "cuenta" && cuentaActual ? cuentaActual.bloqueos : []).filter((b) =>
+        (items ?? []).some((i) => i.producto.proveedor.slug === b.proveedor_slug),
+      ),
       cargarDetalle,
       quitadosPorNoDisponibles,
       errorCarga: cuentaActual?.error ?? null,

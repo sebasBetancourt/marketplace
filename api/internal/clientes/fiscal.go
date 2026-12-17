@@ -195,8 +195,9 @@ type DatosFiscales struct {
 	Telefono          string   `json:"telefono"`
 	Email             string   `json:"email"`
 	EmailFacturacion  string   `json:"email_facturacion"`
-	// Enlace de Google Maps o "lat, lng". Vacío = sin ubicación.
-	Ubicacion string `json:"ubicacion"`
+	// Enlace de Google Maps o "lat, lng". Vacío = sin ubicación; sin el campo
+	// (null), se deja la que tenía: la tienda la cambia aparte, con el GPS.
+	Ubicacion *string `json:"ubicacion"`
 }
 
 // fiscalLimpio: los datos validados, listos para guardar.
@@ -220,7 +221,6 @@ func (s *Service) limpiarFiscal(ctx context.Context, q *db.Queries, in DatosFisc
 		{"telefono", &in.Telefono, 30, true},
 		{"email", &in.Email, maxEmail, false},
 		{"email_facturacion", &in.EmailFacturacion, maxEmail, false},
-		{"ubicacion", &in.Ubicacion, 2000, false},
 	}
 	for _, c := range campos {
 		if *c.valor, err = validacion.Texto(c.nombre, *c.valor, c.maximo, c.obligatorio); err != nil {
@@ -296,8 +296,12 @@ func (s *Service) limpiarFiscal(ctx context.Context, q *db.Queries, in DatosFisc
 		p.MunicipioCodigo, p.Ciudad = texto(m.Codigo), m.Nombre
 	}
 
-	if in.Ubicacion != "" {
-		u, err := documento.LeerUbicacion(in.Ubicacion)
+	if in.Ubicacion != nil && strings.TrimSpace(*in.Ubicacion) != "" {
+		texto, err := validacion.Texto("ubicacion", *in.Ubicacion, 2000, false)
+		if err != nil {
+			return fiscalLimpio{}, err
+		}
+		u, err := documento.LeerUbicacion(texto)
 		if err != nil {
 			return fiscalLimpio{}, err
 		}
@@ -372,6 +376,10 @@ func (s *Service) guardarFiscal(ctx context.Context, actor auth.Sesion, id int64
 		limpio, err := s.limpiarFiscal(ctx, q, in, actual.Ciudad)
 		if err != nil {
 			return err
+		}
+		if in.Ubicacion == nil && antes.Ubicacion != nil {
+			limpio.params.Latitud = pgtype.Float8{Float64: antes.Ubicacion.Latitud, Valid: true}
+			limpio.params.Longitud = pgtype.Float8{Float64: antes.Ubicacion.Longitud, Valid: true}
 		}
 		limpio.params.ID = id
 		limpio.params.UsuarioID = pgtype.Int8{Int64: actor.UsuarioID, Valid: true}

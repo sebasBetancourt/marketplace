@@ -264,3 +264,61 @@ func (h *Handler) cambiarBloqueo(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, c)
 }
+
+// RoutesFerreteria se monta en /ferreteria: "Mi ferretería" en la tienda. Solo
+// para la ferretería con sesión (el mismo permiso que enviar pedidos).
+func (h *Handler) RoutesFerreteria(r chi.Router) {
+	r.Use(h.auth.RequerirPermiso(auth.PermPedidosCrear))
+	r.Get("/", h.miFerreteria)
+	r.Put("/fiscal", h.editarMiFiscal)
+	r.Put("/ubicacion", h.guardarUbicacion)
+}
+
+func (h *Handler) miFerreteria(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	res, err := h.svc.MiFerreteria(r.Context(), s)
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) editarMiFiscal(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	var req DatosFiscales
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	res, err := h.svc.EditarMiFiscal(r.Context(), s, req, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+type ubicacionRequest struct {
+	Latitud  *float64 `json:"latitud"`
+	Longitud *float64 `json:"longitud"`
+}
+
+func (h *Handler) guardarUbicacion(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	var req ubicacionRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	if req.Latitud == nil || req.Longitud == nil {
+		httpx.WriteValidacion(w, "ubicacion", "Faltan la latitud y la longitud")
+		return
+	}
+	res, err := h.svc.GuardarUbicacion(r.Context(), s, *req.Latitud, *req.Longitud, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}

@@ -101,7 +101,8 @@ Todas las respuestas llevan:
 | Integridad de scripts | — | SRI: cada script externo lleva su hash `sha256` |
 
 Las dos además llevan `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`
-(sin cámara, micrófono, ubicación ni pagos), `Cross-Origin-Opener-Policy` y HSTS (solo en producción). La tienda no
+(sin cámara, micrófono ni pagos; la ubicación solo en la tienda y solo para el propio sitio, `geolocation=(self)`, para
+"Usar mi ubicación actual" en *Mi ferretería*), `Cross-Origin-Opener-Policy` y HSTS (solo en producción). La tienda no
 envía `X-Powered-By`.
 
 Probado en el navegador: en las dos se bloquean `eval`, los scripts de otros dominios y **el envío de datos a otros

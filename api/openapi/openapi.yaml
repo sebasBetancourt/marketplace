@@ -1488,6 +1488,53 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /ferreteria:
+    get:
+      tags: [tienda]
+      summary: Mi ferretería (la ferretería con sesión)
+      description: Sus datos de facturación y las sucursales que la tienen bloqueada, con el motivo y el WhatsApp. No incluye plazos, cupos ni quién la bloqueó.
+      operationId: miFerreteria
+      responses:
+        "200": { $ref: "#/components/responses/MiFerreteria" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /ferreteria/fiscal:
+    put:
+      tags: [tienda]
+      summary: La ferretería corrige sus datos de facturación
+      description: Mismas validaciones que en el panel. El campo ubicacion se ignora (se cambia con /ferreteria/ubicacion).
+      operationId: editarMiFiscal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosFiscalesEntrada" }
+      responses:
+        "200": { $ref: "#/components/responses/MiFerreteria" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /ferreteria/ubicacion:
+    put:
+      tags: [tienda]
+      summary: Ubicación del local desde el GPS del celular
+      operationId: guardarMiUbicacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitud, longitud]
+              properties:
+                latitud: { type: number }
+                longitud: { type: number }
+      responses:
+        "200": { $ref: "#/components/responses/MiFerreteria" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error", description: "Fuera de Colombia o coordenadas inválidas" }
+
   /municipios:
     get:
       tags: [clientes]
@@ -2582,7 +2629,7 @@ components:
         telefono: { type: string, description: "Se normaliza a E.164" }
         email: { type: string, maxLength: 254 }
         email_facturacion: { type: string, maxLength: 254 }
-        ubicacion: { type: string, description: "Enlace largo de Google Maps o \"lat, lng\". Vacío = sin ubicación" }
+        ubicacion: { type: [string, "null"], description: "Enlace largo de Google Maps o \"lat, lng\". Vacío = sin ubicación; null o sin el campo = se deja la que tenía" }
 
     CondicionesCliente:
       type: object
@@ -3235,6 +3282,17 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Carrito" }
+
+    MiFerreteria:
+      description: Datos de la ferretería con sesión
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [fiscal, bloqueos]
+            properties:
+              fiscal: { $ref: "#/components/schemas/DatosFiscales" }
+              bloqueos: { type: array, items: { $ref: "#/components/schemas/Bloqueo" } }
 
     Error:
       description: Error con el formato único de la API

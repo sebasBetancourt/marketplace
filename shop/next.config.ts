@@ -41,10 +41,12 @@ const cabecerasSeguridad = [
   { key: "X-Frame-Options", value: "DENY" },
   // A otros sitios solo llega el dominio, no la ruta (que puede tener búsquedas).
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // La tienda no usa cámara, micrófono, ubicación ni pagos del navegador.
+  // La tienda no usa cámara, micrófono ni pagos del navegador. La ubicación solo
+  // la pide la propia tienda ("Mi ferretería" → "Usar mi ubicación actual"),
+  // nunca un iframe ni otro sitio.
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
   // Una ventana abierta desde otro sitio no puede manipular la tienda.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

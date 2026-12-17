@@ -8,7 +8,8 @@ import { Seccion } from "@/components/Seccion";
 import { Alerta } from "@/components/ui/Alerta";
 import { AvisoBono } from "@/features/bonos/AvisoBono";
 import { escalonPara, useEscalones, type Escalon } from "@/features/bonos/bonos";
-import { useCarrito, type ItemCarrito } from "@/features/carrito/CarritoProvider";
+import { AvisoBloqueo } from "@/features/carrito/AvisoBloqueo";
+import { useCarrito, type Bloqueo, type ItemCarrito } from "@/features/carrito/CarritoProvider";
 import { SelectorCantidad } from "@/features/carrito/SelectorCantidad";
 import { urlProducto } from "@/lib/urls";
 import { formatoCOP } from "@/lib/formato";
@@ -118,7 +119,12 @@ export function PaginaCarrito() {
           </Alerta>
         )}
         {grupos.map((g) => (
-          <GrupoProveedor key={g.slug} grupo={g} escalones={escalones} />
+          <GrupoProveedor
+            key={g.slug}
+            grupo={g}
+            escalones={escalones}
+            bloqueo={carrito.bloqueos.find((b) => b.proveedor_slug === g.slug)}
+          />
         ))}
         <BotonVaciar />
       </div>
@@ -175,7 +181,16 @@ export function PaginaCarrito() {
                   <Alerta tipo="aviso">Quita los productos que ya no están disponibles para enviar tu pedido.</Alerta>
                 </div>
               )}
-              {noDisponibles === 0 && (
+              {carrito.bloqueos.length > 0 && (
+                <div className="mb-3">
+                  <Alerta tipo="aviso">
+                    {carrito.bloqueos.length === 1
+                      ? `Para enviar tu pedido, quita los productos de ${carrito.bloqueos[0].proveedor} o comunícate con ellos.`
+                      : "Para enviar tu pedido, quita los productos de los proveedores marcados o comunícate con ellos."}
+                  </Alerta>
+                </div>
+              )}
+              {noDisponibles === 0 && carrito.bloqueos.length === 0 && (
                 <Link
                   href="/carrito/enviar"
                   className="block rounded-lg bg-marca px-5 py-3 text-center text-sm font-bold text-marca-contraste hover:bg-marca-hover"
@@ -194,10 +209,17 @@ export function PaginaCarrito() {
   );
 }
 
-function GrupoProveedor({ grupo, escalones }: { grupo: Grupo; escalones: Escalones }) {
+function GrupoProveedor({ grupo, escalones, bloqueo }: { grupo: Grupo; escalones: Escalones; bloqueo?: Bloqueo }) {
   const { subtotal, sinPrecio } = totales(grupo.items);
   return (
     <Seccion>
+      {bloqueo && (
+        <div className="mb-3">
+          <AvisoBloqueo bloqueo={bloqueo}>
+            <QuitarGrupo grupo={grupo} />
+          </AvisoBloqueo>
+        </div>
+      )}
       <header className="mb-3 flex items-baseline justify-between gap-3 border-b border-zinc-100 pb-3">
         <h2 className="font-bold text-zinc-900">
           <Link href={`/proveedores/${grupo.slug}`} className="hover:underline">
@@ -302,6 +324,37 @@ function PrecioLinea({ item }: { item: ItemCarrito }) {
         {formatoCOP(valor)} c/u{iva_pct > 0 ? ` + IVA ${iva_pct} %` : ""}
       </p>
     </div>
+  );
+}
+
+// Quita del carrito los productos de una sucursal (la que tiene bloqueada a la ferretería).
+function QuitarGrupo({ grupo }: { grupo: Grupo }) {
+  const carrito = useCarrito();
+  const [quitando, setQuitando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function quitarTodos() {
+    setQuitando(true);
+    setError(null);
+    for (const it of grupo.items) {
+      const err = await carrito.quitar(it.producto.id);
+      if (err) {
+        setError(err);
+        break;
+      }
+    }
+    setQuitando(false);
+  }
+  return (
+    <>
+      <button
+        onClick={quitarTodos}
+        disabled={quitando}
+        className="font-semibold text-red-900 hover:underline disabled:opacity-60"
+      >
+        {quitando ? "Quitando…" : `Quitar sus productos del carrito`}
+      </button>
+      {error && <span className="text-red-700">{error}</span>}
+    </>
   );
 }
 

@@ -272,7 +272,17 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    - Lista: columna **Condiciones** ("A crédito · N días", "Bloqueado", "Faltan datos") y filtros "A crédito",
      "Bloqueados" y "Faltan datos para facturar" (`?filtro=` en la URL). El documento se muestra sin la etiqueta "NIT".
    - Revisado en el navegador (escritorio y 375 px) contra el entorno aislado.
-6. **Tienda**: *Mi ferretería*, ubicación y avisos de bloqueo en carrito y envío.
+6. ✅ **Tienda**: *Mi ferretería*, ubicación y avisos de bloqueo en carrito y envío.
+   - API: `GET /ferreteria`, `PUT /ferreteria/fiscal` (ignora la ubicación) y `PUT /ferreteria/ubicacion`, con el
+     permiso de enviar pedidos y la ferretería de la sesión. En `PUT /clientes/{id}/fiscal`, `ubicacion` null o ausente
+     conserva la que había; vacía la borra.
+   - Tienda: página `/mi-ferreteria` (menú de la cuenta) con datos de facturación (vista y formulario, DV al escribir,
+     buscador de municipio), "Usar mi ubicación actual" (muestra la precisión y "Comprobar en Google Maps" antes de
+     guardar) y los bloqueos. Carrito y envío: aviso por sucursal con motivo, WhatsApp y "Quitar sus productos"; no deja
+     continuar mientras haya bloqueos.
+   - `Permissions-Policy` de la tienda pasa a `geolocation=(self)` (antes la bloqueaba del todo); `seguridad.md` lo anota.
+   - Pruebas: 20 de punta a punta (`e2e-fase2-tienda.sh`). La revisión visual en el navegador queda pendiente: había un
+     `next dev` de la tienda corriendo y Next no permite otro en la misma carpeta.
 7. **Importación** de clientes (API y pantalla) e **invitaciones** a la tienda.
 8. **Docs**: `contabilidad.md` (fase 2 ✅), `AGENTS.md`, `auth.md` (quién edita datos fiscales) y `scope.md`.
 

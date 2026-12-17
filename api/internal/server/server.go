@@ -96,6 +96,7 @@ func New(d Deps) http.Handler {
 		r.Route("/pedidos", d.Pedidos.Routes)
 		r.Route("/clientes", d.Clientes.Routes)
 		r.Route("/municipios", d.Clientes.RoutesMunicipios)
+		r.Route("/ferreteria", d.Clientes.RoutesFerreteria)
 		r.Route("/proveedores", d.Proveedores.Routes)
 		r.Route("/sucursales", d.Sucursales.Routes)
 		if d.Stock != nil {

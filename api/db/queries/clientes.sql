@@ -234,3 +234,21 @@ SET bloqueado_en = CASE WHEN sqlc.narg('motivo')::text IS NULL THEN NULL ELSE co
     bloqueado_por = CASE WHEN sqlc.narg('motivo')::text IS NULL THEN NULL ELSE @usuario_id::bigint END,
     motivo_bloqueo = sqlc.narg('motivo')
 WHERE cliente_id = @cliente_id AND sucursal_id = @sucursal_id AND proveedor_id = @proveedor_id;
+
+-- ---------------------------------------------------------------------------
+-- Tienda: "Mi ferretería"
+-- ---------------------------------------------------------------------------
+
+-- Sucursales que tienen bloqueada a la ferretería (ve el motivo y el WhatsApp, D5).
+-- name: BloqueosDeCliente :many
+SELECT su.slug, su.nombre, su.whatsapp, pc.motivo_bloqueo
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+WHERE pc.cliente_id = @cliente_id AND pc.bloqueado_en IS NOT NULL
+ORDER BY su.nombre, su.id;
+
+-- name: ActualizarUbicacionCliente :exec
+UPDATE clientes
+SET latitud = @latitud::float8, longitud = @longitud::float8,
+    fiscal_actualizado_en = now(), fiscal_actualizado_por = @usuario_id, actualizado_en = now()
+WHERE id = @id;

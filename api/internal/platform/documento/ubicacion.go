@@ -2,6 +2,7 @@ package documento
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -92,6 +93,16 @@ func esGoogleMaps(host, ruta string) bool {
 	}
 	return (host == "google.com" || host == "www.google.com" || strings.HasPrefix(host, "www.google.") ||
 		strings.HasPrefix(host, "google.")) && strings.HasPrefix(ruta, "/maps")
+}
+
+// NuevaUbicacion valida unas coordenadas (por ejemplo, las del GPS del celular)
+// y las redondea a 6 decimales.
+func NuevaUbicacion(lat, lng float64) (Ubicacion, error) {
+	if math.IsNaN(lat) || math.IsNaN(lng) || math.IsInf(lat, 0) || math.IsInf(lng, 0) {
+		return Ubicacion{}, validacion.Nuevo("ubicacion", "Coordenadas inválidas")
+	}
+	u := Ubicacion{Latitud: redondear(lat), Longitud: redondear(lng)}
+	return u, u.Validar()
 }
 
 func parUbicacion(lat, lng string) (Ubicacion, error) {
