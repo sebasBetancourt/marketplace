@@ -609,17 +609,29 @@ type Categoria struct {
 }
 
 type Cliente struct {
-	ID            int64
-	RazonSocial   string
-	Nit           pgtype.Text
-	Ciudad        string
-	Direccion     string
-	Telefono      string
-	Email         pgtype.Text
-	Estado        EstadoCliente
-	AceptaDatosEn pgtype.Timestamptz
-	CreadoEn      pgtype.Timestamptz
-	ActualizadoEn pgtype.Timestamptz
+	ID                   int64
+	RazonSocial          string
+	Nit                  pgtype.Text
+	Ciudad               string
+	Direccion            string
+	Telefono             string
+	Email                pgtype.Text
+	Estado               EstadoCliente
+	AceptaDatosEn        pgtype.Timestamptz
+	CreadoEn             pgtype.Timestamptz
+	ActualizadoEn        pgtype.Timestamptz
+	TipoPersona          pgtype.Text
+	TipoDocumento        pgtype.Text
+	Dv                   pgtype.Int2
+	NombreComercial      pgtype.Text
+	Responsabilidades    []string
+	Tributo              string
+	MunicipioCodigo      pgtype.Text
+	EmailFacturacion     pgtype.Text
+	Latitud              pgtype.Numeric
+	Longitud             pgtype.Numeric
+	FiscalActualizadoEn  pgtype.Timestamptz
+	FiscalActualizadoPor pgtype.Int8
 }
 
 type DetallePedido struct {
@@ -643,6 +655,19 @@ type IntentoLogin struct {
 	Ip            *netip.Addr
 	Exitoso       bool
 	CreadoEn      pgtype.Timestamptz
+}
+
+type InvitacionesCliente struct {
+	ID          int64
+	ClienteID   int64
+	ProveedorID int64
+	CreadoPor   int64
+	TokenHash   []byte
+	VenceEn     pgtype.Timestamptz
+	UsadaEn     pgtype.Timestamptz
+	UsuarioID   pgtype.Int8
+	AnuladaEn   pgtype.Timestamptz
+	CreadoEn    pgtype.Timestamptz
 }
 
 type MovimientoStock struct {
@@ -672,6 +697,13 @@ type MovimientosBilletera struct {
 	Nota              pgtype.Text
 	CreadoEn          pgtype.Timestamptz
 	SucursalID        int64
+}
+
+type Municipio struct {
+	Codigo             string
+	Nombre             string
+	DepartamentoCodigo string
+	Departamento       string
 }
 
 type Pedido struct {
@@ -771,12 +803,18 @@ type Proveedor struct {
 }
 
 type ProveedorCliente struct {
-	ProveedorID int64
-	ClienteID   int64
-	Origen      OrigenCliente
-	CreadoPor   pgtype.Int8
-	CreadoEn    pgtype.Timestamptz
-	SucursalID  int64
+	ProveedorID   int64
+	ClienteID     int64
+	Origen        OrigenCliente
+	CreadoPor     pgtype.Int8
+	CreadoEn      pgtype.Timestamptz
+	SucursalID    int64
+	FormaPago     string
+	PlazoDias     pgtype.Int4
+	Cupo          pgtype.Int8
+	BloqueadoEn   pgtype.Timestamptz
+	BloqueadoPor  pgtype.Int8
+	MotivoBloqueo pgtype.Text
 }
 
 type ReglasBono struct {
@@ -815,19 +853,20 @@ type Sesion struct {
 }
 
 type Sucursale struct {
-	ID                 int64
-	ProveedorID        int64
-	Nombre             string
-	Slug               string
-	Ciudad             string
-	Direccion          pgtype.Text
-	Whatsapp           pgtype.Text
-	Email              pgtype.Text
-	VisibilidadPrecios VisibilidadPrecios
-	EsPrincipal        bool
-	Activa             bool
-	CreadoEn           pgtype.Timestamptz
-	ActualizadoEn      pgtype.Timestamptz
+	ID                  int64
+	ProveedorID         int64
+	Nombre              string
+	Slug                string
+	Ciudad              string
+	Direccion           pgtype.Text
+	Whatsapp            pgtype.Text
+	Email               pgtype.Text
+	VisibilidadPrecios  VisibilidadPrecios
+	EsPrincipal         bool
+	Activa              bool
+	CreadoEn            pgtype.Timestamptz
+	ActualizadoEn       pgtype.Timestamptz
+	PlazoCreditoDefecto int32
 }
 
 type Usuario struct {

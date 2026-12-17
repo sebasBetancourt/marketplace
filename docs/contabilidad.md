@@ -330,8 +330,9 @@ Filtrables por **rango de fechas** y **sucursal** (o consolidado); exportables a
 
 Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mientras se configura Factus.
 
-1. **Sucursales y permisos por módulo.** Productos, stock, pedidos, clientes y bonos por sucursal; vendedor por
-   sucursal en la tienda. Es la base de todo lo demás.
+1. ✅ **Sucursales y permisos por módulo.** Productos, stock, pedidos, clientes y bonos por sucursal; vendedor por
+   sucursal en la tienda. Es la base de todo lo demás. Hecha el 16 de diciembre de 2026; detalle en
+   [`plan-fase1-sucursales.md`](plan-fase1-sucursales.md).
 2. **Datos fiscales y condiciones de crédito del cliente**, y migración de clientes desde Siscontri.
 3. **Cartera, recibos de caja y saldo a favor**, con la cartera inicial migrada.
 4. **Guía de despacho** (impresa y virtual con Google Maps).

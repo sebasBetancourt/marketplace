@@ -125,9 +125,11 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 
 - **Sucursales y módulo contable**: alcance cerrado en [`contabilidad.md`](contabilidad.md) (sucursales como
   vendedores, permisos por módulo, crédito y cartera, recibos, guía de despacho, mostrador, caja y facturación
-  electrónica con Factus).
+  electrónica con Factus). ✅ Fase 1: sucursales (catálogo, stock, pedidos, clientes y bonos por sucursal; cada una
+  es un vendedor en la tienda), perfiles de permisos y sucursales por usuario del equipo, y selector de sucursal en
+  el panel.
 - **Pedido mínimo y máximo** por proveedor o por producto.
-- **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por distribuidora, bono al entregar,
+- **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista
   previa). ✅ Fases 2 y 3: la regla se congela al enviar, el bono entra a la billetera al entregar, "Mi billetera" en
   la tienda, "Usar mi saldo" al enviar el pedido, aviso de bono en el carrito y billetera con ajuste manual en la

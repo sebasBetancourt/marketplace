@@ -1,7 +1,9 @@
 # Plan de implementación — Fase 1: sucursales y permisos por módulo
 
-Fase 1 de [`contabilidad.md`](contabilidad.md). **Borrador del 15 de diciembre de 2026, para revisión** del
-desarrollador antes de escribir código.
+Fase 1 de [`contabilidad.md`](contabilidad.md). Plan del 15 de diciembre de 2026, **implementado el 16 de diciembre
+de 2026** (pasos 1 a 8). Decisiones tomadas: D4 se mantiene (el campo `proveedor` de la API pública trae la
+sucursal), D6 se mantiene (el equipo usa `operador_pedidos`, "Equipo" en el panel) y los datos de contacto de la
+ferretería en un pedido solo se ven con *Clientes (ver)*.
 
 ## Qué entrega esta fase
 
@@ -245,8 +247,8 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
 7. ✅ **Perfiles y permisos de usuarios** en el panel; menú y botones según permisos. Pantalla *Perfiles* (tabla de
    módulos con Sin acceso / Ver / Gestionar), permisos y sucursales en la ficha y en el alta de cada miembro del
    equipo. Sin `pedidos:gestionar`, el detalle del pedido no ofrece acciones ni precios editables.
-8. **Docs**: `contabilidad.md` (fase 1 ✅), `bonos.md` (billetera por sucursal), `AGENTS.md` (modelo de datos con
-   sucursal), `auth.md` (perfiles).
+8. ✅ **Docs**: `contabilidad.md` (fase 1 ✅), `bonos.md` (billetera por sucursal), `AGENTS.md` (modelo de datos con
+   sucursal), `auth.md` (perfiles) y `scope.md`.
 
 ## 7. Verificación
 
@@ -283,3 +285,27 @@ En el entorno aislado (Postgres 55434, API 18081), con una cuenta de **dos sucur
 2. ¿De acuerdo con mantener el nombre `proveedor` en la API pública para la sucursal (D4)?
 3. ¿El usuario de un perfil puede ver la ficha completa de un cliente (datos de contacto) aunque solo tenga *Pedidos*,
    o se le ocultan? Ley 1581: propuesta, solo con *Clientes (ver)*.
+
+## Pendientes conocidos (después de la fase 1)
+
+- **"Mi distribuidora" y la sucursal principal siguen sincronizadas**: editar una actualiza la otra (nombre, ciudad,
+  dirección, WhatsApp, email y visibilidad). Las columnas de vendedor en `proveedores` (`slug`, `ciudad`, `whatsapp`,
+  `visibilidad_precios`) ya no las lee la tienda; se pueden quitar en una migración posterior, cuando "Mi
+  distribuidora" edite solo los datos de la cuenta.
+- El panel no protege las rutas por permiso, solo oculta el menú y los botones: quien escriba la URL de un módulo sin
+  permiso ve el error de la API (403). Se puede agregar una pantalla de "sin permiso" más adelante.
+- Los perfiles se amplían en cada fase del módulo contable (Facturación, Cartera, Caja, Mostrador, Despacho e
+  Informes), con una migración que extienda el `CHECK` de `perfiles_permiso` y la lista `auth.Modulos`.
+
+## Despliegue
+
+1. `make release` desde la raíz: la API corre las pruebas, respalda la base del servidor y aplica la migración
+   `00009_sucursales.sql` al arrancar (todo lo existente queda en la sucursal principal de cada cuenta). Después se
+   publican la tienda y el panel.
+2. Comprobar en producción: la tienda responde con las mismas URL, el reporte de bonos muestra el mismo saldo que
+   antes del deploy y "Mi distribuidora" sigue editable.
+3. Para volver atrás: restaurar con `pg_restore` el respaldo que deja `make release` en
+   `/opt/marketplace/respaldos` y desplegar la versión anterior del código. La migración tiene `Down`, pero en el
+   servidor goose solo corre dentro del contenedor al arrancar, y el `Down` solo es seguro mientras ninguna cuenta
+   tenga una segunda sucursal.
+

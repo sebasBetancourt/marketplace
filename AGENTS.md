@@ -131,7 +131,7 @@ Resumen:
 
 - **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
 - **Sin comisión** por ahora. Los bonos están completos (reglas, billetera, redención, insignias, vencimiento y reporte); ver `docs/bonos.md`.
-- Siguiente bloque: **sucursales y módulo contable** (permisos por módulo, cartera y recibos, guía de despacho, mostrador, caja, Factus). Alcance cerrado en `docs/contabilidad.md`.
+- **Sucursales y permisos por perfil**: hechos (fase 1 de `docs/contabilidad.md`; detalle en `docs/plan-fase1-sucursales.md`). Siguiente: fase 2 del módulo contable (datos fiscales y condiciones de crédito del cliente).
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
@@ -158,7 +158,7 @@ Reglas de arquitectura:
 
 - **Toda la lógica de negocio y la autenticación viven en la API de Go.** Next.js y el panel son clientes de la API.
   Next.js no accede directamente a la base de datos.
-- Auth: sesiones opacas en cookie (no JWT), 2FA con TOTP, permisos por rol y auditoría. Ver **[`docs/auth.md`](docs/auth.md)**.
+- Auth: sesiones opacas en cookie (no JWT), 2FA con TOTP, permisos por rol (y por perfil para el equipo de una cuenta, limitado a sus sucursales) y auditoría. Ver **[`docs/auth.md`](docs/auth.md)**.
 - Seguridad: límites de peticiones, IP real, inyección y entradas. Ver **[`docs/seguridad.md`](docs/seguridad.md)**. Reglas que no se rompen:
   **nunca armar SQL con strings** (todo va por sqlc con parámetros), **todo texto libre pasa por `validacion.Texto`** con su largo máximo,
   **nunca `dangerouslySetInnerHTML`** con datos de usuarios o proveedores, y **todo dominio externo nuevo se agrega a la CSP** del dashboard y la tienda.
@@ -191,7 +191,10 @@ El esquema vive en **[`api/db/migrations/`](api/db/migrations/)** (goose). La pr
 
 Principios:
 
-- `proveedor_id` en todo lo que pertenece a un proveedor. Un pedido se divide en **subpedidos por proveedor** (`pedidos_proveedor`), y el estado vive en el subpedido.
+- `proveedor_id` en todo lo que pertenece a un proveedor (la **cuenta**). Lo que divide una sucursal lleva además `sucursal_id`, con una llave foránea compuesta `(sucursal_id, proveedor_id) → sucursales (id, proveedor_id)`: productos, subpedidos, "Mis clientes" (`proveedor_clientes`), reglas de bono, bonos y movimientos de la billetera.
+- La **sucursal** es el vendedor en la tienda: nombre, slug, ciudad, WhatsApp y visibilidad de precios salen de `sucursales`. Toda cuenta tiene una sucursal principal (que hereda su slug y no se desactiva).
+- Un pedido se divide en **subpedidos por sucursal** (`pedidos_proveedor`), y el estado vive en el subpedido.
+- Las consultas del panel filtran por `proveedor_id` de la sesión **y** por las sucursales del usuario (`Sesion.SucursalesVisibles`). Lo de otra cuenta u otra sucursal responde **404**.
 - `detalle_pedido` **copia** el SKU, el nombre, el precio estándar y el IVA al momento del pedido, más el **precio acordado** en la negociación.
 - Montos en COP como `bigint`. El precio estándar se guarda **sin IVA**, y el IVA es por producto (0, 5 o 19).
 - El stock se mueve manualmente y cada cambio queda en `movimientos_stock`. Nunca se expone al cliente.
