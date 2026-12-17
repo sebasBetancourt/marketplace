@@ -41,6 +41,90 @@ func (q *Queries) ActualizarCliente(ctx context.Context, arg ActualizarClientePa
 	return err
 }
 
+const actualizarCondiciones = `-- name: ActualizarCondiciones :exec
+UPDATE proveedor_clientes
+SET forma_pago = $1, plazo_dias = $2, cupo = $3
+WHERE cliente_id = $4 AND sucursal_id = $5 AND proveedor_id = $6
+`
+
+type ActualizarCondicionesParams struct {
+	FormaPago   string
+	PlazoDias   pgtype.Int4
+	Cupo        pgtype.Int8
+	ClienteID   int64
+	SucursalID  int64
+	ProveedorID int64
+}
+
+func (q *Queries) ActualizarCondiciones(ctx context.Context, arg ActualizarCondicionesParams) error {
+	_, err := q.db.Exec(ctx, actualizarCondiciones,
+		arg.FormaPago,
+		arg.PlazoDias,
+		arg.Cupo,
+		arg.ClienteID,
+		arg.SucursalID,
+		arg.ProveedorID,
+	)
+	return err
+}
+
+const actualizarFiscalCliente = `-- name: ActualizarFiscalCliente :exec
+UPDATE clientes
+SET razon_social = $1, tipo_persona = $2, tipo_documento = $3,
+    nit = $4, dv = $5, nombre_comercial = $6,
+    responsabilidades = $7, tributo = $8, municipio_codigo = $9,
+    ciudad = $10, direccion = $11, telefono = $12, email = $13,
+    email_facturacion = $14,
+    latitud = $15::float8, longitud = $16::float8,
+    fiscal_actualizado_en = now(), fiscal_actualizado_por = $17, actualizado_en = now()
+WHERE id = $18
+`
+
+type ActualizarFiscalClienteParams struct {
+	RazonSocial       string
+	TipoPersona       pgtype.Text
+	TipoDocumento     pgtype.Text
+	Nit               pgtype.Text
+	Dv                pgtype.Int2
+	NombreComercial   pgtype.Text
+	Responsabilidades []string
+	Tributo           string
+	MunicipioCodigo   pgtype.Text
+	Ciudad            string
+	Direccion         string
+	Telefono          string
+	Email             pgtype.Text
+	EmailFacturacion  pgtype.Text
+	Latitud           pgtype.Float8
+	Longitud          pgtype.Float8
+	UsuarioID         pgtype.Int8
+	ID                int64
+}
+
+func (q *Queries) ActualizarFiscalCliente(ctx context.Context, arg ActualizarFiscalClienteParams) error {
+	_, err := q.db.Exec(ctx, actualizarFiscalCliente,
+		arg.RazonSocial,
+		arg.TipoPersona,
+		arg.TipoDocumento,
+		arg.Nit,
+		arg.Dv,
+		arg.NombreComercial,
+		arg.Responsabilidades,
+		arg.Tributo,
+		arg.MunicipioCodigo,
+		arg.Ciudad,
+		arg.Direccion,
+		arg.Telefono,
+		arg.Email,
+		arg.EmailFacturacion,
+		arg.Latitud,
+		arg.Longitud,
+		arg.UsuarioID,
+		arg.ID,
+	)
+	return err
+}
+
 const buscarClienteExistente = `-- name: BuscarClienteExistente :one
 SELECT id FROM clientes
 WHERE ($1::text IS NOT NULL AND nit = $1) OR telefono = $2
@@ -62,6 +146,182 @@ func (q *Queries) BuscarClienteExistente(ctx context.Context, arg BuscarClienteE
 	return id, err
 }
 
+const buscarMunicipios = `-- name: BuscarMunicipios :many
+
+SELECT codigo, nombre, departamento_codigo, departamento
+FROM municipios
+WHERE codigo LIKE $1::text || '%'
+   OR translate(lower(nombre), 'áéíóúüñ', 'aeiouun') LIKE '%' || $1 || '%'
+ORDER BY (translate(lower(nombre), 'áéíóúüñ', 'aeiouun') LIKE $1 || '%') DESC,
+         -- Las capitales (código terminado en 001) primero entre los homónimos.
+         (right(codigo, 3) = '001') DESC, nombre, codigo
+LIMIT 20
+`
+
+// ---------------------------------------------------------------------------
+// Municipios (DIVIPOLA). Búsqueda sin tildes: el texto llega ya sin tildes y en
+// minúsculas desde Go (clientes.sinTildes); son unos 1.120, no hace falta índice.
+// ---------------------------------------------------------------------------
+func (q *Queries) BuscarMunicipios(ctx context.Context, texto string) ([]Municipio, error) {
+	rows, err := q.db.Query(ctx, buscarMunicipios, texto)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Municipio{}
+	for rows.Next() {
+		var i Municipio
+		if err := rows.Scan(
+			&i.Codigo,
+			&i.Nombre,
+			&i.DepartamentoCodigo,
+			&i.Departamento,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cambiarBloqueoCliente = `-- name: CambiarBloqueoCliente :exec
+UPDATE proveedor_clientes
+SET bloqueado_en = CASE WHEN $1::text IS NULL THEN NULL ELSE coalesce(bloqueado_en, now()) END,
+    bloqueado_por = CASE WHEN $1::text IS NULL THEN NULL ELSE $2::bigint END,
+    motivo_bloqueo = $1
+WHERE cliente_id = $3 AND sucursal_id = $4 AND proveedor_id = $5
+`
+
+type CambiarBloqueoClienteParams struct {
+	Motivo      pgtype.Text
+	UsuarioID   int64
+	ClienteID   int64
+	SucursalID  int64
+	ProveedorID int64
+}
+
+// motivo NULL = desbloquear.
+func (q *Queries) CambiarBloqueoCliente(ctx context.Context, arg CambiarBloqueoClienteParams) error {
+	_, err := q.db.Exec(ctx, cambiarBloqueoCliente,
+		arg.Motivo,
+		arg.UsuarioID,
+		arg.ClienteID,
+		arg.SucursalID,
+		arg.ProveedorID,
+	)
+	return err
+}
+
+const condicionParaCambio = `-- name: CondicionParaCambio :one
+SELECT pc.forma_pago, pc.plazo_dias, pc.cupo, pc.bloqueado_en, pc.motivo_bloqueo, su.plazo_credito_defecto
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+WHERE pc.cliente_id = $1 AND pc.sucursal_id = $2 AND pc.proveedor_id = $3
+FOR UPDATE OF pc
+`
+
+type CondicionParaCambioParams struct {
+	ClienteID   int64
+	SucursalID  int64
+	ProveedorID int64
+}
+
+type CondicionParaCambioRow struct {
+	FormaPago           string
+	PlazoDias           pgtype.Int4
+	Cupo                pgtype.Int8
+	BloqueadoEn         pgtype.Timestamptz
+	MotivoBloqueo       pgtype.Text
+	PlazoCreditoDefecto int32
+}
+
+// El vínculo de una sucursal con el cliente, bloqueado para cambiarlo.
+func (q *Queries) CondicionParaCambio(ctx context.Context, arg CondicionParaCambioParams) (CondicionParaCambioRow, error) {
+	row := q.db.QueryRow(ctx, condicionParaCambio, arg.ClienteID, arg.SucursalID, arg.ProveedorID)
+	var i CondicionParaCambioRow
+	err := row.Scan(
+		&i.FormaPago,
+		&i.PlazoDias,
+		&i.Cupo,
+		&i.BloqueadoEn,
+		&i.MotivoBloqueo,
+		&i.PlazoCreditoDefecto,
+	)
+	return i, err
+}
+
+const condicionesDeCliente = `-- name: CondicionesDeCliente :many
+
+SELECT pc.sucursal_id, su.nombre AS sucursal_nombre, pr.nombre AS proveedor_nombre,
+       pc.forma_pago, pc.plazo_dias, pc.cupo, su.plazo_credito_defecto,
+       pc.bloqueado_en, pc.motivo_bloqueo, u.nombre AS bloqueado_por_nombre
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+JOIN proveedores pr ON pr.id = pc.proveedor_id
+LEFT JOIN usuarios u ON u.id = pc.bloqueado_por
+WHERE pc.cliente_id = $1
+  AND ($2::bigint IS NULL OR pc.proveedor_id = $2)
+  AND ($3::bigint[] IS NULL OR pc.sucursal_id = ANY($3::bigint[]))
+ORDER BY pr.nombre, su.es_principal DESC, su.nombre, su.id
+`
+
+type CondicionesDeClienteParams struct {
+	ClienteID   int64
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+}
+
+type CondicionesDeClienteRow struct {
+	SucursalID          int64
+	SucursalNombre      string
+	ProveedorNombre     string
+	FormaPago           string
+	PlazoDias           pgtype.Int4
+	Cupo                pgtype.Int8
+	PlazoCreditoDefecto int32
+	BloqueadoEn         pgtype.Timestamptz
+	MotivoBloqueo       pgtype.Text
+	BloqueadoPorNombre  pgtype.Text
+}
+
+// ---------------------------------------------------------------------------
+// Condiciones comerciales por sucursal (D3, D4) y bloqueo (D5)
+// ---------------------------------------------------------------------------
+// Sin proveedor_id (superadmin): las de todas las cuentas.
+func (q *Queries) CondicionesDeCliente(ctx context.Context, arg CondicionesDeClienteParams) ([]CondicionesDeClienteRow, error) {
+	rows, err := q.db.Query(ctx, condicionesDeCliente, arg.ClienteID, arg.ProveedorID, arg.SucursalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondicionesDeClienteRow{}
+	for rows.Next() {
+		var i CondicionesDeClienteRow
+		if err := rows.Scan(
+			&i.SucursalID,
+			&i.SucursalNombre,
+			&i.ProveedorNombre,
+			&i.FormaPago,
+			&i.PlazoDias,
+			&i.Cupo,
+			&i.PlazoCreditoDefecto,
+			&i.BloqueadoEn,
+			&i.MotivoBloqueo,
+			&i.BloqueadoPorNombre,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contarClientes = `-- name: ContarClientes :one
 SELECT count(*)
 FROM clientes c
@@ -73,19 +333,38 @@ LEFT JOIN LATERAL (
       AND ($3::origen_cliente IS NULL OR pc.origen = $3)
     ORDER BY pc.creado_en LIMIT 1
 ) pc ON true
+LEFT JOIN LATERAL (
+    -- Condiciones en las sucursales visibles (con una sola elegida, las de esa):
+    -- a crédito si lo está en alguna, el plazo más corto y bloqueado si lo está en alguna.
+    SELECT bool_or(pc3.forma_pago = 'credito') AS credito,
+           min(pc3.plazo_dias) FILTER (WHERE pc3.forma_pago = 'credito') AS plazo_dias,
+           bool_or(pc3.bloqueado_en IS NOT NULL) AS bloqueado
+    FROM proveedor_clientes pc3
+    WHERE pc3.cliente_id = c.id
+      AND ($1::bigint IS NULL OR pc3.proveedor_id = $1)
+      AND ($2::bigint[] IS NULL OR pc3.sucursal_id = ANY($2::bigint[]))
+) cond ON true
 WHERE ($1::bigint IS NULL OR pc.creado_en IS NOT NULL)
   AND ($3::origen_cliente IS NULL OR pc.origen IS NOT NULL)
   AND ($4::text IS NULL
        OR c.razon_social ILIKE '%' || $4 || '%'
        OR c.nit ILIKE '%' || $4 || '%'
        OR c.ciudad ILIKE '%' || $4 || '%')
+  AND (NOT $5::boolean OR coalesce(cond.credito, false))
+  AND (NOT $6::boolean OR coalesce(cond.bloqueado, false))
+  -- Mismo criterio que clientes.faltantesFiscales (Go): si cambia uno, cambia el otro.
+  AND (NOT $7::boolean OR c.tipo_persona IS NULL OR c.tipo_documento IS NULL OR c.nit IS NULL
+       OR c.municipio_codigo IS NULL OR coalesce(c.email_facturacion, c.email) IS NULL)
 `
 
 type ContarClientesParams struct {
-	ProveedorID pgtype.Int8
-	SucursalIds []int64
-	Origen      NullOrigenCliente
-	Busqueda    pgtype.Text
+	ProveedorID      pgtype.Int8
+	SucursalIds      []int64
+	Origen           NullOrigenCliente
+	Busqueda         pgtype.Text
+	SoloCredito      bool
+	SoloBloqueados   bool
+	FiscalIncompleto bool
 }
 
 func (q *Queries) ContarClientes(ctx context.Context, arg ContarClientesParams) (int64, error) {
@@ -94,6 +373,9 @@ func (q *Queries) ContarClientes(ctx context.Context, arg ContarClientesParams) 
 		arg.SucursalIds,
 		arg.Origen,
 		arg.Busqueda,
+		arg.SoloCredito,
+		arg.SoloBloqueados,
+		arg.FiscalIncompleto,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -140,6 +422,80 @@ func (q *Queries) ExigirCambioPassword(ctx context.Context, id int64) error {
 	return err
 }
 
+const fiscalDeCliente = `-- name: FiscalDeCliente :one
+
+SELECT c.id, c.razon_social, c.tipo_persona, c.tipo_documento, c.nit, c.dv, c.nombre_comercial,
+       c.responsabilidades, c.tributo, c.municipio_codigo, c.ciudad, c.direccion, c.telefono, c.email,
+       c.email_facturacion, c.latitud, c.longitud,
+       c.fiscal_actualizado_en,
+       m.nombre AS municipio_nombre, m.departamento AS municipio_departamento,
+       -- Quién hizo el último cambio: una cuenta o la propia ferretería.
+       pr.nombre AS actualizado_por_cuenta, (u.cliente_id IS NOT NULL)::boolean AS actualizado_por_ferreteria
+FROM clientes c
+LEFT JOIN municipios m ON m.codigo = c.municipio_codigo
+LEFT JOIN usuarios u ON u.id = c.fiscal_actualizado_por
+LEFT JOIN proveedores pr ON pr.id = u.proveedor_id
+WHERE c.id = $1
+`
+
+type FiscalDeClienteRow struct {
+	ID                       int64
+	RazonSocial              string
+	TipoPersona              pgtype.Text
+	TipoDocumento            pgtype.Text
+	Nit                      pgtype.Text
+	Dv                       pgtype.Int2
+	NombreComercial          pgtype.Text
+	Responsabilidades        []string
+	Tributo                  string
+	MunicipioCodigo          pgtype.Text
+	Ciudad                   string
+	Direccion                string
+	Telefono                 string
+	Email                    pgtype.Text
+	EmailFacturacion         pgtype.Text
+	Latitud                  pgtype.Numeric
+	Longitud                 pgtype.Numeric
+	FiscalActualizadoEn      pgtype.Timestamptz
+	MunicipioNombre          pgtype.Text
+	MunicipioDepartamento    pgtype.Text
+	ActualizadoPorCuenta     pgtype.Text
+	ActualizadoPorFerreteria bool
+}
+
+// ---------------------------------------------------------------------------
+// Datos fiscales (docs/plan-fase2-clientes.md, D1 y D2)
+// ---------------------------------------------------------------------------
+func (q *Queries) FiscalDeCliente(ctx context.Context, id int64) (FiscalDeClienteRow, error) {
+	row := q.db.QueryRow(ctx, fiscalDeCliente, id)
+	var i FiscalDeClienteRow
+	err := row.Scan(
+		&i.ID,
+		&i.RazonSocial,
+		&i.TipoPersona,
+		&i.TipoDocumento,
+		&i.Nit,
+		&i.Dv,
+		&i.NombreComercial,
+		&i.Responsabilidades,
+		&i.Tributo,
+		&i.MunicipioCodigo,
+		&i.Ciudad,
+		&i.Direccion,
+		&i.Telefono,
+		&i.Email,
+		&i.EmailFacturacion,
+		&i.Latitud,
+		&i.Longitud,
+		&i.FiscalActualizadoEn,
+		&i.MunicipioNombre,
+		&i.MunicipioDepartamento,
+		&i.ActualizadoPorCuenta,
+		&i.ActualizadoPorFerreteria,
+	)
+	return i, err
+}
+
 const listarClientes = `-- name: ListarClientes :many
 
 SELECT c.id, c.razon_social, c.nit, c.ciudad, c.telefono, c.email, c.estado, c.creado_en,
@@ -153,6 +509,10 @@ SELECT c.id, c.razon_social, c.nit, c.ciudad, c.telefono, c.email, c.estado, c.c
            AND ($1::bigint IS NULL OR pp.proveedor_id = $1)
            AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[])))::timestamptz AS ultimo_pedido_en,
        EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta,
+       c.tipo_persona, c.tipo_documento, c.municipio_codigo, c.email_facturacion,
+       -- 0 = sin plazo (a contado): el plazo es siempre de 1 a 365.
+       coalesce(cond.credito, false)::boolean AS credito, coalesce(cond.plazo_dias, 0)::integer AS plazo_dias,
+       coalesce(cond.bloqueado, false)::boolean AS bloqueado,
        -- Sucursales (visibles) donde es cliente.
        (SELECT coalesce(array_agg(su.nombre ORDER BY su.nombre), '{}') FROM proveedor_clientes pc2
         JOIN sucursales su ON su.id = pc2.sucursal_id
@@ -167,40 +527,66 @@ LEFT JOIN LATERAL (
       AND ($3::origen_cliente IS NULL OR pc.origen = $3)
     ORDER BY pc.creado_en LIMIT 1
 ) pc ON true
+LEFT JOIN LATERAL (
+    -- Condiciones en las sucursales visibles (con una sola elegida, las de esa):
+    -- a crédito si lo está en alguna, el plazo más corto y bloqueado si lo está en alguna.
+    SELECT bool_or(pc3.forma_pago = 'credito') AS credito,
+           min(pc3.plazo_dias) FILTER (WHERE pc3.forma_pago = 'credito') AS plazo_dias,
+           bool_or(pc3.bloqueado_en IS NOT NULL) AS bloqueado
+    FROM proveedor_clientes pc3
+    WHERE pc3.cliente_id = c.id
+      AND ($1::bigint IS NULL OR pc3.proveedor_id = $1)
+      AND ($2::bigint[] IS NULL OR pc3.sucursal_id = ANY($2::bigint[]))
+) cond ON true
 WHERE ($1::bigint IS NULL OR pc.creado_en IS NOT NULL)
   AND ($3::origen_cliente IS NULL OR pc.origen IS NOT NULL)
   AND ($4::text IS NULL
        OR c.razon_social ILIKE '%' || $4 || '%'
        OR c.nit ILIKE '%' || $4 || '%'
        OR c.ciudad ILIKE '%' || $4 || '%')
+  AND (NOT $5::boolean OR coalesce(cond.credito, false))
+  AND (NOT $6::boolean OR coalesce(cond.bloqueado, false))
+  -- Mismo criterio que clientes.faltantesFiscales (Go): si cambia uno, cambia el otro.
+  AND (NOT $7::boolean OR c.tipo_persona IS NULL OR c.tipo_documento IS NULL OR c.nit IS NULL
+       OR c.municipio_codigo IS NULL OR coalesce(c.email_facturacion, c.email) IS NULL)
 ORDER BY ultimo_pedido_en DESC NULLS LAST, c.razon_social, c.id
-LIMIT $6 OFFSET $5
+LIMIT $9 OFFSET $8
 `
 
 type ListarClientesParams struct {
-	ProveedorID    pgtype.Int8
-	SucursalIds    []int64
-	Origen         NullOrigenCliente
-	Busqueda       pgtype.Text
-	Desplazamiento int32
-	Limite         int32
+	ProveedorID      pgtype.Int8
+	SucursalIds      []int64
+	Origen           NullOrigenCliente
+	Busqueda         pgtype.Text
+	SoloCredito      bool
+	SoloBloqueados   bool
+	FiscalIncompleto bool
+	Desplazamiento   int32
+	Limite           int32
 }
 
 type ListarClientesRow struct {
-	ID             int64
-	RazonSocial    string
-	Nit            pgtype.Text
-	Ciudad         string
-	Telefono       string
-	Email          pgtype.Text
-	Estado         EstadoCliente
-	CreadoEn       pgtype.Timestamptz
-	Origen         string
-	VinculadoEn    pgtype.Timestamptz
-	Pedidos        int64
-	UltimoPedidoEn pgtype.Timestamptz
-	TieneCuenta    bool
-	Sucursales     []string
+	ID               int64
+	RazonSocial      string
+	Nit              pgtype.Text
+	Ciudad           string
+	Telefono         string
+	Email            pgtype.Text
+	Estado           EstadoCliente
+	CreadoEn         pgtype.Timestamptz
+	Origen           string
+	VinculadoEn      pgtype.Timestamptz
+	Pedidos          int64
+	UltimoPedidoEn   pgtype.Timestamptz
+	TieneCuenta      bool
+	TipoPersona      pgtype.Text
+	TipoDocumento    pgtype.Text
+	MunicipioCodigo  pgtype.Text
+	EmailFacturacion pgtype.Text
+	Credito          bool
+	PlazoDias        int32
+	Bloqueado        bool
+	Sucursales       []string
 }
 
 // ---------------------------------------------------------------------------
@@ -215,6 +601,9 @@ func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) 
 		arg.SucursalIds,
 		arg.Origen,
 		arg.Busqueda,
+		arg.SoloCredito,
+		arg.SoloBloqueados,
+		arg.FiscalIncompleto,
 		arg.Desplazamiento,
 		arg.Limite,
 	)
@@ -239,6 +628,13 @@ func (q *Queries) ListarClientes(ctx context.Context, arg ListarClientesParams) 
 			&i.Pedidos,
 			&i.UltimoPedidoEn,
 			&i.TieneCuenta,
+			&i.TipoPersona,
+			&i.TipoDocumento,
+			&i.MunicipioCodigo,
+			&i.EmailFacturacion,
+			&i.Credito,
+			&i.PlazoDias,
+			&i.Bloqueado,
 			&i.Sucursales,
 		); err != nil {
 			return nil, err
@@ -311,6 +707,22 @@ func (q *Queries) ObtenerClientePanel(ctx context.Context, arg ObtenerClientePan
 		&i.VinculadoEn,
 		&i.TieneCuenta,
 		&i.Sucursales,
+	)
+	return i, err
+}
+
+const obtenerMunicipio = `-- name: ObtenerMunicipio :one
+SELECT codigo, nombre, departamento_codigo, departamento FROM municipios WHERE codigo = $1
+`
+
+func (q *Queries) ObtenerMunicipio(ctx context.Context, codigo string) (Municipio, error) {
+	row := q.db.QueryRow(ctx, obtenerMunicipio, codigo)
+	var i Municipio
+	err := row.Scan(
+		&i.Codigo,
+		&i.Nombre,
+		&i.DepartamentoCodigo,
+		&i.Departamento,
 	)
 	return i, err
 }

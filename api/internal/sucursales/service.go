@@ -57,9 +57,11 @@ type Sucursal struct {
 	ProductosActivos   int64                 `json:"productos_activos"`
 	Pedidos            int64                 `json:"pedidos"`
 	// El slug (la URL en la tienda) solo se cambia si la sucursal aún no tiene pedidos.
-	SlugEditable  bool      `json:"slug_editable"`
-	CreadoEn      time.Time `json:"creado_en"`
-	ActualizadoEn time.Time `json:"actualizado_en"`
+	SlugEditable bool `json:"slug_editable"`
+	// Plazo que se propone al pasar un cliente a crédito (docs/plan-fase2-clientes.md).
+	PlazoCreditoDefecto int32     `json:"plazo_credito_defecto"`
+	CreadoEn            time.Time `json:"creado_en"`
+	ActualizadoEn       time.Time `json:"actualizado_en"`
 }
 
 type Datos struct {
@@ -70,7 +72,12 @@ type Datos struct {
 	WhatsApp           string                `json:"whatsapp"`
 	Email              string                `json:"email"`
 	VisibilidadPrecios db.VisibilidadPrecios `json:"visibilidad_precios"`
+	// Opcional: sin él, 30 días al crear y el que tenía al editar.
+	PlazoCreditoDefecto *int32 `json:"plazo_credito_defecto"`
 }
+
+// plazoDefecto: el plazo de crédito por defecto de una sucursal nueva.
+const plazoDefecto = 30
 
 func opcional(v *int64) pgtype.Int8 {
 	if v == nil {
@@ -95,8 +102,9 @@ func desde(f db.ObtenerSucursalRow) Sucursal {
 		VisibilidadPrecios: f.VisibilidadPrecios, EsPrincipal: f.EsPrincipal, Activa: f.Activa,
 		ProductosActivos: f.ProductosActivos, Pedidos: f.Pedidos,
 		// La principal conserva el slug de la cuenta mientras la tienda lo lea de ahí (paso 4).
-		SlugEditable: f.Pedidos == 0 && !f.EsPrincipal,
-		CreadoEn:     f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
+		SlugEditable:        f.Pedidos == 0 && !f.EsPrincipal,
+		PlazoCreditoDefecto: f.PlazoCreditoDefecto,
+		CreadoEn:            f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
 	}
 }
 
@@ -180,6 +188,9 @@ func (s *Service) validar(in *Datos) error {
 	if in.Email != "" && !strings.Contains(in.Email, "@") {
 		return validacion.Nuevo("email", "Email inválido")
 	}
+	if in.PlazoCreditoDefecto != nil && (*in.PlazoCreditoDefecto < 1 || *in.PlazoCreditoDefecto > 365) {
+		return validacion.Nuevo("plazo_credito_defecto", "El plazo debe estar entre 1 y 365 días")
+	}
 	if !in.VisibilidadPrecios.Valid() {
 		return validacion.Nuevo("visibilidad_precios", "Elige quién ve los precios de esta sucursal")
 	}
@@ -234,11 +245,16 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, in Datos, m auth
 	if in.Slug != "" && sl != in.Slug {
 		return Sucursal{}, validacion.Nuevo("slug", "Esa dirección ya la usa otra sucursal")
 	}
+	plazo := int32(plazoDefecto)
+	if in.PlazoCreditoDefecto != nil {
+		plazo = *in.PlazoCreditoDefecto
+	}
 	var id int64
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		id, err = q.CrearSucursal(ctx, db.CrearSucursalParams{
 			ProveedorID: prov, Nombre: in.Nombre, Slug: sl, Ciudad: in.Ciudad, Direccion: texto(in.Direccion),
 			Whatsapp: texto(in.WhatsApp), Email: texto(in.Email), VisibilidadPrecios: in.VisibilidadPrecios,
+			PlazoCreditoDefecto: plazo,
 		})
 		if err != nil {
 			return auth.ErrorDeGuardado(err)
@@ -276,10 +292,15 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		}
 		sl = in.Slug
 	}
+	plazo := antes.PlazoCreditoDefecto
+	if in.PlazoCreditoDefecto != nil {
+		plazo = *in.PlazoCreditoDefecto
+	}
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		n, err := q.ActualizarSucursal(ctx, db.ActualizarSucursalParams{
 			ID: id, ProveedorID: prov, Nombre: in.Nombre, Slug: sl, Ciudad: in.Ciudad, Direccion: texto(in.Direccion),
 			Whatsapp: texto(in.WhatsApp), Email: texto(in.Email), VisibilidadPrecios: in.VisibilidadPrecios,
+			PlazoCreditoDefecto: plazo,
 		})
 		if err != nil {
 			return auth.ErrorDeGuardado(err)
@@ -298,6 +319,9 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		}
 		if antes.VisibilidadPrecios != in.VisibilidadPrecios {
 			cambios["visibilidad_precios"] = map[string]any{"antes": antes.VisibilidadPrecios, "ahora": in.VisibilidadPrecios}
+		}
+		if antes.PlazoCreditoDefecto != plazo {
+			cambios["plazo_credito_defecto"] = map[string]any{"antes": antes.PlazoCreditoDefecto, "ahora": plazo}
 		}
 		if antes.Slug != sl {
 			cambios["slug"] = map[string]any{"antes": antes.Slug, "ahora": sl}

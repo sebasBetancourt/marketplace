@@ -22,6 +22,10 @@ SELECT c.id, c.razon_social, c.nit, c.ciudad, c.telefono, c.email, c.estado, c.c
            AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'))
            AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pp.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[])))::timestamptz AS ultimo_pedido_en,
        EXISTS (SELECT 1 FROM usuarios u WHERE u.cliente_id = c.id) AS tiene_cuenta,
+       c.tipo_persona, c.tipo_documento, c.municipio_codigo, c.email_facturacion,
+       -- 0 = sin plazo (a contado): el plazo es siempre de 1 a 365.
+       coalesce(cond.credito, false)::boolean AS credito, coalesce(cond.plazo_dias, 0)::integer AS plazo_dias,
+       coalesce(cond.bloqueado, false)::boolean AS bloqueado,
        -- Sucursales (visibles) donde es cliente.
        (SELECT coalesce(array_agg(su.nombre ORDER BY su.nombre), '{}') FROM proveedor_clientes pc2
         JOIN sucursales su ON su.id = pc2.sucursal_id
@@ -36,12 +40,28 @@ LEFT JOIN LATERAL (
       AND (sqlc.narg('origen')::origen_cliente IS NULL OR pc.origen = sqlc.narg('origen'))
     ORDER BY pc.creado_en LIMIT 1
 ) pc ON true
+LEFT JOIN LATERAL (
+    -- Condiciones en las sucursales visibles (con una sola elegida, las de esa):
+    -- a crédito si lo está en alguna, el plazo más corto y bloqueado si lo está en alguna.
+    SELECT bool_or(pc3.forma_pago = 'credito') AS credito,
+           min(pc3.plazo_dias) FILTER (WHERE pc3.forma_pago = 'credito') AS plazo_dias,
+           bool_or(pc3.bloqueado_en IS NOT NULL) AS bloqueado
+    FROM proveedor_clientes pc3
+    WHERE pc3.cliente_id = c.id
+      AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pc3.proveedor_id = sqlc.narg('proveedor_id'))
+      AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pc3.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
+) cond ON true
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pc.creado_en IS NOT NULL)
   AND (sqlc.narg('origen')::origen_cliente IS NULL OR pc.origen IS NOT NULL)
   AND (sqlc.narg('busqueda')::text IS NULL
        OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%'
        OR c.nit ILIKE '%' || sqlc.narg('busqueda') || '%'
        OR c.ciudad ILIKE '%' || sqlc.narg('busqueda') || '%')
+  AND (NOT @solo_credito::boolean OR coalesce(cond.credito, false))
+  AND (NOT @solo_bloqueados::boolean OR coalesce(cond.bloqueado, false))
+  -- Mismo criterio que clientes.faltantesFiscales (Go): si cambia uno, cambia el otro.
+  AND (NOT @fiscal_incompleto::boolean OR c.tipo_persona IS NULL OR c.tipo_documento IS NULL OR c.nit IS NULL
+       OR c.municipio_codigo IS NULL OR coalesce(c.email_facturacion, c.email) IS NULL)
 ORDER BY ultimo_pedido_en DESC NULLS LAST, c.razon_social, c.id
 LIMIT @limite OFFSET @desplazamiento;
 
@@ -56,12 +76,28 @@ LEFT JOIN LATERAL (
       AND (sqlc.narg('origen')::origen_cliente IS NULL OR pc.origen = sqlc.narg('origen'))
     ORDER BY pc.creado_en LIMIT 1
 ) pc ON true
+LEFT JOIN LATERAL (
+    -- Condiciones en las sucursales visibles (con una sola elegida, las de esa):
+    -- a crédito si lo está en alguna, el plazo más corto y bloqueado si lo está en alguna.
+    SELECT bool_or(pc3.forma_pago = 'credito') AS credito,
+           min(pc3.plazo_dias) FILTER (WHERE pc3.forma_pago = 'credito') AS plazo_dias,
+           bool_or(pc3.bloqueado_en IS NOT NULL) AS bloqueado
+    FROM proveedor_clientes pc3
+    WHERE pc3.cliente_id = c.id
+      AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pc3.proveedor_id = sqlc.narg('proveedor_id'))
+      AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pc3.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
+) cond ON true
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pc.creado_en IS NOT NULL)
   AND (sqlc.narg('origen')::origen_cliente IS NULL OR pc.origen IS NOT NULL)
   AND (sqlc.narg('busqueda')::text IS NULL
        OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%'
        OR c.nit ILIKE '%' || sqlc.narg('busqueda') || '%'
-       OR c.ciudad ILIKE '%' || sqlc.narg('busqueda') || '%');
+       OR c.ciudad ILIKE '%' || sqlc.narg('busqueda') || '%')
+  AND (NOT @solo_credito::boolean OR coalesce(cond.credito, false))
+  AND (NOT @solo_bloqueados::boolean OR coalesce(cond.bloqueado, false))
+  -- Mismo criterio que clientes.faltantesFiscales (Go): si cambia uno, cambia el otro.
+  AND (NOT @fiscal_incompleto::boolean OR c.tipo_persona IS NULL OR c.tipo_documento IS NULL OR c.nit IS NULL
+       OR c.municipio_codigo IS NULL OR coalesce(c.email_facturacion, c.email) IS NULL);
 
 -- name: ObtenerClientePanel :one
 SELECT c.id, c.razon_social, c.nit, c.ciudad, c.direccion, c.telefono, c.email, c.estado, c.creado_en,
@@ -112,3 +148,89 @@ UPDATE clientes
 SET razon_social = @razon_social, nit = @nit, ciudad = @ciudad, direccion = @direccion,
     telefono = @telefono, email = @email, actualizado_en = now()
 WHERE id = @id;
+
+-- ---------------------------------------------------------------------------
+-- Municipios (DIVIPOLA). Búsqueda sin tildes: el texto llega ya sin tildes y en
+-- minúsculas desde Go (clientes.sinTildes); son unos 1.120, no hace falta índice.
+-- ---------------------------------------------------------------------------
+
+-- name: BuscarMunicipios :many
+SELECT codigo, nombre, departamento_codigo, departamento
+FROM municipios
+WHERE codigo LIKE @texto::text || '%'
+   OR translate(lower(nombre), 'áéíóúüñ', 'aeiouun') LIKE '%' || @texto || '%'
+ORDER BY (translate(lower(nombre), 'áéíóúüñ', 'aeiouun') LIKE @texto || '%') DESC,
+         -- Las capitales (código terminado en 001) primero entre los homónimos.
+         (right(codigo, 3) = '001') DESC, nombre, codigo
+LIMIT 20;
+
+-- name: ObtenerMunicipio :one
+SELECT codigo, nombre, departamento_codigo, departamento FROM municipios WHERE codigo = @codigo;
+
+-- ---------------------------------------------------------------------------
+-- Datos fiscales (docs/plan-fase2-clientes.md, D1 y D2)
+-- ---------------------------------------------------------------------------
+
+-- name: FiscalDeCliente :one
+SELECT c.id, c.razon_social, c.tipo_persona, c.tipo_documento, c.nit, c.dv, c.nombre_comercial,
+       c.responsabilidades, c.tributo, c.municipio_codigo, c.ciudad, c.direccion, c.telefono, c.email,
+       c.email_facturacion, c.latitud, c.longitud,
+       c.fiscal_actualizado_en,
+       m.nombre AS municipio_nombre, m.departamento AS municipio_departamento,
+       -- Quién hizo el último cambio: una cuenta o la propia ferretería.
+       pr.nombre AS actualizado_por_cuenta, (u.cliente_id IS NOT NULL)::boolean AS actualizado_por_ferreteria
+FROM clientes c
+LEFT JOIN municipios m ON m.codigo = c.municipio_codigo
+LEFT JOIN usuarios u ON u.id = c.fiscal_actualizado_por
+LEFT JOIN proveedores pr ON pr.id = u.proveedor_id
+WHERE c.id = @id;
+
+-- name: ActualizarFiscalCliente :exec
+UPDATE clientes
+SET razon_social = @razon_social, tipo_persona = sqlc.narg('tipo_persona'), tipo_documento = sqlc.narg('tipo_documento'),
+    nit = sqlc.narg('nit'), dv = sqlc.narg('dv'), nombre_comercial = sqlc.narg('nombre_comercial'),
+    responsabilidades = @responsabilidades, tributo = @tributo, municipio_codigo = sqlc.narg('municipio_codigo'),
+    ciudad = @ciudad, direccion = @direccion, telefono = @telefono, email = sqlc.narg('email'),
+    email_facturacion = sqlc.narg('email_facturacion'),
+    latitud = sqlc.narg('latitud')::float8, longitud = sqlc.narg('longitud')::float8,
+    fiscal_actualizado_en = now(), fiscal_actualizado_por = @usuario_id, actualizado_en = now()
+WHERE id = @id;
+
+-- ---------------------------------------------------------------------------
+-- Condiciones comerciales por sucursal (D3, D4) y bloqueo (D5)
+-- ---------------------------------------------------------------------------
+
+-- Sin proveedor_id (superadmin): las de todas las cuentas.
+-- name: CondicionesDeCliente :many
+SELECT pc.sucursal_id, su.nombre AS sucursal_nombre, pr.nombre AS proveedor_nombre,
+       pc.forma_pago, pc.plazo_dias, pc.cupo, su.plazo_credito_defecto,
+       pc.bloqueado_en, pc.motivo_bloqueo, u.nombre AS bloqueado_por_nombre
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+JOIN proveedores pr ON pr.id = pc.proveedor_id
+LEFT JOIN usuarios u ON u.id = pc.bloqueado_por
+WHERE pc.cliente_id = @cliente_id
+  AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pc.proveedor_id = sqlc.narg('proveedor_id'))
+  AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pc.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
+ORDER BY pr.nombre, su.es_principal DESC, su.nombre, su.id;
+
+-- El vínculo de una sucursal con el cliente, bloqueado para cambiarlo.
+-- name: CondicionParaCambio :one
+SELECT pc.forma_pago, pc.plazo_dias, pc.cupo, pc.bloqueado_en, pc.motivo_bloqueo, su.plazo_credito_defecto
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+WHERE pc.cliente_id = @cliente_id AND pc.sucursal_id = @sucursal_id AND pc.proveedor_id = @proveedor_id
+FOR UPDATE OF pc;
+
+-- name: ActualizarCondiciones :exec
+UPDATE proveedor_clientes
+SET forma_pago = @forma_pago, plazo_dias = sqlc.narg('plazo_dias'), cupo = sqlc.narg('cupo')
+WHERE cliente_id = @cliente_id AND sucursal_id = @sucursal_id AND proveedor_id = @proveedor_id;
+
+-- motivo NULL = desbloquear.
+-- name: CambiarBloqueoCliente :exec
+UPDATE proveedor_clientes
+SET bloqueado_en = CASE WHEN sqlc.narg('motivo')::text IS NULL THEN NULL ELSE coalesce(bloqueado_en, now()) END,
+    bloqueado_por = CASE WHEN sqlc.narg('motivo')::text IS NULL THEN NULL ELSE @usuario_id::bigint END,
+    motivo_bloqueo = sqlc.narg('motivo')
+WHERE cliente_id = @cliente_id AND sucursal_id = @sucursal_id AND proveedor_id = @proveedor_id;

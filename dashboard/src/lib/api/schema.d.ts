@@ -1193,6 +1193,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clientes/{id}/fiscal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar los datos fiscales (permiso clientes:administrar)
+         * @description Los datos fiscales son de la ferretería y se comparten entre cuentas: los edita cualquier cuenta que la tenga
+         *     como cliente en una sucursal visible, y el superadmin. Se calcula el DV del NIT; si se escribe uno que no
+         *     coincide, 422 en el campo dv con el correcto. Con municipio, la ciudad sale de él. Cada cambio queda en la
+         *     auditoría con el antes y el después.
+         */
+        put: operations["editarFiscalCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}/condiciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Condiciones comerciales en una sucursal (permiso clientes:administrar; solo una distribuidora)
+         * @description A crédito sin plazo_dias se usa el plazo por defecto de la sucursal. A contado no hay plazo ni cupo.
+         *     404 si la ferretería no es cliente de esa sucursal.
+         */
+        put: operations["editarCondicionesCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}/bloqueo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bloquear o desbloquear los pedidos nuevos a una sucursal (permiso clientes:administrar)
+         * @description El motivo es obligatorio al bloquear. El bloqueo es siempre manual y se audita.
+         */
+        post: operations["bloqueoCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/municipios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar municipios de Colombia (DIVIPOLA, público)
+         * @description Hasta 20 por nombre (sin importar tildes) o por código DANE. Con menos de 2 letras devuelve una lista vacía. Cacheable un día.
+         */
+        get: operations["buscarMunicipios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/proveedores": {
         parameters: {
             query?: never;
@@ -1988,6 +2078,14 @@ export interface components {
             tiene_cuenta: boolean;
             /** @description Sucursales (visibles) donde es cliente */
             sucursales: string[];
+            /** @description En la sucursal elegida; en todas, crédito si lo está en alguna */
+            forma_pago: components["schemas"]["FormaPago"];
+            /** @description El más corto entre las sucursales a crédito */
+            plazo_dias: number | null;
+            /** @description Bloqueado en la sucursal elegida (o en alguna, si son todas) */
+            bloqueado: boolean;
+            /** @description Tiene los datos para facturar */
+            fiscal_completo: boolean;
         };
         ClienteDetalle: {
             /** Format: int64 */
@@ -2030,6 +2128,118 @@ export interface components {
                 /** Format: int64 */
                 total_sin_iva: number;
             }[];
+            fiscal: components["schemas"]["DatosFiscales"];
+            /** @description Por cada sucursal visible donde es cliente */
+            condiciones: components["schemas"]["CondicionesCliente"][];
+        };
+        Municipio: {
+            /**
+             * @description Código DANE
+             * @example 52001
+             */
+            codigo: string;
+            /** @example Pasto */
+            nombre: string;
+            /** @example Nariño */
+            departamento: string;
+        };
+        /**
+         * @description Código de Factus: 13 cédula, 22 cédula de extranjería, 31 NIT, 41 pasaporte, 42 documento extranjero, 47 PEP, 48 PPT
+         * @enum {string}
+         */
+        TipoDocumento: "13" | "22" | "31" | "41" | "42" | "47" | "48";
+        /**
+         * @description O-13 gran contribuyente, O-15 autorretenedor, O-23 agente de retención de IVA, O-47 régimen simple, R-99-PN no aplica
+         * @enum {string}
+         */
+        Responsabilidad: "O-13" | "O-15" | "O-23" | "O-47" | "R-99-PN";
+        /** @enum {string} */
+        FormaPago: "contado" | "credito";
+        DatosFiscales: {
+            /** @enum {string|null} */
+            tipo_persona: "juridica" | "natural" | null;
+            tipo_documento: null | components["schemas"]["TipoDocumento"];
+            /** @description Sin DV */
+            numero_documento: string | null;
+            /** @description Solo NIT */
+            dv: number | null;
+            /** @description Para mostrar: 900123456-8 */
+            documento: string | null;
+            razon_social: string;
+            nombre_comercial: string | null;
+            responsabilidades: components["schemas"]["Responsabilidad"][];
+            /**
+             * @description 01 IVA, ZZ no aplica
+             * @enum {string}
+             */
+            tributo: "01" | "ZZ";
+            municipio: null | components["schemas"]["Municipio"];
+            direccion: string;
+            telefono: string;
+            email: string | null;
+            /** @description Si falta, se factura al email */
+            email_facturacion: string | null;
+            ubicacion: {
+                latitud: number;
+                longitud: number;
+                enlace_maps: string;
+            } | null;
+            /** @description Lo que falta para facturar con Factus. No bloquea pedidos */
+            faltantes: ("tipo_persona" | "documento" | "municipio" | "email_facturacion")[];
+            completo: boolean;
+            /** Format: date-time */
+            actualizado_en: string | null;
+            /** @description La cuenta, "La ferretería" o la administración de la plataforma */
+            actualizado_por: string | null;
+        };
+        /** @description Todo lo fiscal es opcional (se completa por partes). Tipo y número de documento van juntos. */
+        DatosFiscalesEntrada: {
+            /** @enum {string} */
+            tipo_persona?: "juridica" | "natural" | "";
+            /** @description TipoDocumento o vacío */
+            tipo_documento?: string;
+            /** @description Acepta puntos, espacios y el DV pegado con guion */
+            numero_documento?: string;
+            /** @description Opcional: si no coincide con el calculado, 422 */
+            dv?: number | null;
+            razon_social: string;
+            nombre_comercial?: string;
+            /** @description Vacío = R-99-PN */
+            responsabilidades?: components["schemas"]["Responsabilidad"][];
+            /**
+             * @description Vacío = ZZ
+             * @enum {string}
+             */
+            tributo?: "01" | "ZZ" | "";
+            /** @description Código DANE (de /municipios) */
+            municipio_codigo?: string;
+            direccion: string;
+            /** @description Se normaliza a E.164 */
+            telefono: string;
+            email?: string;
+            email_facturacion?: string;
+            /** @description Enlace largo de Google Maps o "lat, lng". Vacío = sin ubicación */
+            ubicacion?: string;
+        };
+        CondicionesCliente: {
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            proveedor: string;
+            forma_pago: components["schemas"]["FormaPago"];
+            plazo_dias: number | null;
+            /**
+             * Format: int64
+             * @description null = sin cupo
+             */
+            cupo: number | null;
+            /** @description El de la sucursal, para proponerlo al pasar a crédito */
+            plazo_credito_defecto: number;
+            bloqueado: boolean;
+            /** Format: date-time */
+            bloqueado_en: string | null;
+            motivo_bloqueo: string | null;
+            bloqueado_por: string | null;
         };
         /** @enum {string} */
         EstadoProveedor: "pendiente" | "verificado" | "suspendido";
@@ -2443,6 +2653,8 @@ export interface components {
             productos_activos: number;
             pedidos: number;
             slug_editable: boolean;
+            /** @description Días que se proponen al pasar un cliente a crédito */
+            plazo_credito_defecto: number;
             /** Format: date-time */
             creado_en: string;
             /** Format: date-time */
@@ -2458,6 +2670,8 @@ export interface components {
             whatsapp?: string;
             email?: string;
             visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
+            /** @description Sin él: 30 al crear, el que tenía al editar */
+            plazo_credito_defecto?: number | null;
         };
         Modulo: {
             /** @example stock */
@@ -4522,6 +4736,12 @@ export interface operations {
                 origen?: components["schemas"]["OrigenCliente"];
                 /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
                 sucursal?: number;
+                /** @description true: solo los que están a crédito (en alguna de las sucursales) */
+                credito?: boolean;
+                /** @description true: solo los bloqueados (en alguna de las sucursales) */
+                bloqueado?: boolean;
+                /** @description incompleto: solo los que no tienen los datos para facturar */
+                fiscal?: "incompleto";
                 pagina?: number;
                 por_pagina?: number;
             };
@@ -4630,6 +4850,139 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    editarFiscalCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosFiscalesEntrada"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDetalle"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    editarCondicionesCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description Sin ella, la principal
+                     */
+                    sucursal_id?: number | null;
+                    forma_pago: components["schemas"]["FormaPago"];
+                    plazo_dias?: number | null;
+                    /**
+                     * Format: int64
+                     * @description COP. null = sin cupo
+                     */
+                    cupo?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDetalle"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    bloqueoCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description Sin ella, la principal
+                     */
+                    sucursal_id?: number | null;
+                    bloqueado: boolean;
+                    motivo?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDetalle"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    buscarMunicipios: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Municipio"][];
+                    };
+                };
+            };
             422: components["responses"]["Error"];
         };
     };

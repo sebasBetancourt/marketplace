@@ -15,20 +15,21 @@ const actualizarSucursal = `-- name: ActualizarSucursal :execrows
 UPDATE sucursales
 SET nombre = $1, slug = $2, ciudad = $3, direccion = $4,
     whatsapp = $5, email = $6, visibilidad_precios = $7,
-    actualizado_en = now()
-WHERE id = $8 AND proveedor_id = $9
+    plazo_credito_defecto = $8, actualizado_en = now()
+WHERE id = $9 AND proveedor_id = $10
 `
 
 type ActualizarSucursalParams struct {
-	Nombre             string
-	Slug               string
-	Ciudad             string
-	Direccion          pgtype.Text
-	Whatsapp           pgtype.Text
-	Email              pgtype.Text
-	VisibilidadPrecios VisibilidadPrecios
-	ID                 int64
-	ProveedorID        int64
+	Nombre              string
+	Slug                string
+	Ciudad              string
+	Direccion           pgtype.Text
+	Whatsapp            pgtype.Text
+	Email               pgtype.Text
+	VisibilidadPrecios  VisibilidadPrecios
+	PlazoCreditoDefecto int32
+	ID                  int64
+	ProveedorID         int64
 }
 
 func (q *Queries) ActualizarSucursal(ctx context.Context, arg ActualizarSucursalParams) (int64, error) {
@@ -40,6 +41,7 @@ func (q *Queries) ActualizarSucursal(ctx context.Context, arg ActualizarSucursal
 		arg.Whatsapp,
 		arg.Email,
 		arg.VisibilidadPrecios,
+		arg.PlazoCreditoDefecto,
 		arg.ID,
 		arg.ProveedorID,
 	)
@@ -70,21 +72,23 @@ func (q *Queries) CambiarActivaSucursal(ctx context.Context, arg CambiarActivaSu
 }
 
 const crearSucursal = `-- name: CrearSucursal :one
-INSERT INTO sucursales (proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios)
+INSERT INTO sucursales (proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios,
+                        plazo_credito_defecto)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8)
+        $8, $9)
 RETURNING id
 `
 
 type CrearSucursalParams struct {
-	ProveedorID        int64
-	Nombre             string
-	Slug               string
-	Ciudad             string
-	Direccion          pgtype.Text
-	Whatsapp           pgtype.Text
-	Email              pgtype.Text
-	VisibilidadPrecios VisibilidadPrecios
+	ProveedorID         int64
+	Nombre              string
+	Slug                string
+	Ciudad              string
+	Direccion           pgtype.Text
+	Whatsapp            pgtype.Text
+	Email               pgtype.Text
+	VisibilidadPrecios  VisibilidadPrecios
+	PlazoCreditoDefecto int32
 }
 
 func (q *Queries) CrearSucursal(ctx context.Context, arg CrearSucursalParams) (int64, error) {
@@ -97,6 +101,7 @@ func (q *Queries) CrearSucursal(ctx context.Context, arg CrearSucursalParams) (i
 		arg.Whatsapp,
 		arg.Email,
 		arg.VisibilidadPrecios,
+		arg.PlazoCreditoDefecto,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -106,7 +111,7 @@ func (q *Queries) CrearSucursal(ctx context.Context, arg CrearSucursalParams) (i
 const listarSucursales = `-- name: ListarSucursales :many
 
 SELECT s.id, s.proveedor_id, s.nombre, s.slug, s.ciudad, s.direccion, s.whatsapp, s.email,
-       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en,
+       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto,
        (SELECT count(*) FROM productos p WHERE p.sucursal_id = s.id AND p.activo) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.sucursal_id = s.id) AS pedidos
 FROM sucursales s
@@ -121,21 +126,22 @@ type ListarSucursalesParams struct {
 }
 
 type ListarSucursalesRow struct {
-	ID                 int64
-	ProveedorID        int64
-	Nombre             string
-	Slug               string
-	Ciudad             string
-	Direccion          pgtype.Text
-	Whatsapp           pgtype.Text
-	Email              pgtype.Text
-	VisibilidadPrecios VisibilidadPrecios
-	EsPrincipal        bool
-	Activa             bool
-	CreadoEn           pgtype.Timestamptz
-	ActualizadoEn      pgtype.Timestamptz
-	ProductosActivos   int64
-	Pedidos            int64
+	ID                  int64
+	ProveedorID         int64
+	Nombre              string
+	Slug                string
+	Ciudad              string
+	Direccion           pgtype.Text
+	Whatsapp            pgtype.Text
+	Email               pgtype.Text
+	VisibilidadPrecios  VisibilidadPrecios
+	EsPrincipal         bool
+	Activa              bool
+	CreadoEn            pgtype.Timestamptz
+	ActualizadoEn       pgtype.Timestamptz
+	PlazoCreditoDefecto int32
+	ProductosActivos    int64
+	Pedidos             int64
 }
 
 // Sucursales de una cuenta (docs/plan-fase1-sucursales.md).
@@ -163,6 +169,7 @@ func (q *Queries) ListarSucursales(ctx context.Context, arg ListarSucursalesPara
 			&i.Activa,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
+			&i.PlazoCreditoDefecto,
 			&i.ProductosActivos,
 			&i.Pedidos,
 		); err != nil {
@@ -178,7 +185,7 @@ func (q *Queries) ListarSucursales(ctx context.Context, arg ListarSucursalesPara
 
 const obtenerSucursal = `-- name: ObtenerSucursal :one
 SELECT s.id, s.proveedor_id, s.nombre, s.slug, s.ciudad, s.direccion, s.whatsapp, s.email,
-       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en,
+       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto,
        (SELECT count(*) FROM productos p WHERE p.sucursal_id = s.id AND p.activo) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.sucursal_id = s.id) AS pedidos
 FROM sucursales s
@@ -191,21 +198,22 @@ type ObtenerSucursalParams struct {
 }
 
 type ObtenerSucursalRow struct {
-	ID                 int64
-	ProveedorID        int64
-	Nombre             string
-	Slug               string
-	Ciudad             string
-	Direccion          pgtype.Text
-	Whatsapp           pgtype.Text
-	Email              pgtype.Text
-	VisibilidadPrecios VisibilidadPrecios
-	EsPrincipal        bool
-	Activa             bool
-	CreadoEn           pgtype.Timestamptz
-	ActualizadoEn      pgtype.Timestamptz
-	ProductosActivos   int64
-	Pedidos            int64
+	ID                  int64
+	ProveedorID         int64
+	Nombre              string
+	Slug                string
+	Ciudad              string
+	Direccion           pgtype.Text
+	Whatsapp            pgtype.Text
+	Email               pgtype.Text
+	VisibilidadPrecios  VisibilidadPrecios
+	EsPrincipal         bool
+	Activa              bool
+	CreadoEn            pgtype.Timestamptz
+	ActualizadoEn       pgtype.Timestamptz
+	PlazoCreditoDefecto int32
+	ProductosActivos    int64
+	Pedidos             int64
 }
 
 func (q *Queries) ObtenerSucursal(ctx context.Context, arg ObtenerSucursalParams) (ObtenerSucursalRow, error) {
@@ -225,6 +233,7 @@ func (q *Queries) ObtenerSucursal(ctx context.Context, arg ObtenerSucursalParams
 		&i.Activa,
 		&i.CreadoEn,
 		&i.ActualizadoEn,
+		&i.PlazoCreditoDefecto,
 		&i.ProductosActivos,
 		&i.Pedidos,
 	)

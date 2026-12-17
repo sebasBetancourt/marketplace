@@ -245,7 +245,18 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    públicos), normalizar el número (puntos, espacios, DV pegado con guion y ceros a la izquierda), las
    responsabilidades, la ubicación y la lectura de enlaces de Google Maps (`@lat,lng`, `!3d…!4d…`, `q`, `query`,
    `ll`); los enlaces cortos se rechazan con instrucciones.
-3. **API del panel**: fiscal, condiciones, bloqueo, filtros de la lista, municipios. OpenAPI.
+3. ✅ **API del panel**: fiscal, condiciones, bloqueo, filtros de la lista, municipios y `plazo_credito_defecto` en
+   Sucursales. OpenAPI y tipos de los dos frontends. Decisiones al implementar:
+   - con municipio, la `ciudad` del cliente pasa a ser el nombre del municipio (es la que se ve en listas y pedidos);
+   - una persona jurídica solo se guarda con NIT;
+   - "Última edición por" muestra la cuenta (o "La ferretería"), no la persona: los datos se comparten entre cuentas;
+   - en "Todas" las sucursales, la lista muestra a crédito si lo está en alguna, el plazo más corto y bloqueado si lo
+     está en alguna (los filtros `credito` y `bloqueado` usan el mismo criterio);
+   - a contado se borran el plazo y el cupo; el cupo, si se escribe, es mayor a cero (vacío = sin cupo);
+   - las condiciones y el bloqueo los define la cuenta, no el superadmin (él solo los ve); una sucursal ajena o no
+     visible responde 422 "La sucursal no existe", como en la fase 1; si la ferretería no es cliente de esa sucursal, 404;
+   - guardar sin cambios no deja evento en la auditoría.
+   Pruebas: 57 de punta a punta (`e2e-fase2-api.sh`) y la regresión de bonos (20).
 4. **Bloqueo en pedidos y carrito**.
 5. **Panel**: tarjetas de la ficha, insignias y filtros de la lista, plazo por defecto en Sucursales.
 6. **Tienda**: *Mi ferretería*, ubicación y avisos de bloqueo en carrito y envío.

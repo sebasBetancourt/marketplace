@@ -1314,6 +1314,9 @@ paths:
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social, NIT o ciudad" }
         - { name: origen, in: query, schema: { $ref: "#/components/schemas/OrigenCliente" } }
         - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
+        - { name: credito, in: query, description: "true: solo los que están a crédito (en alguna de las sucursales)", schema: { type: boolean } }
+        - { name: bloqueado, in: query, description: "true: solo los bloqueados (en alguna de las sucursales)", schema: { type: boolean } }
+        - { name: fiscal, in: query, description: "incompleto: solo los que no tienen los datos para facturar", schema: { type: string, enum: [incompleto] } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -1394,6 +1397,114 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ClienteDetalle" }
         "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /clientes/{id}/fiscal:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [clientes]
+      summary: Editar los datos fiscales (permiso clientes:administrar)
+      description: |
+        Los datos fiscales son de la ferretería y se comparten entre cuentas: los edita cualquier cuenta que la tenga
+        como cliente en una sucursal visible, y el superadmin. Se calcula el DV del NIT; si se escribe uno que no
+        coincide, 422 en el campo dv con el correcto. Con municipio, la ciudad sale de él. Cada cambio queda en la
+        auditoría con el antes y el después.
+      operationId: editarFiscalCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosFiscalesEntrada" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClienteDetalle" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /clientes/{id}/condiciones:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [clientes]
+      summary: Condiciones comerciales en una sucursal (permiso clientes:administrar; solo una distribuidora)
+      description: |
+        A crédito sin plazo_dias se usa el plazo por defecto de la sucursal. A contado no hay plazo ni cupo.
+        404 si la ferretería no es cliente de esa sucursal.
+      operationId: editarCondicionesCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [forma_pago]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64, description: "Sin ella, la principal" }
+                forma_pago: { $ref: "#/components/schemas/FormaPago" }
+                plazo_dias: { type: [integer, "null"], minimum: 1, maximum: 365 }
+                cupo: { type: [integer, "null"], format: int64, minimum: 1, description: "COP. null = sin cupo" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClienteDetalle" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /clientes/{id}/bloqueo:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [clientes]
+      summary: Bloquear o desbloquear los pedidos nuevos a una sucursal (permiso clientes:administrar)
+      description: El motivo es obligatorio al bloquear. El bloqueo es siempre manual y se audita.
+      operationId: bloqueoCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bloqueado]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64, description: "Sin ella, la principal" }
+                bloqueado: { type: boolean }
+                motivo: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClienteDetalle" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /municipios:
+    get:
+      tags: [clientes]
+      summary: Buscar municipios de Colombia (DIVIPOLA, público)
+      description: Hasta 20 por nombre (sin importar tildes) o por código DANE. Con menos de 2 letras devuelve una lista vacía. Cacheable un día.
+      operationId: buscarMunicipios
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 60 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Municipio" } }
         "422": { $ref: "#/components/responses/Error" }
 
   /proveedores:
@@ -2314,7 +2425,7 @@ components:
 
     ClienteFila:
       type: object
-      required: [id, razon_social, nit, ciudad, telefono, email, estado, creado_en, origen, pedidos, ultimo_pedido_en, tiene_cuenta, sucursales]
+      required: [id, razon_social, nit, ciudad, telefono, email, estado, creado_en, origen, pedidos, ultimo_pedido_en, tiene_cuenta, sucursales, forma_pago, plazo_dias, bloqueado, fiscal_completo]
       properties:
         id: { type: integer, format: int64 }
         razon_social: { type: string }
@@ -2332,10 +2443,14 @@ components:
         ultimo_pedido_en: { type: [string, "null"], format: date-time }
         tiene_cuenta: { type: boolean }
         sucursales: { type: array, items: { type: string }, description: "Sucursales (visibles) donde es cliente" }
+        forma_pago: { $ref: "#/components/schemas/FormaPago", description: "En la sucursal elegida; en todas, crédito si lo está en alguna" }
+        plazo_dias: { type: [integer, "null"], description: "El más corto entre las sucursales a crédito" }
+        bloqueado: { type: boolean, description: "Bloqueado en la sucursal elegida (o en alguna, si son todas)" }
+        fiscal_completo: { type: boolean, description: "Tiene los datos para facturar" }
 
     ClienteDetalle:
       type: object
-      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, sucursales, pedidos]
+      required: [id, razon_social, nit, ciudad, direccion, telefono, email, estado, creado_en, acepta_datos_en, origen, vinculado_en, tiene_cuenta, sucursales, pedidos, fiscal, condiciones]
       properties:
         id: { type: integer, format: int64 }
         razon_social: { type: string }
@@ -2368,6 +2483,108 @@ components:
               sucursal: { type: string }
               productos: { type: integer, format: int64 }
               total_sin_iva: { type: integer, format: int64 }
+        fiscal: { $ref: "#/components/schemas/DatosFiscales" }
+        condiciones:
+          type: array
+          description: Por cada sucursal visible donde es cliente
+          items: { $ref: "#/components/schemas/CondicionesCliente" }
+
+    Municipio:
+      type: object
+      required: [codigo, nombre, departamento]
+      properties:
+        codigo: { type: string, pattern: "^[0-9]{5}$", description: "Código DANE", example: "52001" }
+        nombre: { type: string, example: Pasto }
+        departamento: { type: string, example: Nariño }
+
+    TipoDocumento:
+      type: string
+      enum: ["13", "22", "31", "41", "42", "47", "48"]
+      description: "Código de Factus: 13 cédula, 22 cédula de extranjería, 31 NIT, 41 pasaporte, 42 documento extranjero, 47 PEP, 48 PPT"
+
+    Responsabilidad:
+      type: string
+      enum: [O-13, O-15, O-23, O-47, R-99-PN]
+      description: "O-13 gran contribuyente, O-15 autorretenedor, O-23 agente de retención de IVA, O-47 régimen simple, R-99-PN no aplica"
+
+    FormaPago:
+      type: string
+      enum: [contado, credito]
+
+    DatosFiscales:
+      type: object
+      required: [tipo_persona, tipo_documento, numero_documento, dv, documento, razon_social, nombre_comercial, responsabilidades, tributo, municipio, direccion, telefono, email, email_facturacion, ubicacion, faltantes, completo, actualizado_en, actualizado_por]
+      properties:
+        tipo_persona: { type: [string, "null"], enum: [juridica, natural, null] }
+        tipo_documento:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/TipoDocumento"
+        numero_documento: { type: [string, "null"], description: "Sin DV" }
+        dv: { type: [integer, "null"], description: "Solo NIT" }
+        documento: { type: [string, "null"], description: "Para mostrar: 900123456-8" }
+        razon_social: { type: string }
+        nombre_comercial: { type: [string, "null"] }
+        responsabilidades: { type: array, items: { $ref: "#/components/schemas/Responsabilidad" } }
+        tributo: { type: string, enum: ["01", ZZ], description: "01 IVA, ZZ no aplica" }
+        municipio:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Municipio"
+        direccion: { type: string }
+        telefono: { type: string }
+        email: { type: [string, "null"] }
+        email_facturacion: { type: [string, "null"], description: "Si falta, se factura al email" }
+        ubicacion:
+          type: [object, "null"]
+          required: [latitud, longitud, enlace_maps]
+          properties:
+            latitud: { type: number }
+            longitud: { type: number }
+            enlace_maps: { type: string }
+        faltantes:
+          type: array
+          description: Lo que falta para facturar con Factus. No bloquea pedidos
+          items: { type: string, enum: [tipo_persona, documento, municipio, email_facturacion] }
+        completo: { type: boolean }
+        actualizado_en: { type: [string, "null"], format: date-time }
+        actualizado_por: { type: [string, "null"], description: "La cuenta, \"La ferretería\" o la administración de la plataforma" }
+
+    DatosFiscalesEntrada:
+      type: object
+      required: [razon_social, direccion, telefono]
+      description: Todo lo fiscal es opcional (se completa por partes). Tipo y número de documento van juntos.
+      properties:
+        tipo_persona: { type: string, enum: [juridica, natural, ""] }
+        tipo_documento: { type: string, description: "TipoDocumento o vacío" }
+        numero_documento: { type: string, maxLength: 30, description: "Acepta puntos, espacios y el DV pegado con guion" }
+        dv: { type: [integer, "null"], description: "Opcional: si no coincide con el calculado, 422" }
+        razon_social: { type: string, maxLength: 200 }
+        nombre_comercial: { type: string, maxLength: 200 }
+        responsabilidades: { type: array, items: { $ref: "#/components/schemas/Responsabilidad" }, description: "Vacío = R-99-PN" }
+        tributo: { type: string, enum: ["01", ZZ, ""], description: "Vacío = ZZ" }
+        municipio_codigo: { type: string, description: "Código DANE (de /municipios)" }
+        direccion: { type: string, maxLength: 300 }
+        telefono: { type: string, description: "Se normaliza a E.164" }
+        email: { type: string, maxLength: 254 }
+        email_facturacion: { type: string, maxLength: 254 }
+        ubicacion: { type: string, description: "Enlace largo de Google Maps o \"lat, lng\". Vacío = sin ubicación" }
+
+    CondicionesCliente:
+      type: object
+      required: [sucursal_id, sucursal, proveedor, forma_pago, plazo_dias, cupo, plazo_credito_defecto, bloqueado, bloqueado_en, motivo_bloqueo, bloqueado_por]
+      properties:
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        proveedor: { type: string }
+        forma_pago: { $ref: "#/components/schemas/FormaPago" }
+        plazo_dias: { type: [integer, "null"] }
+        cupo: { type: [integer, "null"], format: int64, description: "null = sin cupo" }
+        plazo_credito_defecto: { type: integer, description: "El de la sucursal, para proponerlo al pasar a crédito" }
+        bloqueado: { type: boolean }
+        bloqueado_en: { type: [string, "null"], format: date-time }
+        motivo_bloqueo: { type: [string, "null"] }
+        bloqueado_por: { type: [string, "null"] }
 
     EstadoProveedor:
       type: string
@@ -2702,7 +2919,7 @@ components:
 
     Sucursal:
       type: object
-      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, creado_en, actualizado_en]
+      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, creado_en, actualizado_en]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -2718,6 +2935,7 @@ components:
         productos_activos: { type: integer }
         pedidos: { type: integer }
         slug_editable: { type: boolean }
+        plazo_credito_defecto: { type: integer, description: "Días que se proponen al pasar un cliente a crédito" }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
 
@@ -2732,6 +2950,7 @@ components:
         whatsapp: { type: string, description: "Se normaliza a E.164" }
         email: { type: string, maxLength: 254 }
         visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
+        plazo_credito_defecto: { type: [integer, "null"], minimum: 1, maximum: 365, description: "Sin él: 30 al crear, el que tenía al editar" }
 
     Modulo:
       type: object

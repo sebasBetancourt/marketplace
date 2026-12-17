@@ -66,14 +66,24 @@ type Cliente struct {
 	UltimoPedidoEn *time.Time        `json:"ultimo_pedido_en"`
 	TieneCuenta    bool              `json:"tiene_cuenta"`
 	Sucursales     []string          `json:"sucursales"` // donde es cliente (las visibles)
+	// Condiciones en la sucursal elegida o, en "Todas", en las visibles: a
+	// crédito si lo está en alguna, el plazo más corto y bloqueado si lo está en alguna.
+	FormaPago      string `json:"forma_pago"`
+	PlazoDias      *int32 `json:"plazo_dias"`
+	Bloqueado      bool   `json:"bloqueado"`
+	FiscalCompleto bool   `json:"fiscal_completo"`
 }
 
 type Filtro struct {
 	SucursalID *int64 // la elegida en el selector del panel
 	Busqueda   string
 	Origen     *db.OrigenCliente
-	Limite     int32
-	Desde      int32
+	// Solo los que están a crédito, bloqueados o con datos fiscales incompletos.
+	Credito          bool
+	Bloqueado        bool
+	FiscalIncompleto bool
+	Limite           int32
+	Desde            int32
 }
 
 func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cliente, int64, error) {
@@ -97,6 +107,7 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cl
 	}
 	filas, err := s.q.ListarClientes(ctx, db.ListarClientesParams{
 		ProveedorID: prov, SucursalIds: sucursales, Origen: origen, Busqueda: busqueda,
+		SoloCredito: f.Credito, SoloBloqueados: f.Bloqueado, FiscalIncompleto: f.FiscalIncompleto,
 		Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
@@ -104,6 +115,7 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cl
 	}
 	total, err := s.q.ContarClientes(ctx, db.ContarClientesParams{
 		ProveedorID: prov, SucursalIds: sucursales, Origen: origen, Busqueda: busqueda,
+		SoloCredito: f.Credito, SoloBloqueados: f.Bloqueado, FiscalIncompleto: f.FiscalIncompleto,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -114,7 +126,14 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Cl
 			ID: c.ID, RazonSocial: c.RazonSocial, NIT: ptrTexto(c.Nit), Ciudad: c.Ciudad, Telefono: c.Telefono,
 			Email: ptrTexto(c.Email), Estado: c.Estado, CreadoEn: c.CreadoEn.Time, Origen: ptrOrigen(c.Origen),
 			Pedidos: c.Pedidos, UltimoPedidoEn: ptrFecha(c.UltimoPedidoEn), TieneCuenta: c.TieneCuenta,
-			Sucursales: c.Sucursales,
+			Sucursales: c.Sucursales, FormaPago: "contado", Bloqueado: c.Bloqueado,
+			FiscalCompleto: len(faltantesFiscales(c.TipoPersona, c.TipoDocumento, c.Nit, c.MunicipioCodigo, c.EmailFacturacion, c.Email)) == 0,
+		}
+		if c.Credito {
+			res[i].FormaPago = "credito"
+		}
+		if c.PlazoDias > 0 {
+			res[i].PlazoDias = &c.PlazoDias
 		}
 	}
 	return res, total, nil
@@ -147,6 +166,9 @@ type Detalle struct {
 	TieneCuenta   bool              `json:"tiene_cuenta"`
 	Sucursales    []string          `json:"sucursales"`
 	Pedidos       []PedidoDeCliente `json:"pedidos"`
+	Fiscal        Fiscal            `json:"fiscal"`
+	// Por cada sucursal visible donde es cliente.
+	Condiciones []Condicion `json:"condiciones"`
 }
 
 // Obtener responde "no encontrado" si la ferretería no es cliente de la
@@ -183,6 +205,12 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Det
 			ID: p.ID, PedidoID: p.PedidoID, Estado: p.Estado, CreadoEn: p.CreadoEn.Time,
 			Proveedor: p.ProveedorNombre, Sucursal: p.SucursalNombre, Productos: p.Productos, TotalSinIva: p.TotalSinIva,
 		}
+	}
+	if d.Fiscal, err = s.fiscal(ctx, s.q, id); err != nil {
+		return Detalle{}, err
+	}
+	if d.Condiciones, err = s.condiciones(ctx, prov, sucursales, id); err != nil {
+		return Detalle{}, err
 	}
 	return d, nil
 }

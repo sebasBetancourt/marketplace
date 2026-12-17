@@ -31,6 +31,8 @@ const vacio: Valores = {
   whatsapp: '',
   email: '',
   visibilidad_precios: 'registrados',
+  // null: la API pone 30 al crear (el campo llega en el paso 5 de la fase 2).
+  plazo_credito_defecto: null,
 }
 
 function desde(s: Sucursal): Valores {
@@ -42,6 +44,7 @@ function desde(s: Sucursal): Valores {
     whatsapp: s.whatsapp ?? '',
     email: s.email ?? '',
     visibilidad_precios: s.visibilidad_precios,
+    plazo_credito_defecto: s.plazo_credito_defecto,
   }
 }
 

@@ -747,8 +747,8 @@ func ErrorDeGuardado(err error) error {
 			return validacion.Nuevo("email", "Ya existe una cuenta con ese email")
 		case "usuarios_telefono_key":
 			return validacion.Nuevo("telefono", "Ya existe una cuenta con ese celular")
-		case "clientes_nit_key":
-			return validacion.Nuevo("nit", "Ya hay una ferretería registrada con ese NIT")
+		case "clientes_documento_key":
+			return validacion.Nuevo("nit", "Ya hay una ferretería registrada con ese documento")
 		case "proveedores_nit_key":
 			return validacion.Nuevo("nit", "Ya hay una distribuidora registrada con ese NIT")
 		}

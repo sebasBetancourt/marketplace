@@ -36,7 +36,27 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermClientesAdministrar))
 		r.Post("/", h.crear)
 		r.Put("/{id}", h.editar)
+		r.Put("/{id}/fiscal", h.editarFiscal)
+		r.Put("/{id}/condiciones", h.editarCondiciones)
+		r.Post("/{id}/bloqueo", h.cambiarBloqueo)
 	})
+}
+
+// RoutesMunicipios se monta en /municipios (público: los usa también el
+// registro de la tienda).
+func (h *Handler) RoutesMunicipios(r chi.Router) {
+	r.Get("/", h.municipios)
+}
+
+func (h *Handler) municipios(w http.ResponseWriter, r *http.Request) {
+	items, err := h.svc.BuscarMunicipios(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	// La DIVIPOLA casi no cambia y no tiene datos personales.
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 type paginaResponse struct {
@@ -57,6 +77,16 @@ func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.Origen = &o
+	}
+	f.Credito = q.Get("credito") == "true"
+	f.Bloqueado = q.Get("bloqueado") == "true"
+	switch q.Get("fiscal") {
+	case "":
+	case "incompleto":
+		f.FiscalIncompleto = true
+	default:
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "fiscal solo admite incompleto")
+		return
 	}
 	pagina := entero(q.Get("pagina"), 1, 1, 1<<20)
 	porPagina := entero(q.Get("por_pagina"), porPaginaDefecto, 1, porPaginaMaximo)
@@ -176,4 +206,61 @@ func sucursalDeConsulta(r *http.Request) *int64 {
 		return &v
 	}
 	return nil
+}
+
+func (h *Handler) editarFiscal(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req DatosFiscales
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	c, err := h.svc.EditarFiscal(r.Context(), s, id, req, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, c)
+}
+
+func (h *Handler) editarCondiciones(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req DatosCondiciones
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	c, err := h.svc.EditarCondiciones(r.Context(), s, id, req, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, c)
+}
+
+func (h *Handler) cambiarBloqueo(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req DatosBloqueo
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	c, err := h.svc.CambiarBloqueo(r.Context(), s, id, req, auth.MetaDe(r))
+	if err != nil {
+		h.auth.ResponderError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, c)
 }
