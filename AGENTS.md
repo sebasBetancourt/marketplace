@@ -104,11 +104,13 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - **Sin pedido mínimo ni máximo** por ahora. La distribuidora piloto maneja 12 unidades o 1.000.000 COP en la práctica, pero el sistema no lo valida.
 - El **stock** es interno de cada distribuidora. El cliente nunca lo ve.
 - El precio lo pone el proveedor, y por producto decide si se le suma IVA.
-- Login con email o celular. Para enviar un pedido siempre hay que tener cuenta.
+- Login con email o celular. Para enviar un pedido siempre hay que tener cuenta. Una ferretería que la distribuidora registró o importó entra con un **enlace de invitación** de un solo uso (el registro normal nunca se liga a una ferretería existente por teléfono o NIT).
 - Los pedidos dependen de la temporada y de cuándo se les acaba el stock a las ferreterías.
-- El distribuidor maneja **bonos para clientes**: reglas por producto, categoría o catálogo que abonan un % a una billetera (hoy por distribuidora; pasará a ser por sucursal). Ver [`docs/bonos.md`](docs/bonos.md).
+- El distribuidor maneja **bonos para clientes**: reglas por producto, categoría o catálogo que abonan un % a una billetera por sucursal. Ver [`docs/bonos.md`](docs/bonos.md).
 - Un proveedor tiene **sucursales** (ej.: Ferretería, Distribuidora de ferretería, Distribuidora de comida). Cada una divide catálogo, stock, pedidos, clientes, bonos y contabilidad, y en la tienda es un vendedor aparte. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
-- **Venta a crédito**: plazo y cupo por cliente, intereses de mora propuestos y aprobados a mano, saldo a favor. Facturación electrónica con **Factus**. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
+- **Datos fiscales del cliente** (los que pide Factus): son de la ferretería y se comparten entre cuentas; los editan ella misma, cualquier cuenta que la tenga como cliente y el superadmin, con auditoría. Faltar datos **no bloquea pedidos**.
+- **Condiciones por sucursal**: contado o crédito, plazo (por defecto el de la sucursal, 30 días), cupo y **bloqueo manual** con motivo. Bloqueada, la ferretería no puede enviarle pedidos a esa sucursal y ve el motivo y su WhatsApp.
+- **Venta a crédito**: cartera, intereses de mora propuestos y aprobados a mano y saldo a favor (fase 3). Facturación electrónica con **Factus**. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
 - Moneda: COP. País: Colombia.
 
 ### Pendiente de aclarar con el distribuidor
@@ -131,7 +133,8 @@ Resumen:
 
 - **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
 - **Sin comisión** por ahora. Los bonos están completos (reglas, billetera, redención, insignias, vencimiento y reporte); ver `docs/bonos.md`.
-- **Sucursales y permisos por perfil**: hechos (fase 1 de `docs/contabilidad.md`; detalle en `docs/plan-fase1-sucursales.md`). Siguiente: fase 2 del módulo contable (datos fiscales y condiciones de crédito del cliente).
+- **Sucursales y permisos por perfil**: hechos (fase 1 de `docs/contabilidad.md`; detalle en `docs/plan-fase1-sucursales.md`).
+- **Datos fiscales, condiciones, bloqueo, importación de clientes e invitaciones**: hechos (fase 2; detalle en `docs/plan-fase2-clientes.md`). Siguiente: fase 3 (cartera, recibos de caja y saldo a favor).
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
@@ -202,6 +205,9 @@ Principios:
 - Los cambios de estado quedan en `pedido_eventos`.
 - Los cambios al esquema se hacen con **una migración nueva**. Nunca se edita una migración ya aplicada.
 - Teléfonos siempre en **E.164 con código de país** (`+573001234567`). La API los normaliza y la base de datos rechaza cualquier otro formato.
+- El documento del cliente es único por **tipo y número** (`clientes_documento_key`); el DV lo calcula la API (`platform/documento`). El municipio es el código DANE de la tabla `municipios`.
+- Las condiciones comerciales (forma de pago, plazo, cupo y bloqueo) viven en `proveedor_clientes`, por sucursal.
+- Los tokens (sesiones e invitaciones) nunca se guardan en claro: solo su hash SHA-256.
 
 ---
 

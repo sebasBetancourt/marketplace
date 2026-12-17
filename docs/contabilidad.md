@@ -114,24 +114,33 @@ Hoy los permisos son fijos por rol (`proveedor`, `operador_pedidos`). Con este m
 
 ### Datos fiscales (de la ferretería, compartidos)
 
-Se completan una vez, en la ficha del cliente:
+Se completan una vez, en la ficha del cliente (panel) o en *Mi ferretería* (tienda):
 
-- Tipo de persona, tipo y número de documento con **dígito de verificación** (calculado y validado).
-- Razón social o nombres y apellidos.
-- Responsabilidad fiscal y régimen (tablas de referencia de Factus/DIAN).
-- Municipio con **código DANE**, dirección y teléfono.
-- **Correo de facturación**.
-- **Ubicación en el mapa** (opcional): un punto que alimenta el enlace de Google Maps de la guía.
+- Tipo de persona, tipo y número de documento con **dígito de verificación** (calculado y validado con el algoritmo
+  de la DIAN). El documento es único por **tipo y número**.
+- Razón social o nombres y apellidos, y nombre comercial.
+- Responsabilidades fiscales (O-13, O-15, O-23, O-47 o "no aplica") y si es responsable de IVA.
+- Municipio con **código DANE** (tabla `municipios`, DIVIPOLA), dirección y teléfono.
+- **Correo de facturación** (si falta, se usa el email).
+- **Ubicación** (opcional) para el enlace de Google Maps de la guía: en el panel se pega el enlace o las coordenadas;
+  en la tienda, "Usar mi ubicación actual" con el GPS del celular.
 
-Si faltan datos al facturar, la pantalla los pide ahí mismo.
+Los editan la propia ferretería, cualquier cuenta que la tenga como cliente (`clientes:administrar`) y el superadmin.
+Cada cambio queda en la auditoría con el antes y el después, y la ficha muestra "Última edición por {cuenta}".
+La ficha avisa "Faltan datos para facturar: …" (tipo de persona, documento, municipio o correo); **no bloquea
+pedidos**: se exigirán al facturar (fase 6).
 
 ### Condiciones comerciales (por sucursal)
 
 - **Forma de pago habitual**: contado o crédito.
 - **Plazo** en días (personalizable).
 - **Cupo máximo**.
-- **Bloqueado para pedidos nuevos**: casilla manual con motivo. El cliente ve en la tienda que debe comunicarse con
-  esa sucursal.
+- **Bloqueado para pedidos nuevos**: manual, con motivo obligatorio. La ferretería sigue viendo precios y armando el
+  carrito, pero no puede enviarle pedidos a esa sucursal: el carrito y el envío muestran el **motivo** y el WhatsApp
+  de la sucursal, y la API responde 422 `cliente_bloqueado`.
+
+Las edita quien tiene `clientes:administrar` en esa sucursal (en la fase 3 pasan al módulo Cartera). A crédito sin
+plazo se usa el **plazo por defecto de la sucursal** (30 días si no se cambia). Todo queda en la auditoría.
 
 ## 4. Facturas de venta
 
@@ -306,7 +315,9 @@ Filtrables por **rango de fechas** y **sucursal** (o consolidado); exportables a
 
 ## 14. Migración desde Siscontri
 
-- **Clientes** con datos fiscales: importación por CSV.
+- **Clientes** con datos fiscales y condiciones: importación por CSV a una sucursal, con vista previa (hecha en la
+  fase 2, con plantilla propia; el mapeo de las columnas de Siscontri se agrega cuando haya un archivo exportado).
+  Las ferreterías importadas entran a la tienda con un **enlace de invitación** de un solo uso.
 - **Cartera abierta**: cada factura pendiente de Siscontri entra como cuenta por cobrar de *saldo inicial*, con su
   número original, fecha, vencimiento y saldo. No se reenvía a la DIAN.
 - **Saldos a favor** iniciales.
@@ -333,7 +344,9 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 1. ✅ **Sucursales y permisos por módulo.** Productos, stock, pedidos, clientes y bonos por sucursal; vendedor por
    sucursal en la tienda. Es la base de todo lo demás. Hecha el 16 de diciembre de 2026; detalle en
    [`plan-fase1-sucursales.md`](plan-fase1-sucursales.md).
-2. **Datos fiscales y condiciones de crédito del cliente**, y migración de clientes desde Siscontri.
+2. ✅ **Datos fiscales y condiciones de crédito del cliente**, y migración de clientes (CSV con plantilla propia e
+   invitaciones a la tienda). Hecha el 16 de diciembre de 2026; detalle en
+   [`plan-fase2-clientes.md`](plan-fase2-clientes.md).
 3. **Cartera, recibos de caja y saldo a favor**, con la cartera inicial migrada.
 4. **Guía de despacho** (impresa y virtual con Google Maps).
 5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
@@ -358,6 +371,5 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 Detalles que no cambian el diseño y se resuelven en la fase correspondiente:
 
 - Si el bono perdido por mora **se recupera** cuando el cliente paga (propuesta: no).
-- Si el cliente bloqueado puede seguir viendo precios y armando carrito (propuesta: sí, pero no enviar).
 - Qué datos del despachador lleva la guía (nombre y cédula, o también vehículo y placa).
 - Formato de numeración de los documentos internos (`RC`, `GD`, `VM`) y si cada sucursal puede elegir su prefijo.

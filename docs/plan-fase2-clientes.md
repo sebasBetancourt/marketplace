@@ -1,7 +1,6 @@
 # Plan de implementación — Fase 2: datos fiscales y condiciones de crédito del cliente
 
-Fase 2 de [`contabilidad.md`](contabilidad.md). **Borrador del 16 de diciembre de 2026, para revisión** del
-desarrollador antes de escribir código.
+Fase 2 de [`contabilidad.md`](contabilidad.md). **Implementada el 16 de diciembre de 2026** (pasos 1 a 8).
 
 ## Qué entrega esta fase
 
@@ -297,7 +296,8 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
      login y el registro); la cuenta queda ligada a esa ferretería, registra `acepta_datos_en` y lleva a *Mi ferretería*.
    - Pruebas: 46 de punta a punta (`e2e-fase2-importar.sh`). Panel revisado en el navegador (vista previa, aplicar e
      invitación); el registro con invitación en la tienda queda por revisar a la vista.
-8. **Docs**: `contabilidad.md` (fase 2 ✅), `AGENTS.md`, `auth.md` (quién edita datos fiscales) y `scope.md`.
+8. ✅ **Docs**: `contabilidad.md` (fase 2 ✅), `AGENTS.md`, `auth.md` (quién edita datos fiscales e invitaciones) y
+   `scope.md`.
 
 ## 7. Verificación
 

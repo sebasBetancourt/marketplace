@@ -141,6 +141,35 @@ contraseña, la marca se quita.
 inmediato, y deja la sesión iniciada en la tienda. Exige `acepta_datos: true` (Ley 1581) y guarda la fecha de la
 autorización en `clientes.acepta_datos_en`.
 
+### Registro con invitación
+
+Para una ferretería que la distribuidora registró a mano o importó (y que por eso ya existe sin cuenta). El registro
+normal **nunca** se liga a una ferretería existente por teléfono o NIT: quien conociera esos datos se quedaría con la
+ficha, los pedidos y la billetera de otra.
+
+- La distribuidora genera el enlace en la ficha (`POST /clientes/{id}/invitacion`, permiso `clientes:administrar`,
+  solo para ferreterías sin cuenta). Token de 32 bytes al azar; se guarda solo su **hash SHA-256**, como las sesiones,
+  por eso el enlace se muestra una sola vez. Vence en **7 días**, sirve **una vez** y generar otro **anula** el anterior
+  (`invitaciones_cliente`, una sola vigente por ferretería). El panel arma `{tienda}/registro?invitacion={token}` y lo
+  manda por WhatsApp.
+- La tienda muestra la ferretería (`GET /auth/invitacion/{token}`) y pide solo los datos de la persona.
+  `POST /auth/registro-invitacion` crea el usuario `cliente` ligado a **esa** ferretería, guarda `acepta_datos_en`
+  (Ley 1581), marca el enlace como usado y deja la sesión iniciada; todo en una transacción, con la invitación
+  bloqueada (`FOR UPDATE`) para que no se use dos veces.
+- Un enlace usado, vencido, anulado, inventado o de una ferretería que ya tiene cuenta responde `404
+  invitacion_invalida`. Las dos rutas comparten el límite estricto por IP del login y el registro, y el alta cuenta en
+  el límite de registros (5 por IP por hora).
+
+### Datos de la ferretería y quién los edita
+
+- **Datos fiscales** (documento, razón social, responsabilidades, municipio, correo de facturación, ubicación): los
+  edita la propia ferretería (`/ferreteria/fiscal` y `/ferreteria/ubicacion` en la tienda), cualquier cuenta que la
+  tenga como cliente en una sucursal visible con `clientes:administrar` y el superadmin. Se audita el antes y el
+  después (`cliente_fiscal_editado`); la ficha muestra la cuenta que hizo el último cambio, no la persona.
+- **Condiciones y bloqueo** (por sucursal): solo la cuenta, con `clientes:administrar` en esa sucursal. El superadmin
+  las ve pero no las cambia.
+- **Importar clientes**: solo la cuenta, con `clientes:administrar`, a una de sus sucursales visibles; no crea cuentas.
+
 ### Registro de proveedores
 
 `POST /auth/registro-proveedor` crea la distribuidora (`proveedores`, con su slug para la URL pública) y su primer
@@ -169,8 +198,10 @@ Tabla `auditoria`, **de solo inserción**: un trigger de Postgres rechaza cualqu
 desde la aplicación. Se registra `login`, `login_fallido`, `login_bloqueado`, `login_2fa_fallido`, `logout`,
 `sesion_revocada`, `sesiones_revocadas`, `2fa_activado`, `2fa_desactivado`, `password_cambiado`, `password_fallido`,
 `password_reseteado`, `usuario_creado`, `usuario_editado`, `usuario_rol_cambiado`, `usuario_activado`,
-`usuario_desactivado` y `cliente_registrado`, con usuario,
-IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`) se agregan en
+`usuario_desactivado` y `cliente_registrado` (con `invitacion` en los datos si fue con enlace), con usuario,
+IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`, o las de clientes: `cliente_fiscal_editado`,
+`cliente_condiciones`, `cliente_bloqueado`, `cliente_desbloqueado`, `cliente_invitado` y `clientes_importados`) se
+agregan en
 [`auditoria.go`](../api/internal/auditoria/auditoria.go).
 
 ## Proveedores y productos

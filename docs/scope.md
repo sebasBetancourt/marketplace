@@ -75,8 +75,12 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
 - ✅ Clientes: las ferreterías que le enviaron un pedido aparecen solas; la distribuidora también registra a mano
   las que ya le compran por fuera (con su autorización, Ley 1581) y, si quiere, les crea una cuenta con contraseña
   temporal. Si ya existe una ferretería con ese NIT o teléfono, se vincula en lugar de duplicarla. Cada
-  distribuidora ve solo sus clientes y solo sus pedidos con ellos; los datos de la ferretería solo los edita el
-  superadmin.
+  distribuidora ve solo sus clientes y solo sus pedidos con ellos.
+- ✅ Clientes, fase 2 ([`plan-fase2-clientes.md`](plan-fase2-clientes.md)): datos de facturación (documento con DV,
+  responsabilidades, municipio DANE, correo de facturación y ubicación), compartidos y editables por la ferretería,
+  las cuentas que la tienen como cliente y el superadmin, con auditoría; condiciones por sucursal (contado o crédito,
+  plazo, cupo) y bloqueo manual para pedidos nuevos; filtros "A crédito", "Bloqueados" y "Faltan datos";
+  importación por CSV con vista previa e invitación a la tienda por WhatsApp (enlace de un solo uso).
 - ✅ Proveedores (superadmin): lista con estado, visibilidad y actividad; detalle para editar datos y visibilidad;
   suspender con motivo (sale de la tienda, no recibe pedidos nuevos, los abiertos siguen) y reactivar. La
   distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
@@ -103,7 +107,10 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   Admite varias distribuidoras, agrupa por distribuidora, marca los productos que dejaron de estar a la venta y
   muestra un total estimado solo con los precios visibles.
 - ✅ Envío del pedido, solo con sesión iniciada (si es anónimo, se le pide crear la cuenta): dirección precargada y
-  editable, notas, un subpedido por distribuidora. Un doble envío no duplica el pedido.
+  editable, notas, un subpedido por distribuidora. Un doble envío no duplica el pedido. Si una sucursal tiene
+  bloqueada a la ferretería, el carrito y el envío muestran el motivo y su WhatsApp, y no dejan enviarle pedidos.
+- ✅ "Mi ferretería": la ferretería ve y corrige sus datos de facturación, marca la ubicación de su local con el GPS
+  del celular y ve qué proveedores la tienen bloqueada.
 - ✅ "Mis pedidos": lista y detalle por distribuidora, con estado, historial, cancelación (antes de confirmar) y
   enlace a WhatsApp de la distribuidora. Nunca muestra el precio estándar de una distribuidora que oculta sus
   precios: solo el acordado.
@@ -127,7 +134,8 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   vendedores, permisos por módulo, crédito y cartera, recibos, guía de despacho, mostrador, caja y facturación
   electrónica con Factus). ✅ Fase 1: sucursales (catálogo, stock, pedidos, clientes y bonos por sucursal; cada una
   es un vendedor en la tienda), perfiles de permisos y sucursales por usuario del equipo, y selector de sucursal en
-  el panel.
+  el panel. ✅ Fase 2: datos fiscales, condiciones de crédito y bloqueo por sucursal, importación de clientes e
+  invitaciones. Siguiente: fase 3 (cartera, recibos de caja y saldo a favor).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista
