@@ -674,7 +674,7 @@ func (q *Queries) ObtenerPedidoCliente(ctx context.Context, arg ObtenerPedidoCli
 
 const obtenerSubpedidoPanel = `-- name: ObtenerSubpedidoPanel :one
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.creado_en, pp.actualizado_en,
-       pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
+       pp.bono_usado, pp.bono_aplicado, pp.bono_ganado, pp.forma_pago,
        p.direccion_entrega, p.notas,
        pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.nit AS cliente_nit, c.ciudad AS cliente_ciudad,
@@ -705,6 +705,7 @@ type ObtenerSubpedidoPanelRow struct {
 	BonoUsado          int64
 	BonoAplicado       pgtype.Int8
 	BonoGanado         pgtype.Int8
+	FormaPago          pgtype.Text
 	DireccionEntrega   string
 	Notas              pgtype.Text
 	ProveedorID        int64
@@ -734,6 +735,7 @@ func (q *Queries) ObtenerSubpedidoPanel(ctx context.Context, arg ObtenerSubpedid
 		&i.BonoUsado,
 		&i.BonoAplicado,
 		&i.BonoGanado,
+		&i.FormaPago,
 		&i.DireccionEntrega,
 		&i.Notas,
 		&i.ProveedorID,
@@ -778,7 +780,7 @@ func (q *Queries) RegistrarEventoPedido(ctx context.Context, arg RegistrarEvento
 
 const subpedidoParaCambio = `-- name: SubpedidoParaCambio :one
 
-SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.sucursal_id, pp.estado, p.cliente_id
+SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.sucursal_id, pp.estado, p.cliente_id, pp.forma_pago
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 WHERE pp.id = $1
@@ -792,6 +794,7 @@ type SubpedidoParaCambioRow struct {
 	SucursalID  int64
 	Estado      EstadoPedido
 	ClienteID   int64
+	FormaPago   pgtype.Text
 }
 
 // ---------------------------------------------------------------------------
@@ -807,6 +810,7 @@ func (q *Queries) SubpedidoParaCambio(ctx context.Context, id int64) (SubpedidoP
 		&i.SucursalID,
 		&i.Estado,
 		&i.ClienteID,
+		&i.FormaPago,
 	)
 	return i, err
 }

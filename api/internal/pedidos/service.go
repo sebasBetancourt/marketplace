@@ -20,6 +20,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
+	"github.com/sebasBetancourt/marketplace/api/internal/cartera"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
@@ -735,6 +736,12 @@ type SubpedidoPanel struct {
 	Bono             BonoSubpedido     `json:"bono"`
 	// Con los precios guardados (el acordado o, si no hay, el estándar).
 	Totales Totales `json:"totales"`
+	// contado | credito; null = sin confirmar o confirmado antes de la cartera.
+	FormaPago *string `json:"forma_pago"`
+	// La cuenta por cobrar (a crédito). null = contado, sin confirmar o sin registrar.
+	Cuenta *cartera.CuentaPedido `json:"cuenta"`
+	// Condición del cliente en la sucursal y su cupo: la sugerencia al confirmar.
+	Condicion cartera.Condicion `json:"condicion"`
 }
 
 func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64) (SubpedidoPanel, error) {
@@ -775,6 +782,13 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	}
 	// Sin permiso para gestionar (un perfil de solo lectura), el pedido se ve
 	// pero no ofrece acciones ni precios editables.
+	res.FormaPago = ptrTexto(p.FormaPago)
+	if res.Cuenta, err = cartera.CuentaDe(ctx, s.q, p.ID); err != nil {
+		return SubpedidoPanel{}, err
+	}
+	if res.Condicion, err = cartera.CondicionDe(ctx, s.q, p.SucursalID, p.ClienteID); err != nil {
+		return SubpedidoPanel{}, err
+	}
 	if res.Transiciones == nil || !actor.Puede(auth.PermPedidosGestionar) {
 		res.Transiciones = []db.EstadoPedido{}
 	}
@@ -839,7 +853,7 @@ func bloquear(ctx context.Context, q *db.Queries, actor auth.Sesion, id int64) (
 	return sp, err
 }
 
-func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64, nuevo db.EstadoPedido, motivo string, m auth.Meta) error {
+func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64, nuevo db.EstadoPedido, motivo string, venta VentaPedida, m auth.Meta) error {
 	motivo, err := validacion.Texto("motivo", motivo, motivoMaximo, false)
 	if err != nil {
 		return err
@@ -869,6 +883,10 @@ func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64
 			if err := aplicarBono(ctx, q, sp.ID, actor.UsuarioID); err != nil {
 				return err
 			}
+			// Contado o crédito; a crédito nace la cuenta por cobrar (sin vencimiento hasta entregar).
+			if err := registrarVenta(ctx, q, actor, sp, venta, cartera.Hoy(), nil, m, s.audit); err != nil {
+				return err
+			}
 		}
 		if nuevo == db.EstadoPedidoRechazado {
 			if err := devolverTodo(ctx, q, sp.ID, actor.UsuarioID, "Pedido rechazado"); err != nil {
@@ -877,6 +895,10 @@ func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64
 		}
 		if nuevo == db.EstadoPedidoEntregado {
 			if err := ganarBono(ctx, q, sp.ID, actor.UsuarioID); err != nil {
+				return err
+			}
+			// El plazo de la cuenta por cobrar corre desde hoy (D5).
+			if err := cartera.FijarEntrega(ctx, q, sp.ID, cartera.Hoy()); err != nil {
 				return err
 			}
 		}

@@ -1301,6 +1301,9 @@ paths:
       description: |
         pendiente → en_negociacion | confirmado | rechazado; en_negociacion → confirmado | rechazado; confirmado → entregado.
         Rechazar exige motivo. Confirmar exige que todo tenga precio y fija el estándar como acordado donde no se negoció.
+        Al confirmar se fija contado o crédito (sin `forma_pago`, la condición del cliente en la sucursal); a crédito
+        nace la cuenta por cobrar con los totales congelados y sin vencimiento. Superar el cupo no bloquea. Al
+        entregar, la cuenta vence en la fecha de entrega + el plazo.
       operationId: cambiarEstadoSubpedido
       requestBody:
         required: true
@@ -1312,6 +1315,37 @@ paths:
               properties:
                 estado: { $ref: "#/components/schemas/EstadoPedido" }
                 motivo: { type: string, maxLength: 500 }
+                forma_pago: { $ref: "#/components/schemas/FormaPago", description: "Solo al confirmar" }
+                plazo_dias: { type: [integer, "null"], minimum: 1, maximum: 365, description: "Solo a crédito; sin él, el del cliente o el de la sucursal" }
+      responses:
+        "200":
+          description: El subpedido actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubpedidoPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}/cartera:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [pedidos]
+      summary: Registrar en cartera un subpedido confirmado antes de la fase 3 (permiso pedidos:gestionar)
+      description: |
+        Para un subpedido confirmado o entregado sin forma de pago. A crédito crea la cuenta con las fechas reales en
+        que se confirmó y se entregó. 409 ya_en_cartera si ya tiene forma de pago.
+      operationId: registrarEnCartera
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                forma_pago: { $ref: "#/components/schemas/FormaPago" }
+                plazo_dias: { type: [integer, "null"], minimum: 1, maximum: 365 }
       responses:
         "200":
           description: El subpedido actualizado
@@ -2544,7 +2578,7 @@ components:
 
     SubpedidoPanel:
       type: object
-      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales]
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion]
       properties:
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -2577,6 +2611,44 @@ components:
         precios_editables: { type: boolean }
         bono: { $ref: "#/components/schemas/BonoSubpedido" }
         totales: { $ref: "#/components/schemas/TotalesSubpedido", description: "Con los precios guardados" }
+        forma_pago:
+          description: null = sin confirmar o confirmado antes de la cartera
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/FormaPago"
+        cuenta:
+          description: La cuenta por cobrar (a crédito); null si es de contado, no está confirmado o no se registró
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/CuentaPedido"
+        condicion: { $ref: "#/components/schemas/CondicionVenta" }
+
+    CuentaPedido:
+      type: object
+      required: [id, total, saldo, plazo_dias, entregado_en, vence_en, estado]
+      properties:
+        id: { type: integer, format: int64 }
+        total: { type: integer, format: int64, description: "Congelado al confirmar" }
+        saldo: { type: integer, format: int64 }
+        plazo_dias: { type: integer }
+        entregado_en: { type: [string, "null"], format: date-time }
+        vence_en: { type: [string, "null"], format: date-time, description: "null = por entregar" }
+        estado: { type: string, enum: [por_entregar, al_dia, vencida, pagada, anulada], description: "Se calcula con la fecha de Colombia" }
+
+    CondicionVenta:
+      type: object
+      description: La condición del cliente en la sucursal (sugerencia al confirmar) y su cupo
+      required: [forma_pago, plazo_dias, cupo]
+      properties:
+        forma_pago: { $ref: "#/components/schemas/FormaPago" }
+        plazo_dias: { type: integer, description: "El del cliente o, si no tiene, el de la sucursal" }
+        cupo:
+          type: object
+          required: [limite, usado, disponible]
+          properties:
+            limite: { type: [integer, "null"], format: int64, description: "null = sin cupo" }
+            usado: { type: integer, format: int64, description: "Saldo de las cuentas no anuladas, también las por entregar" }
+            disponible: { type: [integer, "null"], format: int64, description: "Puede ser negativo si se superó" }
 
     TotalesSubpedido:
       type: object

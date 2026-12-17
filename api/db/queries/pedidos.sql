@@ -99,7 +99,7 @@ ORDER BY e.pedido_proveedor_id, e.creado_en, e.id;
 -- ---------------------------------------------------------------------------
 
 -- name: SubpedidoParaCambio :one
-SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.sucursal_id, pp.estado, p.cliente_id
+SELECT pp.id, pp.pedido_id, pp.proveedor_id, pp.sucursal_id, pp.estado, p.cliente_id, pp.forma_pago
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 WHERE pp.id = @id
@@ -177,7 +177,7 @@ GROUP BY pp.estado;
 
 -- name: ObtenerSubpedidoPanel :one
 SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.creado_en, pp.actualizado_en,
-       pp.bono_usado, pp.bono_aplicado, pp.bono_ganado,
+       pp.bono_usado, pp.bono_aplicado, pp.bono_ganado, pp.forma_pago,
        p.direccion_entrega, p.notas,
        pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.nit AS cliente_nit, c.ciudad AS cliente_ciudad,

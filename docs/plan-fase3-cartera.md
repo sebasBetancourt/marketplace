@@ -187,7 +187,20 @@ Vista o consulta `saldo_cuenta = total + sum(movimientos)`. Todo con `proveedor_
    (panel y tienda) devuelve `totales`; los dos frontends los muestran. En el panel, mientras hay precios sin guardar,
    se ve el subtotal en vivo y "el bono, el IVA y el total se calculan al guardar". Antes de confirmar, el descuento
    es el saldo reservado (la tienda lo muestra como "Total estimado").
-3. **Confirmar con forma de pago** → cuenta por cobrar; cupo; registrar en cartera pedidos viejos (D12).
+3. ✅ **Confirmar con forma de pago** → cuenta por cobrar; cupo; registrar en cartera pedidos viejos (D12).
+   - Paquete `internal/cartera` (condición y cupo, `ResolverVenta`, crear cuenta, fijar entrega, estado calculado
+     con la fecha de Colombia, `time/tzdata` en el binario). `pedidos` lo usa en la misma transacción del cambio de
+     estado: al confirmar fija `forma_pago` y, a crédito, crea la cuenta con los totales congelados; al entregar fija
+     `entregado_en` y `vence_en`.
+   - Con total cero (el bono lo cubrió todo) no se crea cuenta: no hay nada que cobrar.
+   - Superar el cupo no bloquea; queda en la auditoría (`cuenta_creada` con `supera_cupo`).
+   - `POST /pedidos/{id}/cartera` (D12) usa las fechas reales de los eventos de confirmación y entrega. Por ahora con
+     `pedidos:gestionar`; pasa a `cartera:gestionar` en el paso 5. También en el paso 5: decidir si `condicion` (cupo)
+     en el detalle del pedido exige `cartera:ver`.
+   - El panel todavía confirma sin diálogo (usa la condición del cliente); el diálogo con contado o crédito, plazo y
+     cupo es del paso 6.
+   - Pruebas: 24 de punta a punta (`e2e-fase3-confirmar.sh`) y unitarias de `ResolverVenta`, `EstadoCuenta` y `Hoy`;
+     siguen pasando bonos, totales, bloqueo y la API de clientes.
 4. **Recibos, saldo a favor y anulaciones** (API), consecutivo y cuentas bancarias.
 5. **Permisos**: módulo Cartera y paso de condiciones y bloqueo.
 6. **Panel**: confirmar, Cartera, estado de cuenta, registrar pago, impresión, configuración en Sucursales.

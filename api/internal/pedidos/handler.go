@@ -49,6 +49,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermPedidosGestionar))
 		r.Post("/{id}/estado", h.cambiarEstado)
 		r.Put("/{id}/precios", h.editarPrecios)
+		// Pedidos confirmados antes de la cartera (D12). Pasa a cartera:gestionar en el paso 5.
+		r.Post("/{id}/cartera", h.registrarEnCartera)
 	})
 }
 
@@ -77,6 +79,8 @@ func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err err
 		httpx.WriteError(w, http.StatusConflict, "transicion_invalida", "El pedido ya cambió de estado. Recarga para ver cómo está.")
 	case errors.Is(err, ErrFaltanPrecios):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "faltan_precios", "Pon el precio acordado de todos los productos antes de confirmar.")
+	case errors.Is(err, ErrYaEnCartera):
+		httpx.WriteError(w, http.StatusConflict, "ya_en_cartera", "Este pedido ya tiene su forma de pago registrada.")
 	case errors.Is(err, ErrPreciosCerrados):
 		httpx.WriteError(w, http.StatusConflict, "precios_cerrados", "Los precios ya no se pueden cambiar: el pedido está confirmado o cerrado.")
 	default:
@@ -285,6 +289,9 @@ func (h *Handler) obtenerPanel(w http.ResponseWriter, r *http.Request) {
 type estadoRequest struct {
 	Estado db.EstadoPedido `json:"estado"`
 	Motivo string          `json:"motivo"`
+	// Solo al confirmar. Sin ellos, la condición del cliente en la sucursal.
+	FormaPago string `json:"forma_pago"`
+	PlazoDias *int32 `json:"plazo_dias"`
 }
 
 func (h *Handler) cambiarEstado(w http.ResponseWriter, r *http.Request) {
@@ -302,7 +309,8 @@ func (h *Handler) cambiarEstado(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "estado inválido")
 		return
 	}
-	if err := h.svc.CambiarEstado(r.Context(), s, id, req.Estado, req.Motivo, auth.MetaDe(r)); err != nil {
+	venta := VentaPedida{FormaPago: req.FormaPago, PlazoDias: req.PlazoDias}
+	if err := h.svc.CambiarEstado(r.Context(), s, id, req.Estado, req.Motivo, venta, auth.MetaDe(r)); err != nil {
 		h.responderError(w, r, err)
 		return
 	}
@@ -344,4 +352,29 @@ func sucursalDeConsulta(r *http.Request) *int64 {
 		return &v
 	}
 	return nil
+}
+
+type carteraRequest struct {
+	FormaPago string `json:"forma_pago"`
+	PlazoDias *int32 `json:"plazo_dias"`
+}
+
+// registrarEnCartera: forma de pago (y cuenta por cobrar, a crédito) de un
+// subpedido confirmado o entregado antes de la cartera.
+func (h *Handler) registrarEnCartera(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var req carteraRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	if err := h.svc.RegistrarEnCartera(r.Context(), s, id, VentaPedida(req), auth.MetaDe(r)); err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	h.obtenerPanel(w, r)
 }

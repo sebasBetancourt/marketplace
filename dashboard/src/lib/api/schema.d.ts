@@ -1163,8 +1163,34 @@ export interface paths {
          * Cambiar el estado de un subpedido (permiso pedidos:gestionar)
          * @description pendiente → en_negociacion | confirmado | rechazado; en_negociacion → confirmado | rechazado; confirmado → entregado.
          *     Rechazar exige motivo. Confirmar exige que todo tenga precio y fija el estándar como acordado donde no se negoció.
+         *     Al confirmar se fija contado o crédito (sin `forma_pago`, la condición del cliente en la sucursal); a crédito
+         *     nace la cuenta por cobrar con los totales congelados y sin vencimiento. Superar el cupo no bloquea. Al
+         *     entregar, la cuenta vence en la fecha de entrega + el plazo.
          */
         post: operations["cambiarEstadoSubpedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/cartera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar en cartera un subpedido confirmado antes de la fase 3 (permiso pedidos:gestionar)
+         * @description Para un subpedido confirmado o entregado sin forma de pago. A crédito crea la cuenta con las fechas reales en
+         *     que se confirmó y se entregó. 409 ya_en_cartera si ya tiene forma de pago.
+         */
+        post: operations["registrarEnCartera"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2180,6 +2206,58 @@ export interface components {
             bono: components["schemas"]["BonoSubpedido"];
             /** @description Con los precios guardados */
             totales: components["schemas"]["TotalesSubpedido"];
+            /** @description null = sin confirmar o confirmado antes de la cartera */
+            forma_pago: null | components["schemas"]["FormaPago"];
+            /** @description La cuenta por cobrar (a crédito); null si es de contado, no está confirmado o no se registró */
+            cuenta: null | components["schemas"]["CuentaPedido"];
+            condicion: components["schemas"]["CondicionVenta"];
+        };
+        CuentaPedido: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Congelado al confirmar
+             */
+            total: number;
+            /** Format: int64 */
+            saldo: number;
+            plazo_dias: number;
+            /** Format: date-time */
+            entregado_en: string | null;
+            /**
+             * Format: date-time
+             * @description null = por entregar
+             */
+            vence_en: string | null;
+            /**
+             * @description Se calcula con la fecha de Colombia
+             * @enum {string}
+             */
+            estado: "por_entregar" | "al_dia" | "vencida" | "pagada" | "anulada";
+        };
+        /** @description La condición del cliente en la sucursal (sugerencia al confirmar) y su cupo */
+        CondicionVenta: {
+            forma_pago: components["schemas"]["FormaPago"];
+            /** @description El del cliente o, si no tiene, el de la sucursal */
+            plazo_dias: number;
+            cupo: {
+                /**
+                 * Format: int64
+                 * @description null = sin cupo
+                 */
+                limite: number | null;
+                /**
+                 * Format: int64
+                 * @description Saldo de las cuentas no anuladas, también las por entregar
+                 */
+                usado: number;
+                /**
+                 * Format: int64
+                 * @description Puede ser negativo si se superó
+                 */
+                disponible: number | null;
+            };
         };
         /**
          * @description La única regla de totales (la que se congela en la cuenta por cobrar): el bono es un descuento antes del IVA,
@@ -4962,6 +5040,42 @@ export interface operations {
                 "application/json": {
                     estado: components["schemas"]["EstadoPedido"];
                     motivo?: string;
+                    /** @description Solo al confirmar */
+                    forma_pago?: components["schemas"]["FormaPago"];
+                    /** @description Solo a crédito; sin él, el del cliente o el de la sucursal */
+                    plazo_dias?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description El subpedido actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubpedidoPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    registrarEnCartera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    forma_pago?: components["schemas"]["FormaPago"];
+                    plazo_dias?: number | null;
                 };
             };
         };
