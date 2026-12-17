@@ -241,7 +241,10 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
    (1.122 municipios de la DIVIPOLA, generados con `cmd/divipola` desde
    `https://www.datos.gov.co/resource/gdxc-w37w.csv?$limit=5000`; el enlace viejo `api/views/.../rows.csv` ya no
    funciona) y sqlc.
-2. **Validaciones**: `platform/documento` (DV, normalizar, coordenadas y enlace de Maps) con pruebas unitarias.
+2. ✅ **Validaciones**: `platform/documento` con pruebas unitarias. Incluye el DV de la DIAN (probado con seis NIT
+   públicos), normalizar el número (puntos, espacios, DV pegado con guion y ceros a la izquierda), las
+   responsabilidades, la ubicación y la lectura de enlaces de Google Maps (`@lat,lng`, `!3d…!4d…`, `q`, `query`,
+   `ll`); los enlaces cortos se rechazan con instrucciones.
 3. **API del panel**: fiscal, condiciones, bloqueo, filtros de la lista, municipios. OpenAPI.
 4. **Bloqueo en pedidos y carrito**.
 5. **Panel**: tarjetas de la ficha, insignias y filtros de la lista, plazo por defecto en Sucursales.
