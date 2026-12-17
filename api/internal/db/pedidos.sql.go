@@ -904,3 +904,56 @@ func (q *Queries) VincularClienteProveedor(ctx context.Context, arg VincularClie
 	)
 	return err
 }
+
+const vinculosParaPedido = `-- name: VinculosParaPedido :many
+SELECT pc.sucursal_id, su.slug, su.nombre, su.whatsapp, pc.bloqueado_en, pc.motivo_bloqueo
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+WHERE pc.cliente_id = $1 AND pc.sucursal_id = ANY($2::bigint[])
+ORDER BY su.nombre, su.id
+FOR SHARE OF pc
+`
+
+type VinculosParaPedidoParams struct {
+	ClienteID   int64
+	SucursalIds []int64
+}
+
+type VinculosParaPedidoRow struct {
+	SucursalID    int64
+	Slug          string
+	Nombre        string
+	Whatsapp      pgtype.Text
+	BloqueadoEn   pgtype.Timestamptz
+	MotivoBloqueo pgtype.Text
+}
+
+// Vínculos de la ferretería con las sucursales del pedido, para revisar el
+// bloqueo (docs/plan-fase2-clientes.md, D5). Se bloquean todos (no solo los
+// bloqueados) para que un bloqueo simultáneo espere o se vea.
+func (q *Queries) VinculosParaPedido(ctx context.Context, arg VinculosParaPedidoParams) ([]VinculosParaPedidoRow, error) {
+	rows, err := q.db.Query(ctx, vinculosParaPedido, arg.ClienteID, arg.SucursalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VinculosParaPedidoRow{}
+	for rows.Next() {
+		var i VinculosParaPedidoRow
+		if err := rows.Scan(
+			&i.SucursalID,
+			&i.Slug,
+			&i.Nombre,
+			&i.Whatsapp,
+			&i.BloqueadoEn,
+			&i.MotivoBloqueo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

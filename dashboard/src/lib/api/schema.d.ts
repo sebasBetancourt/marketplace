@@ -1004,7 +1004,8 @@ export interface paths {
          * @description Crea un pedido con un subpedido por distribuidora, copia SKU, nombre, precio e IVA de hoy, congela la regla de
          *     bono de cada línea, separa el saldo de bonos elegido y vacía el carrito, todo en una transacción.
          *     409 productos_no_disponibles trae los ids que hay que quitar del carrito. 422 saldo_insuficiente si el saldo
-         *     con una distribuidora no alcanza.
+         *     con una distribuidora no alcanza. 422 cliente_bloqueado si alguna sucursal del pedido tiene bloqueada a la
+         *     ferretería: trae `bloqueos` (sucursal, motivo y WhatsApp) y no crea nada.
          */
         post: operations["crearPedido"];
         delete?: never;
@@ -1853,6 +1854,16 @@ export interface components {
         };
         Carrito: {
             items: components["schemas"]["ItemCarrito"][];
+            /** @description Sucursales del carrito que tienen bloqueada a la ferretería. Sus productos no se pueden enviar */
+            bloqueos: components["schemas"]["Bloqueo"][];
+        };
+        Bloqueo: {
+            /** @description Slug de la sucursal (el vendedor) */
+            proveedor_slug: string;
+            proveedor: string;
+            motivo: string;
+            /** @description E.164 */
+            whatsapp: string | null;
         };
         /** @enum {string} */
         EstadoPedido: "pendiente" | "en_negociacion" | "confirmado" | "entregado" | "cancelado" | "rechazado" | "fallido";
@@ -2875,6 +2886,8 @@ export interface components {
                 message: string;
                 /** @description En errores de validación (422), el campo del formulario a marcar. */
                 campo?: string;
+                /** @description En cliente_bloqueado (422), las sucursales que tienen bloqueada a la ferretería. */
+                bloqueos?: components["schemas"]["Bloqueo"][];
             };
         };
     };

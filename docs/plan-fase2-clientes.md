@@ -138,16 +138,17 @@ también en `/fiscal`.
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /ferreteria` | Sus datos (básicos y fiscales) y, por cada sucursal con la que compra, si está **bloqueada** (con su WhatsApp para comunicarse). |
+| `GET /ferreteria` | Sus datos (básicos y fiscales) y, por cada sucursal con la que compra, si está **bloqueada**, con el motivo y el WhatsApp de la sucursal. |
 | `PUT /ferreteria/fiscal` | La ferretería completa o corrige sus datos de facturación (mismas validaciones). |
 | `PUT /ferreteria/ubicacion` | `{latitud, longitud}` desde el GPS del celular. |
 
 ### Pedidos
 
 - `pedidos.Crear`: si el cliente está **bloqueado** en la sucursal de algún subpedido, responde **422
-  `cliente_bloqueado`** con las sucursales y el mensaje "Comunícate con {sucursal} para enviar pedidos". Se revisa
-  dentro de la misma transacción.
-- `GET /carrito` agrega `bloqueado: true` en los productos de esas sucursales, para avisar antes de llegar a enviar.
+  `cliente_bloqueado`** con las sucursales (nombre, motivo y WhatsApp) y el mensaje "Comunícate con {sucursal} para
+  enviar pedidos". Se revisa dentro de la misma transacción.
+- `GET /carrito` agrega `bloqueos` (sucursal por su slug, motivo y WhatsApp), para que la tienda marque esos grupos
+  antes de llegar a enviar.
 
 ### Sucursales
 
@@ -179,8 +180,8 @@ Esquemas `Municipio`, `DatosFiscales` (con `faltantes`), `CondicionesCliente` y 
     - contado o crédito;
     - plazo, con los atajos 15, 30 y 90 días y un campo libre;
     - cupo, con "Sin cupo" como opción.
-  - Tarjeta **Bloqueo**: bloquear o desbloquear para pedidos nuevos, con motivo obligatorio. Se ve quién bloqueó y
-    cuándo.
+  - Tarjeta **Bloqueo**: bloquear o desbloquear para pedidos nuevos, con motivo obligatorio y el aviso "La ferretería
+    verá este motivo". Se ve quién bloqueó y cuándo.
 - **Lista de clientes**: insignias "A crédito · 30 días", "Bloqueado" y "Faltan datos", y pestañas o filtros para cada
   caso.
 - **Importar clientes** (`/clientes/importar`, mismo diseño que importar productos):
@@ -197,8 +198,8 @@ Esquemas `Municipio`, `DatosFiscales` (con `faltantes`), `CondicionesCliente` y 
   - "Usar mi ubicación actual", que pide el permiso del navegador y explica para qué ("para que el repartidor llegue
     directo");
   - el estado con cada proveedor.
-- **Carrito y Enviar pedido**: si una sucursal tiene bloqueada a la ferretería, su grupo muestra "Para pedirle a
-  {sucursal}, comunícate con ellos" con el WhatsApp, y no deja enviar hasta quitar esos productos.
+- **Carrito y Enviar pedido**: si una sucursal tiene bloqueada a la ferretería, su grupo muestra el motivo y "Para pedirle
+  a {sucursal}, comunícate con ellos" con el WhatsApp, y no deja enviar hasta quitar esos productos.
 
 ## 5. Importación de clientes (Siscontri)
 
@@ -257,7 +258,10 @@ Cada paso deja el sistema funcionando y se puede subir por separado.
      visible responde 422 "La sucursal no existe", como en la fase 1; si la ferretería no es cliente de esa sucursal, 404;
    - guardar sin cambios no deja evento en la auditoría.
    Pruebas: 57 de punta a punta (`e2e-fase2-api.sh`) y la regresión de bonos (20).
-4. **Bloqueo en pedidos y carrito**.
+4. ✅ **Bloqueo en pedidos y carrito**: `pedidos.Crear` revisa, dentro de la misma transacción y con `FOR SHARE` sobre
+   los vínculos (un bloqueo simultáneo espera o se ve), que ninguna sucursal del carrito tenga bloqueada a la
+   ferretería; si alguna la tiene, 422 `cliente_bloqueado` con `bloqueos` y no crea nada ni vacía el carrito.
+   `GET /carrito` trae `bloqueos`. Pruebas: 17 de punta a punta (`e2e-fase2-bloqueo.sh`), más las del paso 3 y bonos.
 5. **Panel**: tarjetas de la ficha, insignias y filtros de la lista, plazo por defecto en Sucursales.
 6. **Tienda**: *Mi ferretería*, ubicación y avisos de bloqueo en carrito y envío.
 7. **Importación** de clientes (API y pantalla) e **invitaciones** a la tienda.
@@ -276,8 +280,8 @@ En el entorno aislado, con dos sucursales y otra cuenta:
    - el equipo de una sucursal no edita las condiciones de otra.
 4. **Bloqueo**: bloqueado en *comida*, el pedido con productos de *comida* y de la principal da 422 y no crea nada; sin
    los de *comida*, se envía. El carrito marca el grupo. Desbloquear lo deja enviar. Todo queda en la auditoría.
-5. **Tienda**: la ferretería edita sus datos y su ubicación; no ve las condiciones ni el motivo de bloqueo de otras
-   sucursales (solo "comunícate con…").
+5. **Tienda**: la ferretería edita sus datos y su ubicación; ve el motivo de sus bloqueos y "comunícate con…", pero
+   no ve plazo, cupo ni quién la bloqueó.
 6. **Importación**:
    - la vista previa no cambia la base;
    - aplicar crea, vincula y actualiza lo vacío sin pisar lo lleno;
@@ -304,14 +308,12 @@ En el entorno aislado, con dos sucursales y otra cuenta:
 - **Ubicación con GPS** en la tienda: solo sirve si la ferretería la marca estando en el local. El texto lo explica y
   el panel permite corregirla.
 
-## Preguntas para el desarrollador y Cristian
+## Preguntas para el desarrollador y Cristian (respondidas el 16 de diciembre de 2026)
 
-1. 🔴 ¿Me pueden pasar un **archivo de clientes exportado de Siscontri** (con datos de prueba o anonimizado)? Con eso
-   cierro el mapeo de columnas.
-2. ¿De acuerdo con **D2** (la distribuidora puede editar los datos fiscales compartidos, con auditoría) o prefieren que
-   solo la ferretería y el superadmin los cambien, y la distribuidora solo complete lo que esté vacío?
-3. ¿El **plazo por defecto** de 30 días está bien para las tres sucursales?
-4. ¿Les sirve el **enlace de invitación** por WhatsApp (D10) para que las ferreterías importadas entren a la tienda,
-   o prefieren que la distribuidora les cree la cuenta con contraseña temporal, como hoy en el alta manual?
-5. Al **bloquear**, ¿la ferretería debe ver el motivo o solo "comunícate con la sucursal"? Propuesta: solo el mensaje
-   genérico.
+1. **Archivo de Siscontri**: por ahora no hay. La importación del paso 7 usa una **plantilla CSV propia** (descargable
+   desde la pantalla, con los encabezados de este plan); el mapeo de Siscontri se agrega cuando haya un archivo.
+2. **D2 confirmada**: la distribuidora puede editar los datos fiscales compartidos, con auditoría.
+3. **Plazo por defecto de 30 días**: confirmado.
+4. **Enlace de invitación (D10)**: confirmado.
+5. **Bloqueo**: la ferretería **ve el motivo** y el mensaje "Comunícate con {sucursal}" (con su WhatsApp). El
+   formulario de bloqueo del panel avisa que la ferretería verá el motivo.

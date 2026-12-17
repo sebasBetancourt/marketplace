@@ -55,9 +55,16 @@ func (h *Handler) Routes(r chi.Router) {
 func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err error) {
 	var noDisp *NoDisponiblesError
 	var sinSaldo *bonos.SaldoInsuficienteError
+	var bloqueado *BloqueadoError
 	switch {
 	case errors.As(err, &sinSaldo):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "saldo_insuficiente", sinSaldo.Error())
+	case errors.As(err, &bloqueado):
+		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": map[string]any{
+			"code":     "cliente_bloqueado",
+			"message":  bloqueado.Error(),
+			"bloqueos": bloqueado.Bloqueos,
+		}})
 	case errors.As(err, &noDisp):
 		httpx.WriteJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{
 			"code":      "productos_no_disponibles",

@@ -39,6 +39,9 @@ type itemResponse struct {
 
 type carritoResponse struct {
 	Items []itemResponse `json:"items"`
+	// Sucursales del carrito que tienen bloqueada a la ferretería: sus productos
+	// no se pueden enviar hasta que se comunique con ellas.
+	Bloqueos []catalogo.Bloqueo `json:"bloqueos"`
 }
 
 // clienteDe devuelve la ferretería de la sesión. El permiso carrito:usar es
@@ -60,7 +63,12 @@ func (h *Handler) responder(w http.ResponseWriter, r *http.Request, clienteID in
 		h.responderError(w, r, err)
 		return
 	}
-	res := carritoResponse{Items: make([]itemResponse, len(items))}
+	bloqueos, err := h.svc.Bloqueos(r.Context(), clienteID)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	res := carritoResponse{Items: make([]itemResponse, len(items)), Bloqueos: bloqueos}
 	for i, it := range items {
 		res.Items[i] = itemResponse{Producto: catalogo.Respuesta(it.Producto), Cantidad: it.Cantidad, Disponible: it.Disponible}
 	}

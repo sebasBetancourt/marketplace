@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -18,6 +20,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
+	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
@@ -42,6 +45,17 @@ var (
 type NoDisponiblesError struct{ ProductoIDs []int64 }
 
 func (e *NoDisponiblesError) Error() string { return "hay productos que ya no están disponibles" }
+
+// BloqueadoError: alguna sucursal del pedido tiene bloqueada a la ferretería.
+type BloqueadoError struct{ Bloqueos []catalogo.Bloqueo }
+
+func (e *BloqueadoError) Error() string {
+	nombres := make([]string, len(e.Bloqueos))
+	for i, b := range e.Bloqueos {
+		nombres[i] = b.Proveedor
+	}
+	return "Comunícate con " + strings.Join(nombres, " y ") + " para enviarles pedidos. Quita sus productos para enviar el resto."
+}
 
 // Transiciones que puede hacer la distribuidora. Se permite confirmar directo
 // desde "pendiente" cuando no hay nada que negociar (precio público).
@@ -141,6 +155,9 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, direccion, notas
 		}
 		if len(noDisponibles) > 0 {
 			return &NoDisponiblesError{ProductoIDs: noDisponibles}
+		}
+		if err := revisarBloqueos(ctx, q, clienteID, filas); err != nil {
+			return err
 		}
 
 		pedidoID, err = q.CrearPedido(ctx, db.CrearPedidoParams{
@@ -1049,4 +1066,29 @@ func ptrInt4(v pgtype.Int4) *int32 {
 		return nil
 	}
 	return &v.Int32
+}
+
+// revisarBloqueos: ninguna sucursal del pedido puede tener bloqueada a la
+// ferretería (D5). Va en la misma transacción que el pedido.
+func revisarBloqueos(ctx context.Context, q *db.Queries, clienteID int64, filas []db.CarritoParaPedidoRow) error {
+	var ids []int64
+	for _, f := range filas {
+		if !slices.Contains(ids, f.SucursalID) {
+			ids = append(ids, f.SucursalID)
+		}
+	}
+	vinculos, err := q.VinculosParaPedido(ctx, db.VinculosParaPedidoParams{ClienteID: clienteID, SucursalIds: ids})
+	if err != nil {
+		return err
+	}
+	var bloqueos []catalogo.Bloqueo
+	for _, v := range vinculos {
+		if v.BloqueadoEn.Valid {
+			bloqueos = append(bloqueos, catalogo.NuevoBloqueo(v.Slug, v.Nombre, v.Whatsapp, v.MotivoBloqueo))
+		}
+	}
+	if len(bloqueos) > 0 {
+		return &BloqueadoError{Bloqueos: bloqueos}
+	}
+	return nil
 }

@@ -11,6 +11,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bloqueosEnCarrito = `-- name: BloqueosEnCarrito :many
+SELECT DISTINCT su.id, su.slug, su.nombre, su.whatsapp, pc.motivo_bloqueo
+FROM carrito_items ci
+JOIN productos p ON p.id = ci.producto_id
+JOIN sucursales su ON su.id = p.sucursal_id
+JOIN proveedor_clientes pc ON pc.sucursal_id = su.id AND pc.cliente_id = ci.cliente_id
+WHERE ci.cliente_id = $1 AND pc.bloqueado_en IS NOT NULL
+ORDER BY su.nombre, su.id
+`
+
+type BloqueosEnCarritoRow struct {
+	ID            int64
+	Slug          string
+	Nombre        string
+	Whatsapp      pgtype.Text
+	MotivoBloqueo pgtype.Text
+}
+
+// Sucursales del carrito que tienen bloqueada a la ferretería (D5): la tienda
+// avisa antes de enviar. La ferretería ve el motivo y el WhatsApp.
+func (q *Queries) BloqueosEnCarrito(ctx context.Context, clienteID int64) ([]BloqueosEnCarritoRow, error) {
+	rows, err := q.db.Query(ctx, bloqueosEnCarrito, clienteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BloqueosEnCarritoRow{}
+	for rows.Next() {
+		var i BloqueosEnCarritoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Nombre,
+			&i.Whatsapp,
+			&i.MotivoBloqueo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contarOtrosItemsCarrito = `-- name: ContarOtrosItemsCarrito :one
 SELECT count(*) FROM carrito_items WHERE cliente_id = $1 AND producto_id <> $2
 `

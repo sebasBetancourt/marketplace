@@ -200,3 +200,14 @@ FROM detalle_pedido d
 JOIN productos pr ON pr.id = d.producto_id
 WHERE d.pedido_proveedor_id = @pedido_proveedor_id
 ORDER BY d.id;
+
+-- Vínculos de la ferretería con las sucursales del pedido, para revisar el
+-- bloqueo (docs/plan-fase2-clientes.md, D5). Se bloquean todos (no solo los
+-- bloqueados) para que un bloqueo simultáneo espere o se vea.
+-- name: VinculosParaPedido :many
+SELECT pc.sucursal_id, su.slug, su.nombre, su.whatsapp, pc.bloqueado_en, pc.motivo_bloqueo
+FROM proveedor_clientes pc
+JOIN sucursales su ON su.id = pc.sucursal_id
+WHERE pc.cliente_id = @cliente_id AND pc.sucursal_id = ANY(@sucursal_ids::bigint[])
+ORDER BY su.nombre, su.id
+FOR SHARE OF pc;

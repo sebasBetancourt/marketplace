@@ -52,3 +52,14 @@ SELECT count(*) FROM carrito_items WHERE cliente_id = @cliente_id AND producto_i
 
 -- name: ProductosEnCarrito :many
 SELECT producto_id FROM carrito_items WHERE cliente_id = @cliente_id;
+
+-- Sucursales del carrito que tienen bloqueada a la ferretería (D5): la tienda
+-- avisa antes de enviar. La ferretería ve el motivo y el WhatsApp.
+-- name: BloqueosEnCarrito :many
+SELECT DISTINCT su.id, su.slug, su.nombre, su.whatsapp, pc.motivo_bloqueo
+FROM carrito_items ci
+JOIN productos p ON p.id = ci.producto_id
+JOIN sucursales su ON su.id = p.sucursal_id
+JOIN proveedor_clientes pc ON pc.sucursal_id = su.id AND pc.cliente_id = ci.cliente_id
+WHERE ci.cliente_id = @cliente_id AND pc.bloqueado_en IS NOT NULL
+ORDER BY su.nombre, su.id;

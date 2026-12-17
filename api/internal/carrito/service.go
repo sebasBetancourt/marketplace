@@ -41,6 +41,19 @@ type Item struct {
 	Disponible bool
 }
 
+// Bloqueos: las sucursales del carrito que tienen bloqueada a la ferretería.
+func (s *Service) Bloqueos(ctx context.Context, clienteID int64) ([]catalogo.Bloqueo, error) {
+	filas, err := s.q.BloqueosEnCarrito(ctx, clienteID)
+	if err != nil {
+		return nil, err
+	}
+	res := make([]catalogo.Bloqueo, len(filas))
+	for i, f := range filas {
+		res[i] = catalogo.NuevoBloqueo(f.Slug, f.Nombre, f.Whatsapp, f.MotivoBloqueo)
+	}
+	return res, nil
+}
+
 // Ver devuelve el carrito ordenado por distribuidora, con los precios que ve
 // una ferretería con sesión.
 func (s *Service) Ver(ctx context.Context, clienteID int64) ([]Item, error) {

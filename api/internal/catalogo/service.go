@@ -63,6 +63,21 @@ type Referencia struct {
 	Ciudad string
 }
 
+// Bloqueo: una sucursal que tiene bloqueada a la ferretería para pedidos nuevos
+// (docs/plan-fase2-clientes.md, D5). La ferretería ve el motivo y el WhatsApp
+// para comunicarse; no ve quién la bloqueó.
+type Bloqueo struct {
+	ProveedorSlug string  `json:"proveedor_slug"` // la sucursal (el vendedor en la tienda)
+	Proveedor     string  `json:"proveedor"`
+	Motivo        string  `json:"motivo"`
+	WhatsApp      *string `json:"whatsapp"`
+}
+
+// NuevoBloqueo arma el bloqueo desde las columnas de la sucursal y el vínculo.
+func NuevoBloqueo(slug, nombre string, whatsapp, motivo pgtype.Text) Bloqueo {
+	return Bloqueo{ProveedorSlug: slug, Proveedor: nombre, Motivo: motivo.String, WhatsApp: PtrTexto(whatsapp)}
+}
+
 type Producto struct {
 	ID          int64
 	Slug        string
