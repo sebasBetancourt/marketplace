@@ -237,7 +237,10 @@ Esquemas `Municipio`, `DatosFiscales` (con `faltantes`), `CondicionesCliente` y 
 
 Cada paso deja el sistema funcionando y se puede subir por separado.
 
-1. **Base de datos**: `00010` (columnas, restricciones y tabla), `00011` (DIVIPOLA) y el script generador. sqlc.
+1. ✅ **Base de datos**: `00010` (columnas, restricciones, condiciones por sucursal e `invitaciones_cliente`), `00011`
+   (1.122 municipios de la DIVIPOLA, generados con `cmd/divipola` desde
+   `https://www.datos.gov.co/resource/gdxc-w37w.csv?$limit=5000`; el enlace viejo `api/views/.../rows.csv` ya no
+   funciona) y sqlc.
 2. **Validaciones**: `platform/documento` (DV, normalizar, coordenadas y enlace de Maps) con pruebas unitarias.
 3. **API del panel**: fiscal, condiciones, bloqueo, filtros de la lista, municipios. OpenAPI.
 4. **Bloqueo en pedidos y carrito**.

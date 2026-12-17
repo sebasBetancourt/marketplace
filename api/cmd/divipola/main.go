@@ -1,6 +1,6 @@
 // Command divipola genera la migración de datos de municipios (DIVIPOLA del
 // DANE) a partir del CSV oficial de datos.gov.co ("DIVIPOLA - Códigos
-// municipios", gdxc-w37w).
+// municipios", gdxc-w37w; https://www.datos.gov.co/resource/gdxc-w37w.csv?$limit=5000).
 //
 //	go run ./cmd/divipola -csv divipola.csv > db/migrations/00011_municipios.sql
 //
@@ -75,16 +75,20 @@ func leer(r io.Reader) ([]municipio, error) {
 	}
 	col := map[string]int{"depCod": -1, "depNom": -1, "munCod": -1, "munNom": -1}
 	for i, h := range enc {
+		// Acepta los nombres largos ("Código DANE del departamento") y los
+		// abreviados de datos.gov.co ("cod_dpto", "nom_mpio").
 		k := clave(h)
 		esCodigo := strings.Contains(k, "cod")
+		esDep := strings.Contains(k, "dep") || strings.Contains(k, "dpto")
+		esMun := strings.Contains(k, "mun") || strings.Contains(k, "mpio")
 		switch {
-		case strings.Contains(k, "dep") && esCodigo:
+		case esDep && esCodigo:
 			col["depCod"] = i
-		case strings.Contains(k, "dep"):
+		case esDep:
 			col["depNom"] = i
-		case strings.Contains(k, "mun") && esCodigo:
+		case esMun && esCodigo:
 			col["munCod"] = i
-		case strings.Contains(k, "mun") && strings.Contains(k, "nom"), k == "municipio":
+		case esMun && strings.Contains(k, "nom"), k == "municipio":
 			col["munNom"] = i
 		}
 	}
@@ -145,11 +149,20 @@ func titulo(s string) string {
 	if s != strings.ToUpper(s) {
 		return s
 	}
+	conectores := map[string]bool{"de": true, "del": true, "la": true, "las": true, "los": true, "el": true, "y": true, "e": true}
 	palabras := strings.Fields(strings.ToLower(s))
 	for i, p := range palabras {
-		r := []rune(p)
-		r[0] = unicode.ToUpper(r[0])
-		palabras[i] = string(r)
+		switch {
+		case strings.Contains(strings.TrimRight(p, ".,"), "."):
+			// Siglas con puntos: "d.c." → "D.C."
+			palabras[i] = strings.ToUpper(p)
+		case i > 0 && conectores[p]:
+			// "Archipiélago de San Andrés, Providencia y Santa Catalina"
+		default:
+			r := []rune(p)
+			r[0] = unicode.ToUpper(r[0])
+			palabras[i] = string(r)
+		}
 	}
 	return strings.Join(palabras, " ")
 }
