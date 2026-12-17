@@ -9,6 +9,7 @@ package sucursales
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -59,9 +60,13 @@ type Sucursal struct {
 	// El slug (la URL en la tienda) solo se cambia si la sucursal aún no tiene pedidos.
 	SlugEditable bool `json:"slug_editable"`
 	// Plazo que se propone al pasar un cliente a crédito (docs/plan-fase2-clientes.md).
-	PlazoCreditoDefecto int32     `json:"plazo_credito_defecto"`
-	CreadoEn            time.Time `json:"creado_en"`
-	ActualizadoEn       time.Time `json:"actualizado_en"`
+	PlazoCreditoDefecto int32 `json:"plazo_credito_defecto"`
+	// Recibos de caja: RC-0001 (docs/plan-fase3-cartera.md, D8).
+	PrefijoRecibo string `json:"prefijo_recibo"`
+	// Hasta esta fecha la cartera vive en Siscontri.
+	FechaCorteCartera *time.Time `json:"fecha_corte_cartera"`
+	CreadoEn          time.Time  `json:"creado_en"`
+	ActualizadoEn     time.Time  `json:"actualizado_en"`
 }
 
 type Datos struct {
@@ -74,6 +79,10 @@ type Datos struct {
 	VisibilidadPrecios db.VisibilidadPrecios `json:"visibilidad_precios"`
 	// Opcional: sin él, 30 días al crear y el que tenía al editar.
 	PlazoCreditoDefecto *int32 `json:"plazo_credito_defecto"`
+	// Opcionales al editar (sin ellos, se conserva lo que tenía). Prefijo: 1 a 6
+	// mayúsculas o dígitos. Fecha de corte: AAAA-MM-DD; vacía la quita.
+	PrefijoRecibo     *string `json:"prefijo_recibo"`
+	FechaCorteCartera *string `json:"fecha_corte_cartera"`
 }
 
 // plazoDefecto: el plazo de crédito por defecto de una sucursal nueva.
@@ -95,6 +104,15 @@ func ptrTexto(v pgtype.Text) *string {
 	return &v.String
 }
 
+var prefijoValido = regexp.MustCompile(`^[A-Z0-9]{1,6}$`)
+
+func ptrFecha(d pgtype.Date) *time.Time {
+	if !d.Valid {
+		return nil
+	}
+	return &d.Time
+}
+
 func desde(f db.ObtenerSucursalRow) Sucursal {
 	return Sucursal{
 		ID: f.ID, ProveedorID: f.ProveedorID, Nombre: f.Nombre, Slug: f.Slug, Ciudad: f.Ciudad,
@@ -104,6 +122,8 @@ func desde(f db.ObtenerSucursalRow) Sucursal {
 		// La principal conserva el slug de la cuenta mientras la tienda lo lea de ahí (paso 4).
 		SlugEditable:        f.Pedidos == 0 && !f.EsPrincipal,
 		PlazoCreditoDefecto: f.PlazoCreditoDefecto,
+		PrefijoRecibo:       f.PrefijoRecibo,
+		FechaCorteCartera:   ptrFecha(f.FechaCorteCartera),
 		CreadoEn:            f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
 	}
 }
@@ -190,6 +210,18 @@ func (s *Service) validar(in *Datos) error {
 	}
 	if in.PlazoCreditoDefecto != nil && (*in.PlazoCreditoDefecto < 1 || *in.PlazoCreditoDefecto > 365) {
 		return validacion.Nuevo("plazo_credito_defecto", "El plazo debe estar entre 1 y 365 días")
+	}
+	if in.PrefijoRecibo != nil {
+		p := strings.ToUpper(strings.TrimSpace(*in.PrefijoRecibo))
+		if !prefijoValido.MatchString(p) {
+			return validacion.Nuevo("prefijo_recibo", "Usa de 1 a 6 letras o números, sin espacios (ej.: RC)")
+		}
+		in.PrefijoRecibo = &p
+	}
+	if in.FechaCorteCartera != nil && *in.FechaCorteCartera != "" {
+		if _, err := time.Parse(time.DateOnly, *in.FechaCorteCartera); err != nil {
+			return validacion.Nuevo("fecha_corte_cartera", "Fecha inválida")
+		}
 	}
 	if !in.VisibilidadPrecios.Valid() {
 		return validacion.Nuevo("visibilidad_precios", "Elige quién ve los precios de esta sucursal")
@@ -296,11 +328,25 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 	if in.PlazoCreditoDefecto != nil {
 		plazo = *in.PlazoCreditoDefecto
 	}
+	prefijo := antes.PrefijoRecibo
+	if in.PrefijoRecibo != nil {
+		prefijo = *in.PrefijoRecibo
+	}
+	corte := pgtype.Date{}
+	if antes.FechaCorteCartera != nil {
+		corte = pgtype.Date{Time: *antes.FechaCorteCartera, Valid: true}
+	}
+	if in.FechaCorteCartera != nil {
+		corte = pgtype.Date{}
+		if f, err := time.Parse(time.DateOnly, *in.FechaCorteCartera); err == nil {
+			corte = pgtype.Date{Time: f, Valid: true}
+		}
+	}
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		n, err := q.ActualizarSucursal(ctx, db.ActualizarSucursalParams{
 			ID: id, ProveedorID: prov, Nombre: in.Nombre, Slug: sl, Ciudad: in.Ciudad, Direccion: texto(in.Direccion),
 			Whatsapp: texto(in.WhatsApp), Email: texto(in.Email), VisibilidadPrecios: in.VisibilidadPrecios,
-			PlazoCreditoDefecto: plazo,
+			PlazoCreditoDefecto: plazo, PrefijoRecibo: prefijo, FechaCorteCartera: corte,
 		})
 		if err != nil {
 			return auth.ErrorDeGuardado(err)
@@ -319,6 +365,9 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		}
 		if antes.VisibilidadPrecios != in.VisibilidadPrecios {
 			cambios["visibilidad_precios"] = map[string]any{"antes": antes.VisibilidadPrecios, "ahora": in.VisibilidadPrecios}
+		}
+		if antes.PrefijoRecibo != prefijo {
+			cambios["prefijo_recibo"] = map[string]any{"antes": antes.PrefijoRecibo, "ahora": prefijo}
 		}
 		if antes.PlazoCreditoDefecto != plazo {
 			cambios["plazo_credito_defecto"] = map[string]any{"antes": antes.PlazoCreditoDefecto, "ahora": plazo}

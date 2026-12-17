@@ -201,7 +201,23 @@ Vista o consulta `saldo_cuenta = total + sum(movimientos)`. Todo con `proveedor_
      cupo es del paso 6.
    - Pruebas: 24 de punta a punta (`e2e-fase3-confirmar.sh`) y unitarias de `ResolverVenta`, `EstadoCuenta` y `Hoy`;
      siguen pasando bonos, totales, bloqueo y la API de clientes.
-4. **Recibos, saldo a favor y anulaciones** (API), consecutivo y cuentas bancarias.
+4. ✅ **Recibos, saldo a favor y anulaciones** (API), consecutivo y cuentas bancarias.
+   - `internal/cartera`: `service.go` (escrituras), `consultas.go` (resumen, estado de cuenta, recibo, pago final) y
+     `handler.go`. Rutas `/cartera/*` y `/cuentas-bancarias` como en la sección 3.
+   - Cada escritura sobre un cliente en una sucursal toma `pg_advisory_xact_lock(sucursal, cliente)`: pagos y
+     anulaciones simultáneos se aplican en orden y ningún saldo queda negativo. El consecutivo usa
+     `INSERT … ON CONFLICT DO UPDATE` (la fila queda bloqueada hasta el final; si se deshace, el número vuelve).
+   - Anular un recibo revierte sus abonos y el saldo a favor que dejó; si ese saldo ya se usó o se devolvió, 409
+     `saldo_favor_usado`. Una cuenta solo se anula si su saldo es igual a su total.
+   - Las aplicaciones de saldo a favor todavía no se revierten (el esquema ya tiene `reversion_aplicacion`); se
+     agrega si hace falta.
+   - Permisos adelantados del paso 5: `cartera:ver` y `cartera:gestionar` en `auth` (dueño: los dos; superadmin:
+     ver; equipo: módulo *Cartera* en los perfiles). Las cuentas bancarias las crea y edita quien administra las
+     sucursales; los demás ven el número enmascarado (`****1234`).
+   - Sucursales: `prefijo_recibo` (1 a 6 letras o dígitos, `RC` al crear) y `fecha_corte_cartera`, opcionales al
+     editar (sin ellos se conservan). El panel los manda en `null` hasta el paso 6.
+   - Pruebas: 53 de punta a punta (`e2e-fase3-recibos.sh`), incluido el consecutivo con 5 pagos simultáneos y el
+     perfil *Cajero*; siguen pasando las de confirmar, bonos y clientes.
 5. **Permisos**: módulo Cartera y paso de condiciones y bloqueo.
 6. **Panel**: confirmar, Cartera, estado de cuenta, registrar pago, impresión, configuración en Sucursales.
 7. **Tienda**: estado de cuenta.

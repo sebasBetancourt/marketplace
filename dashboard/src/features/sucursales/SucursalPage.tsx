@@ -32,6 +32,9 @@ const vacio: Valores = {
   email: '',
   visibilidad_precios: 'registrados',
   plazo_credito_defecto: 30,
+  // null = se conserva (al crear, RC y sin fecha de corte). Los campos llegan en el paso 6 de la fase 3.
+  prefijo_recibo: null,
+  fecha_corte_cartera: null,
 }
 
 function desde(s: Sucursal): Valores {
@@ -44,6 +47,8 @@ function desde(s: Sucursal): Valores {
     email: s.email ?? '',
     visibilidad_precios: s.visibilidad_precios,
     plazo_credito_defecto: s.plazo_credito_defecto,
+    prefijo_recibo: null,
+    fecha_corte_cartera: null,
   }
 }
 

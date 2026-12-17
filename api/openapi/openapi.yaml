@@ -1707,6 +1707,244 @@ paths:
                   items: { type: array, items: { $ref: "#/components/schemas/Municipio" } }
         "422": { $ref: "#/components/responses/Error" }
 
+  /cartera:
+    get:
+      tags: [cartera]
+      summary: Cartera por cliente con edades (permiso cartera:ver)
+      description: Saldo por entregar, al día y vencido por edades (con la fecha de Colombia), saldo a favor; totales y recaudado del mes.
+      operationId: resumenCartera
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 }, description: "Sin ella, las sucursales visibles" }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: filtro, in: query, schema: { type: string, enum: [vencidos, saldo_favor] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResumenCartera" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /cartera/clientes/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [cartera]
+      summary: Estado de cuenta de un cliente (permiso cartera:ver)
+      operationId: estadoCuentaCliente
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EstadoCuentaCliente" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /cartera/recibos:
+    post:
+      tags: [cartera]
+      summary: Registrar un pago (permiso cartera:gestionar; solo la distribuidora)
+      description: |
+        Sin `aplicaciones`, el pago va primero a la cuenta que vence antes (las por entregar al final); con
+        `aplicaciones`, como se indique ([] = anticipo). Lo que sobra queda como saldo a favor. Numera con el
+        consecutivo de la sucursal (sin huecos).
+      operationId: crearRecibo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevoRecibo" }
+      responses:
+        "201":
+          description: Recibo creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recibo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cartera/recibos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [cartera]
+      summary: Recibo para imprimir (permiso cartera:ver)
+      operationId: obtenerRecibo
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recibo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /cartera/recibos/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [cartera]
+      summary: Anular un recibo con motivo (permiso cartera:gestionar)
+      description: Devuelve el saldo a las cuentas y quita el saldo a favor que dejó. 409 recibo_anulado o saldo_favor_usado.
+      operationId: anularRecibo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Motivo" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recibo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cartera/cuentas/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [cartera]
+      summary: Anular una cuenta por cobrar sin abonos (permiso cartera:gestionar)
+      operationId: anularCuentaPorCobrar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Motivo" }
+      responses:
+        "204": { description: Anulada }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cartera/cuentas/{id}/pago-final:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [cartera]
+      summary: Recibo de pago final de una cuenta pagada (permiso cartera:ver)
+      operationId: pagoFinal
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PagoFinal" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cartera/saldo-favor/aplicar:
+    post:
+      tags: [cartera]
+      summary: Usar el saldo a favor para abonar a una cuenta (permiso cartera:gestionar)
+      operationId: aplicarSaldoFavor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cuenta_id]
+              properties:
+                cuenta_id: { type: integer, format: int64 }
+                monto: { type: [integer, "null"], format: int64, description: "Sin él, lo que alcance" }
+      responses:
+        "204": { description: Aplicado }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cartera/saldo-favor/devolver:
+    post:
+      tags: [cartera]
+      summary: Registrar una devolución de saldo a favor (permiso cartera:gestionar)
+      operationId: devolverSaldoFavor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cliente_id, monto, medio, motivo]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64 }
+                cliente_id: { type: integer, format: int64 }
+                monto: { type: integer, format: int64 }
+                medio: { type: string, enum: [efectivo, transferencia] }
+                referencia: { type: string, maxLength: 100 }
+                motivo: { type: string, maxLength: 300 }
+      responses:
+        "204": { description: Registrada }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cuentas-bancarias:
+    get:
+      tags: [cartera]
+      summary: Cuentas bancarias de la distribuidora (permiso cartera:ver)
+      description: El número completo solo para quien administra las sucursales; para los demás, los últimos 4 dígitos.
+      operationId: listarCuentasBancarias
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/CuentaBancaria" } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [cartera]
+      summary: Crear una cuenta bancaria (permiso sucursales:administrar)
+      operationId: crearCuentaBancaria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosCuentaBancaria" }
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: integer, format: int64 }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /cuentas-bancarias/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [cartera]
+      summary: Editar o desactivar una cuenta bancaria (permiso sucursales:administrar)
+      operationId: editarCuentaBancaria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosCuentaBancaria" }
+      responses:
+        "204": { description: Guardada }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /proveedores:
     get:
       tags: [proveedores]
@@ -3227,9 +3465,232 @@ components:
           description: Vacío = todas las de su cuenta
           items: { type: integer, format: int64 }
 
+    Motivo:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, maxLength: 300 }
+
+    Edades:
+      type: object
+      required: [por_entregar, al_dia, d1_30, d31_60, d61_90, mas_90]
+      properties:
+        por_entregar: { type: integer, format: int64 }
+        al_dia: { type: integer, format: int64 }
+        d1_30: { type: integer, format: int64 }
+        d31_60: { type: integer, format: int64 }
+        d61_90: { type: integer, format: int64 }
+        mas_90: { type: integer, format: int64 }
+
+    ResumenCartera:
+      type: object
+      required: [filas, totales]
+      properties:
+        filas:
+          type: array
+          items:
+            type: object
+            required: [cliente_id, razon_social, documento, edades, saldo, vencido, vencida_desde, saldo_favor]
+            properties:
+              cliente_id: { type: integer, format: int64 }
+              razon_social: { type: string }
+              documento: { type: [string, "null"] }
+              edades: { $ref: "#/components/schemas/Edades" }
+              saldo: { type: integer, format: int64 }
+              vencido: { type: integer, format: int64 }
+              vencida_desde: { type: [string, "null"], format: date-time, description: "Vencimiento de la cuenta vencida más antigua" }
+              saldo_favor: { type: integer, format: int64 }
+        totales:
+          allOf:
+            - { $ref: "#/components/schemas/Edades" }
+            - type: object
+              required: [saldo, vencido, saldo_favor, recaudado_mes]
+              properties:
+                saldo: { type: integer, format: int64 }
+                vencido: { type: integer, format: int64 }
+                saldo_favor: { type: integer, format: int64 }
+                recaudado_mes: { type: integer, format: int64 }
+
+    EstadoCuentaCliente:
+      type: object
+      required: [cliente_id, razon_social, documento, fecha, sucursales]
+      properties:
+        cliente_id: { type: integer, format: int64 }
+        razon_social: { type: string }
+        documento: { type: [string, "null"] }
+        fecha: { type: string, format: date-time, description: "Hoy, en Colombia" }
+        sucursales: { type: array, items: { $ref: "#/components/schemas/EstadoCuentaSucursal" } }
+
+    EstadoCuentaSucursal:
+      type: object
+      required: [sucursal_id, sucursal, whatsapp, forma_pago, plazo_dias, cupo, edades, saldo, vencido, saldo_favor, cuentas, recibos, movimientos_saldo_favor]
+      properties:
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        whatsapp: { type: [string, "null"] }
+        forma_pago: { $ref: "#/components/schemas/FormaPago" }
+        plazo_dias: { type: [integer, "null"] }
+        cupo: { $ref: "#/components/schemas/CondicionVenta/properties/cupo" }
+        edades: { $ref: "#/components/schemas/Edades" }
+        saldo: { type: integer, format: int64 }
+        vencido: { type: integer, format: int64 }
+        saldo_favor: { type: integer, format: int64 }
+        cuentas:
+          type: array
+          items:
+            type: object
+            required: [id, origen, pedido_id, subpedido_id, numero_externo, fecha, plazo_dias, entregado_en, vence_en, total, saldo, estado, motivo_anulacion]
+            properties:
+              id: { type: integer, format: int64 }
+              origen: { type: string, enum: [pedido, saldo_inicial] }
+              pedido_id: { type: [integer, "null"], format: int64 }
+              subpedido_id: { type: [integer, "null"], format: int64 }
+              numero_externo: { type: [string, "null"], description: "Factura de Siscontri" }
+              fecha: { type: string, format: date-time }
+              plazo_dias: { type: [integer, "null"] }
+              entregado_en: { type: [string, "null"], format: date-time }
+              vence_en: { type: [string, "null"], format: date-time }
+              total: { type: integer, format: int64 }
+              saldo: { type: integer, format: int64 }
+              estado: { type: string, enum: [por_entregar, al_dia, vencida, pagada, anulada] }
+              motivo_anulacion: { type: [string, "null"] }
+        recibos:
+          type: array
+          items:
+            type: object
+            required: [id, numero, fecha, valor, medio, cuenta, referencia, anulado, motivo_anulacion]
+            properties:
+              id: { type: integer, format: int64 }
+              numero: { type: string, example: RC-0001 }
+              fecha: { type: string, format: date-time }
+              valor: { type: integer, format: int64 }
+              medio: { type: string, enum: [efectivo, transferencia] }
+              cuenta: { type: [string, "null"], example: "Bancolombia ****7890" }
+              referencia: { type: [string, "null"] }
+              anulado: { type: boolean }
+              motivo_anulacion: { type: [string, "null"] }
+        movimientos_saldo_favor:
+          type: array
+          items:
+            type: object
+            required: [id, tipo, monto, recibo_id, cuenta_id, nota, creado_en]
+            properties:
+              id: { type: integer, format: int64 }
+              tipo: { type: string, enum: [excedente, anticipo, aplicacion, devolucion, saldo_inicial, reversion] }
+              monto: { type: integer, format: int64, description: "Positivo suma al saldo a favor" }
+              recibo_id: { type: [integer, "null"], format: int64 }
+              cuenta_id: { type: [integer, "null"], format: int64 }
+              nota: { type: [string, "null"] }
+              creado_en: { type: string, format: date-time }
+
+    NuevoRecibo:
+      type: object
+      required: [cliente_id, valor, medio]
+      properties:
+        sucursal_id: { type: [integer, "null"], format: int64, description: "Sin ella, la principal" }
+        cliente_id: { type: integer, format: int64 }
+        fecha: { type: string, format: date, description: "AAAA-MM-DD; sin ella, hoy. No futura." }
+        valor: { type: integer, format: int64, minimum: 1 }
+        medio: { type: string, enum: [efectivo, transferencia] }
+        cuenta_bancaria_id: { type: [integer, "null"], format: int64, description: "Obligatoria con transferencia" }
+        referencia: { type: string, maxLength: 100 }
+        notas: { type: string, maxLength: 500 }
+        aplicaciones:
+          type: [array, "null"]
+          description: "null = reparto automático; [] = anticipo"
+          items:
+            type: object
+            required: [cuenta_id, monto]
+            properties:
+              cuenta_id: { type: integer, format: int64 }
+              monto: { type: integer, format: int64 }
+
+    Recibo:
+      type: object
+      required: [id, numero, sucursal_id, sucursal, cliente_id, razon_social, documento, fecha, valor, medio, cuenta, referencia, notas, aplicaciones, saldo_a_favor, anulado, motivo_anulacion, creado_por, creado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        numero: { type: string, example: RC-0001 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        cliente_id: { type: integer, format: int64 }
+        razon_social: { type: string }
+        documento: { type: [string, "null"] }
+        fecha: { type: string, format: date-time }
+        valor: { type: integer, format: int64 }
+        medio: { type: string, enum: [efectivo, transferencia] }
+        cuenta: { type: [string, "null"], example: "Bancolombia ahorros ****7890" }
+        referencia: { type: [string, "null"] }
+        notas: { type: [string, "null"] }
+        aplicaciones:
+          type: array
+          items:
+            type: object
+            required: [cuenta_id, pedido_id, numero_externo, monto, saldo_antes, saldo_despues]
+            properties:
+              cuenta_id: { type: integer, format: int64 }
+              pedido_id: { type: [integer, "null"], format: int64 }
+              numero_externo: { type: [string, "null"] }
+              monto: { type: integer, format: int64 }
+              saldo_antes: { type: integer, format: int64 }
+              saldo_despues: { type: integer, format: int64 }
+        saldo_a_favor: { type: integer, format: int64, description: "Lo que quedó a favor con este recibo" }
+        anulado: { type: boolean }
+        motivo_anulacion: { type: [string, "null"] }
+        creado_por: { type: string }
+        creado_en: { type: string, format: date-time }
+
+    PagoFinal:
+      type: object
+      required: [cuenta, cliente_id, razon_social, documento, sucursal, abonos, pagada_en]
+      properties:
+        cuenta: { $ref: "#/components/schemas/EstadoCuentaSucursal/properties/cuentas/items" }
+        cliente_id: { type: integer, format: int64 }
+        razon_social: { type: string }
+        documento: { type: [string, "null"] }
+        sucursal: { type: string }
+        pagada_en: { type: string, format: date-time }
+        abonos:
+          type: array
+          items:
+            type: object
+            required: [tipo, monto, fecha, recibo, medio, cuenta, registrado_en]
+            properties:
+              tipo: { type: string, enum: [abono, aplicacion_saldo_favor] }
+              monto: { type: integer, format: int64 }
+              fecha: { type: string, format: date-time }
+              recibo: { type: [string, "null"] }
+              medio: { type: [string, "null"] }
+              cuenta: { type: [string, "null"] }
+              registrado_en: { type: string, format: date-time }
+
+    CuentaBancaria:
+      type: object
+      required: [id, sucursal_id, sucursal, banco, tipo, numero, titular, activa]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: [integer, "null"], format: int64, description: "null = de toda la cuenta" }
+        sucursal: { type: [string, "null"] }
+        banco: { type: string }
+        tipo: { type: string, enum: [ahorros, corriente] }
+        numero: { type: string, description: "Completo para quien administra las sucursales; si no, ****1234" }
+        titular: { type: string }
+        activa: { type: boolean }
+
+    DatosCuentaBancaria:
+      type: object
+      required: [banco, tipo, numero, titular]
+      properties:
+        sucursal_id: { type: [integer, "null"], format: int64 }
+        banco: { type: string, maxLength: 80 }
+        tipo: { type: string, enum: [ahorros, corriente] }
+        numero: { type: string, description: "Solo dígitos (se quitan espacios y guiones), 4 a 20" }
+        titular: { type: string, maxLength: 120 }
+        activa: { type: [boolean, "null"], description: "Solo al editar" }
+
     Sucursal:
       type: object
-      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, creado_en, actualizado_en]
+      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, prefijo_recibo, fecha_corte_cartera, creado_en, actualizado_en]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -3246,6 +3707,8 @@ components:
         pedidos: { type: integer }
         slug_editable: { type: boolean }
         plazo_credito_defecto: { type: integer, description: "Días que se proponen al pasar un cliente a crédito" }
+        prefijo_recibo: { type: string, example: RC, description: "Recibos de caja: RC-0001" }
+        fecha_corte_cartera: { type: [string, "null"], format: date-time, description: "Hasta esta fecha la cartera vive en Siscontri" }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
 
@@ -3261,6 +3724,8 @@ components:
         email: { type: string, maxLength: 254 }
         visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
         plazo_credito_defecto: { type: [integer, "null"], minimum: 1, maximum: 365, description: "Sin él: 30 al crear, el que tenía al editar" }
+        prefijo_recibo: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es RC). 1 a 6 letras o dígitos; sin él, se conserva" }
+        fecha_corte_cartera: { type: [string, "null"], description: "AAAA-MM-DD; vacía la quita; sin ella, se conserva" }
 
     Modulo:
       type: object

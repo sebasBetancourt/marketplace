@@ -1456,6 +1456,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cartera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cartera por cliente con edades (permiso cartera:ver)
+         * @description Saldo por entregar, al día y vencido por edades (con la fecha de Colombia), saldo a favor; totales y recaudado del mes.
+         */
+        get: operations["resumenCartera"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Estado de cuenta de un cliente (permiso cartera:ver) */
+        get: operations["estadoCuentaCliente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/recibos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar un pago (permiso cartera:gestionar; solo la distribuidora)
+         * @description Sin `aplicaciones`, el pago va primero a la cuenta que vence antes (las por entregar al final); con
+         *     `aplicaciones`, como se indique ([] = anticipo). Lo que sobra queda como saldo a favor. Numera con el
+         *     consecutivo de la sucursal (sin huecos).
+         */
+        post: operations["crearRecibo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/recibos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Recibo para imprimir (permiso cartera:ver) */
+        get: operations["obtenerRecibo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/recibos/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular un recibo con motivo (permiso cartera:gestionar)
+         * @description Devuelve el saldo a las cuentas y quita el saldo a favor que dejó. 409 recibo_anulado o saldo_favor_usado.
+         */
+        post: operations["anularRecibo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/cuentas/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anular una cuenta por cobrar sin abonos (permiso cartera:gestionar) */
+        post: operations["anularCuentaPorCobrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/cuentas/{id}/pago-final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Recibo de pago final de una cuenta pagada (permiso cartera:ver) */
+        get: operations["pagoFinal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/saldo-favor/aplicar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Usar el saldo a favor para abonar a una cuenta (permiso cartera:gestionar) */
+        post: operations["aplicarSaldoFavor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/saldo-favor/devolver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar una devolución de saldo a favor (permiso cartera:gestionar) */
+        post: operations["devolverSaldoFavor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuentas-bancarias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cuentas bancarias de la distribuidora (permiso cartera:ver)
+         * @description El número completo solo para quien administra las sucursales; para los demás, los últimos 4 dígitos.
+         */
+        get: operations["listarCuentasBancarias"];
+        put?: never;
+        /** Crear una cuenta bancaria (permiso sucursales:administrar) */
+        post: operations["crearCuentaBancaria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuentas-bancarias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar o desactivar una cuenta bancaria (permiso sucursales:administrar) */
+        put: operations["editarCuentaBancaria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/proveedores": {
         parameters: {
             query?: never;
@@ -2928,6 +3142,272 @@ export interface components {
             /** @description Vacío = todas las de su cuenta */
             sucursales: number[];
         };
+        Motivo: {
+            motivo: string;
+        };
+        Edades: {
+            /** Format: int64 */
+            por_entregar: number;
+            /** Format: int64 */
+            al_dia: number;
+            /** Format: int64 */
+            d1_30: number;
+            /** Format: int64 */
+            d31_60: number;
+            /** Format: int64 */
+            d61_90: number;
+            /** Format: int64 */
+            mas_90: number;
+        };
+        ResumenCartera: {
+            filas: {
+                /** Format: int64 */
+                cliente_id: number;
+                razon_social: string;
+                documento: string | null;
+                edades: components["schemas"]["Edades"];
+                /** Format: int64 */
+                saldo: number;
+                /** Format: int64 */
+                vencido: number;
+                /**
+                 * Format: date-time
+                 * @description Vencimiento de la cuenta vencida más antigua
+                 */
+                vencida_desde: string | null;
+                /** Format: int64 */
+                saldo_favor: number;
+            }[];
+            totales: components["schemas"]["Edades"] & {
+                /** Format: int64 */
+                saldo: number;
+                /** Format: int64 */
+                vencido: number;
+                /** Format: int64 */
+                saldo_favor: number;
+                /** Format: int64 */
+                recaudado_mes: number;
+            };
+        };
+        EstadoCuentaCliente: {
+            /** Format: int64 */
+            cliente_id: number;
+            razon_social: string;
+            documento: string | null;
+            /**
+             * Format: date-time
+             * @description Hoy, en Colombia
+             */
+            fecha: string;
+            sucursales: components["schemas"]["EstadoCuentaSucursal"][];
+        };
+        EstadoCuentaSucursal: {
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            whatsapp: string | null;
+            forma_pago: components["schemas"]["FormaPago"];
+            plazo_dias: number | null;
+            cupo: components["schemas"]["CondicionVenta"]["cupo"];
+            edades: components["schemas"]["Edades"];
+            /** Format: int64 */
+            saldo: number;
+            /** Format: int64 */
+            vencido: number;
+            /** Format: int64 */
+            saldo_favor: number;
+            cuentas: {
+                /** Format: int64 */
+                id: number;
+                /** @enum {string} */
+                origen: "pedido" | "saldo_inicial";
+                /** Format: int64 */
+                pedido_id: number | null;
+                /** Format: int64 */
+                subpedido_id: number | null;
+                /** @description Factura de Siscontri */
+                numero_externo: string | null;
+                /** Format: date-time */
+                fecha: string;
+                plazo_dias: number | null;
+                /** Format: date-time */
+                entregado_en: string | null;
+                /** Format: date-time */
+                vence_en: string | null;
+                /** Format: int64 */
+                total: number;
+                /** Format: int64 */
+                saldo: number;
+                /** @enum {string} */
+                estado: "por_entregar" | "al_dia" | "vencida" | "pagada" | "anulada";
+                motivo_anulacion: string | null;
+            }[];
+            recibos: {
+                /** Format: int64 */
+                id: number;
+                /** @example RC-0001 */
+                numero: string;
+                /** Format: date-time */
+                fecha: string;
+                /** Format: int64 */
+                valor: number;
+                /** @enum {string} */
+                medio: "efectivo" | "transferencia";
+                /** @example Bancolombia ****7890 */
+                cuenta: string | null;
+                referencia: string | null;
+                anulado: boolean;
+                motivo_anulacion: string | null;
+            }[];
+            movimientos_saldo_favor: {
+                /** Format: int64 */
+                id: number;
+                /** @enum {string} */
+                tipo: "excedente" | "anticipo" | "aplicacion" | "devolucion" | "saldo_inicial" | "reversion";
+                /**
+                 * Format: int64
+                 * @description Positivo suma al saldo a favor
+                 */
+                monto: number;
+                /** Format: int64 */
+                recibo_id: number | null;
+                /** Format: int64 */
+                cuenta_id: number | null;
+                nota: string | null;
+                /** Format: date-time */
+                creado_en: string;
+            }[];
+        };
+        NuevoRecibo: {
+            /**
+             * Format: int64
+             * @description Sin ella, la principal
+             */
+            sucursal_id?: number | null;
+            /** Format: int64 */
+            cliente_id: number;
+            /**
+             * Format: date
+             * @description AAAA-MM-DD; sin ella, hoy. No futura.
+             */
+            fecha?: string;
+            /** Format: int64 */
+            valor: number;
+            /** @enum {string} */
+            medio: "efectivo" | "transferencia";
+            /**
+             * Format: int64
+             * @description Obligatoria con transferencia
+             */
+            cuenta_bancaria_id?: number | null;
+            referencia?: string;
+            notas?: string;
+            /** @description null = reparto automático; [] = anticipo */
+            aplicaciones?: {
+                /** Format: int64 */
+                cuenta_id: number;
+                /** Format: int64 */
+                monto: number;
+            }[] | null;
+        };
+        Recibo: {
+            /** Format: int64 */
+            id: number;
+            /** @example RC-0001 */
+            numero: string;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            cliente_id: number;
+            razon_social: string;
+            documento: string | null;
+            /** Format: date-time */
+            fecha: string;
+            /** Format: int64 */
+            valor: number;
+            /** @enum {string} */
+            medio: "efectivo" | "transferencia";
+            /** @example Bancolombia ahorros ****7890 */
+            cuenta: string | null;
+            referencia: string | null;
+            notas: string | null;
+            aplicaciones: {
+                /** Format: int64 */
+                cuenta_id: number;
+                /** Format: int64 */
+                pedido_id: number | null;
+                numero_externo: string | null;
+                /** Format: int64 */
+                monto: number;
+                /** Format: int64 */
+                saldo_antes: number;
+                /** Format: int64 */
+                saldo_despues: number;
+            }[];
+            /**
+             * Format: int64
+             * @description Lo que quedó a favor con este recibo
+             */
+            saldo_a_favor: number;
+            anulado: boolean;
+            motivo_anulacion: string | null;
+            creado_por: string;
+            /** Format: date-time */
+            creado_en: string;
+        };
+        PagoFinal: {
+            cuenta: components["schemas"]["EstadoCuentaSucursal"]["cuentas"]["items"];
+            /** Format: int64 */
+            cliente_id: number;
+            razon_social: string;
+            documento: string | null;
+            sucursal: string;
+            /** Format: date-time */
+            pagada_en: string;
+            abonos: {
+                /** @enum {string} */
+                tipo: "abono" | "aplicacion_saldo_favor";
+                /** Format: int64 */
+                monto: number;
+                /** Format: date-time */
+                fecha: string;
+                recibo: string | null;
+                medio: string | null;
+                cuenta: string | null;
+                /** Format: date-time */
+                registrado_en: string;
+            }[];
+        };
+        CuentaBancaria: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description null = de toda la cuenta
+             */
+            sucursal_id: number | null;
+            sucursal: string | null;
+            banco: string;
+            /** @enum {string} */
+            tipo: "ahorros" | "corriente";
+            /** @description Completo para quien administra las sucursales; si no, ****1234 */
+            numero: string;
+            titular: string;
+            activa: boolean;
+        };
+        DatosCuentaBancaria: {
+            /** Format: int64 */
+            sucursal_id?: number | null;
+            banco: string;
+            /** @enum {string} */
+            tipo: "ahorros" | "corriente";
+            /** @description Solo dígitos (se quitan espacios y guiones), 4 a 20 */
+            numero: string;
+            titular: string;
+            /** @description Solo al editar */
+            activa?: boolean | null;
+        };
         Sucursal: {
             /** Format: int64 */
             id: number;
@@ -2949,6 +3429,16 @@ export interface components {
             slug_editable: boolean;
             /** @description Días que se proponen al pasar un cliente a crédito */
             plazo_credito_defecto: number;
+            /**
+             * @description Recibos de caja: RC-0001
+             * @example RC
+             */
+            prefijo_recibo: string;
+            /**
+             * Format: date-time
+             * @description Hasta esta fecha la cartera vive en Siscontri
+             */
+            fecha_corte_cartera: string | null;
             /** Format: date-time */
             creado_en: string;
             /** Format: date-time */
@@ -2966,6 +3456,10 @@ export interface components {
             visibilidad_precios: components["schemas"]["VisibilidadPrecios"];
             /** @description Sin él: 30 al crear, el que tenía al editar */
             plazo_credito_defecto?: number | null;
+            /** @description Solo al editar (al crear es RC). 1 a 6 letras o dígitos; sin él, se conserva */
+            prefijo_recibo?: string | null;
+            /** @description AAAA-MM-DD; vacía la quita; sin ella, se conserva */
+            fecha_corte_cartera?: string | null;
         };
         Modulo: {
             /** @example stock */
@@ -5523,6 +6017,339 @@ export interface operations {
                     };
                 };
             };
+            422: components["responses"]["Error"];
+        };
+    };
+    resumenCartera: {
+        parameters: {
+            query?: {
+                /** @description Sin ella, las sucursales visibles */
+                sucursal?: number;
+                q?: string;
+                filtro?: "vencidos" | "saldo_favor";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenCartera"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    estadoCuentaCliente: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoCuentaCliente"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    crearRecibo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoRecibo"];
+            };
+        };
+        responses: {
+            /** @description Recibo creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recibo"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerRecibo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recibo"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    anularRecibo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recibo"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    anularCuentaPorCobrar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Anulada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    pagoFinal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagoFinal"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    aplicarSaldoFavor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    cuenta_id: number;
+                    /**
+                     * Format: int64
+                     * @description Sin él, lo que alcance
+                     */
+                    monto?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Aplicado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    devolverSaldoFavor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id?: number | null;
+                    /** Format: int64 */
+                    cliente_id: number;
+                    /** Format: int64 */
+                    monto: number;
+                    /** @enum {string} */
+                    medio: "efectivo" | "transferencia";
+                    referencia?: string;
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registrada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarCuentasBancarias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CuentaBancaria"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    crearCuentaBancaria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosCuentaBancaria"];
+            };
+        };
+        responses: {
+            /** @description Creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        id: number;
+                    };
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    editarCuentaBancaria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosCuentaBancaria"];
+            };
+        };
+        responses: {
+            /** @description Guardada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };

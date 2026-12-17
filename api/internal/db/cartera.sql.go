@@ -11,6 +11,125 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anularCuenta = `-- name: AnularCuenta :exec
+UPDATE cuentas_por_cobrar SET anulada_en = now(), anulada_por = $1, motivo_anulacion = $2 WHERE id = $3
+`
+
+type AnularCuentaParams struct {
+	UsuarioID pgtype.Int8
+	Motivo    pgtype.Text
+	ID        int64
+}
+
+func (q *Queries) AnularCuenta(ctx context.Context, arg AnularCuentaParams) error {
+	_, err := q.db.Exec(ctx, anularCuenta, arg.UsuarioID, arg.Motivo, arg.ID)
+	return err
+}
+
+const anularRecibo = `-- name: AnularRecibo :exec
+UPDATE recibos_caja SET anulado_en = now(), anulado_por = $1, motivo_anulacion = $2 WHERE id = $3
+`
+
+type AnularReciboParams struct {
+	UsuarioID pgtype.Int8
+	Motivo    pgtype.Text
+	ID        int64
+}
+
+func (q *Queries) AnularRecibo(ctx context.Context, arg AnularReciboParams) error {
+	_, err := q.db.Exec(ctx, anularRecibo, arg.UsuarioID, arg.Motivo, arg.ID)
+	return err
+}
+
+const aplicacionesDeRecibo = `-- name: AplicacionesDeRecibo :many
+SELECT m.cuenta_id, c.origen, pp.pedido_id, c.numero_externo, (-m.monto)::bigint AS monto,
+       (c.total + (SELECT coalesce(sum(m2.monto), 0) FROM movimientos_cartera m2 WHERE m2.cuenta_id = c.id AND m2.id < m.id))::bigint AS saldo_antes
+FROM movimientos_cartera m
+JOIN cuentas_por_cobrar c ON c.id = m.cuenta_id
+LEFT JOIN pedidos_proveedor pp ON pp.id = c.pedido_proveedor_id
+WHERE m.recibo_id = $1 AND m.tipo = 'abono'
+ORDER BY m.id
+`
+
+type AplicacionesDeReciboRow struct {
+	CuentaID      int64
+	Origen        string
+	PedidoID      pgtype.Int8
+	NumeroExterno pgtype.Text
+	Monto         int64
+	SaldoAntes    int64
+}
+
+func (q *Queries) AplicacionesDeRecibo(ctx context.Context, reciboID pgtype.Int8) ([]AplicacionesDeReciboRow, error) {
+	rows, err := q.db.Query(ctx, aplicacionesDeRecibo, reciboID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AplicacionesDeReciboRow{}
+	for rows.Next() {
+		var i AplicacionesDeReciboRow
+		if err := rows.Scan(
+			&i.CuentaID,
+			&i.Origen,
+			&i.PedidoID,
+			&i.NumeroExterno,
+			&i.Monto,
+			&i.SaldoAntes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bloquearCarteraCliente = `-- name: BloquearCarteraCliente :exec
+
+SELECT pg_advisory_xact_lock($1::integer, $2::integer)
+`
+
+type BloquearCarteraClienteParams struct {
+	SucursalID int32
+	ClienteID  int32
+}
+
+// ---------------------------------------------------------------------------
+// Escrituras de cartera
+// ---------------------------------------------------------------------------
+// Serializa las escrituras de cartera de un cliente en una sucursal (pagos,
+// anulaciones, saldo a favor) hasta el final de la transacción.
+func (q *Queries) BloquearCarteraCliente(ctx context.Context, arg BloquearCarteraClienteParams) error {
+	_, err := q.db.Exec(ctx, bloquearCarteraCliente, arg.SucursalID, arg.ClienteID)
+	return err
+}
+
+const clienteEnSucursales = `-- name: ClienteEnSucursales :one
+SELECT EXISTS (
+    SELECT 1 FROM proveedor_clientes pc
+    WHERE pc.cliente_id = $1
+      AND ($2::bigint IS NULL OR pc.proveedor_id = $2)
+      AND ($3::bigint[] IS NULL OR pc.sucursal_id = ANY($3::bigint[]))
+)::boolean
+`
+
+type ClienteEnSucursalesParams struct {
+	ClienteID   int64
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+}
+
+// El cliente es de alguna de esas sucursales (sin sucursal_ids: de la cuenta; sin cuenta: de cualquiera).
+func (q *Queries) ClienteEnSucursales(ctx context.Context, arg ClienteEnSucursalesParams) (bool, error) {
+	row := q.db.QueryRow(ctx, clienteEnSucursales, arg.ClienteID, arg.ProveedorID, arg.SucursalIds)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const condicionDeVenta = `-- name: CondicionDeVenta :one
 
 SELECT coalesce(pc.forma_pago, 'contado')::text AS forma_pago, pc.plazo_dias, pc.cupo, su.plazo_credito_defecto
@@ -45,6 +164,35 @@ func (q *Queries) CondicionDeVenta(ctx context.Context, arg CondicionDeVentaPara
 		&i.PlazoCreditoDefecto,
 	)
 	return i, err
+}
+
+const crearCuentaBancaria = `-- name: CrearCuentaBancaria :one
+INSERT INTO cuentas_bancarias (proveedor_id, sucursal_id, banco, tipo, numero, titular)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id
+`
+
+type CrearCuentaBancariaParams struct {
+	ProveedorID int64
+	SucursalID  pgtype.Int8
+	Banco       string
+	Tipo        string
+	Numero      string
+	Titular     string
+}
+
+func (q *Queries) CrearCuentaBancaria(ctx context.Context, arg CrearCuentaBancariaParams) (int64, error) {
+	row := q.db.QueryRow(ctx, crearCuentaBancaria,
+		arg.ProveedorID,
+		arg.SucursalID,
+		arg.Banco,
+		arg.Tipo,
+		arg.Numero,
+		arg.Titular,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const crearCuentaPedido = `-- name: CrearCuentaPedido :one
@@ -91,6 +239,138 @@ func (q *Queries) CrearCuentaPedido(ctx context.Context, arg CrearCuentaPedidoPa
 	return id, err
 }
 
+const crearMovimientoCartera = `-- name: CrearMovimientoCartera :exec
+INSERT INTO movimientos_cartera (cuenta_id, tipo, monto, recibo_id, creado_por)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type CrearMovimientoCarteraParams struct {
+	CuentaID  int64
+	Tipo      string
+	Monto     int64
+	ReciboID  pgtype.Int8
+	CreadoPor pgtype.Int8
+}
+
+func (q *Queries) CrearMovimientoCartera(ctx context.Context, arg CrearMovimientoCarteraParams) error {
+	_, err := q.db.Exec(ctx, crearMovimientoCartera,
+		arg.CuentaID,
+		arg.Tipo,
+		arg.Monto,
+		arg.ReciboID,
+		arg.CreadoPor,
+	)
+	return err
+}
+
+const crearMovimientoSaldoFavor = `-- name: CrearMovimientoSaldoFavor :exec
+INSERT INTO movimientos_saldo_favor (proveedor_id, sucursal_id, cliente_id, tipo, monto, recibo_id, cuenta_id, nota, creado_por)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9)
+`
+
+type CrearMovimientoSaldoFavorParams struct {
+	ProveedorID int64
+	SucursalID  int64
+	ClienteID   int64
+	Tipo        string
+	Monto       int64
+	ReciboID    pgtype.Int8
+	CuentaID    pgtype.Int8
+	Nota        pgtype.Text
+	CreadoPor   pgtype.Int8
+}
+
+func (q *Queries) CrearMovimientoSaldoFavor(ctx context.Context, arg CrearMovimientoSaldoFavorParams) error {
+	_, err := q.db.Exec(ctx, crearMovimientoSaldoFavor,
+		arg.ProveedorID,
+		arg.SucursalID,
+		arg.ClienteID,
+		arg.Tipo,
+		arg.Monto,
+		arg.ReciboID,
+		arg.CuentaID,
+		arg.Nota,
+		arg.CreadoPor,
+	)
+	return err
+}
+
+const crearRecibo = `-- name: CrearRecibo :one
+INSERT INTO recibos_caja (proveedor_id, sucursal_id, cliente_id, prefijo, numero, fecha, valor, medio,
+                          cuenta_bancaria_id, referencia, notas, creado_por)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12)
+RETURNING id
+`
+
+type CrearReciboParams struct {
+	ProveedorID      int64
+	SucursalID       int64
+	ClienteID        int64
+	Prefijo          string
+	Numero           int32
+	Fecha            pgtype.Date
+	Valor            int64
+	Medio            string
+	CuentaBancariaID pgtype.Int8
+	Referencia       pgtype.Text
+	Notas            pgtype.Text
+	CreadoPor        int64
+}
+
+func (q *Queries) CrearRecibo(ctx context.Context, arg CrearReciboParams) (int64, error) {
+	row := q.db.QueryRow(ctx, crearRecibo,
+		arg.ProveedorID,
+		arg.SucursalID,
+		arg.ClienteID,
+		arg.Prefijo,
+		arg.Numero,
+		arg.Fecha,
+		arg.Valor,
+		arg.Medio,
+		arg.CuentaBancariaID,
+		arg.Referencia,
+		arg.Notas,
+		arg.CreadoPor,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const cuentaBancariaUsable = `-- name: CuentaBancariaUsable :one
+SELECT id, banco, tipo, numero FROM cuentas_bancarias
+WHERE id = $1 AND proveedor_id = $2 AND activa
+  AND (sucursal_id IS NULL OR sucursal_id = $3)
+`
+
+type CuentaBancariaUsableParams struct {
+	ID          int64
+	ProveedorID int64
+	SucursalID  pgtype.Int8
+}
+
+type CuentaBancariaUsableRow struct {
+	ID     int64
+	Banco  string
+	Tipo   string
+	Numero string
+}
+
+// Una cuenta activa de la cuenta, de toda la cuenta o de esa sucursal.
+func (q *Queries) CuentaBancariaUsable(ctx context.Context, arg CuentaBancariaUsableParams) (CuentaBancariaUsableRow, error) {
+	row := q.db.QueryRow(ctx, cuentaBancariaUsable, arg.ID, arg.ProveedorID, arg.SucursalID)
+	var i CuentaBancariaUsableRow
+	err := row.Scan(
+		&i.ID,
+		&i.Banco,
+		&i.Tipo,
+		&i.Numero,
+	)
+	return i, err
+}
+
 const cuentaDeSubpedido = `-- name: CuentaDeSubpedido :one
 SELECT c.id, c.fecha, c.plazo_dias, c.entregado_en, c.vence_en, c.anulada_en, c.subtotal, c.descuento, c.iva, c.total,
        (c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0))::bigint AS saldo
@@ -131,6 +411,155 @@ func (q *Queries) CuentaDeSubpedido(ctx context.Context, pedidoProveedorID pgtyp
 	return i, err
 }
 
+const cuentaParaCambio = `-- name: CuentaParaCambio :one
+SELECT c.id, c.proveedor_id, c.sucursal_id, c.cliente_id, c.total, c.anulada_en,
+       (c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0))::bigint AS saldo,
+       EXISTS (SELECT 1 FROM movimientos_cartera m WHERE m.cuenta_id = c.id) AS con_movimientos
+FROM cuentas_por_cobrar c WHERE c.id = $1
+`
+
+type CuentaParaCambioRow struct {
+	ID             int64
+	ProveedorID    int64
+	SucursalID     int64
+	ClienteID      int64
+	Total          int64
+	AnuladaEn      pgtype.Timestamptz
+	Saldo          int64
+	ConMovimientos bool
+}
+
+func (q *Queries) CuentaParaCambio(ctx context.Context, id int64) (CuentaParaCambioRow, error) {
+	row := q.db.QueryRow(ctx, cuentaParaCambio, id)
+	var i CuentaParaCambioRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProveedorID,
+		&i.SucursalID,
+		&i.ClienteID,
+		&i.Total,
+		&i.AnuladaEn,
+		&i.Saldo,
+		&i.ConMovimientos,
+	)
+	return i, err
+}
+
+const cuentasAbiertasParaPago = `-- name: CuentasAbiertasParaPago :many
+SELECT c.id, c.vence_en, c.total,
+       (c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0))::bigint AS saldo
+FROM cuentas_por_cobrar c
+WHERE c.sucursal_id = $1 AND c.cliente_id = $2 AND c.anulada_en IS NULL
+  AND (c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0)) > 0
+ORDER BY c.vence_en NULLS LAST, c.fecha, c.id
+`
+
+type CuentasAbiertasParaPagoParams struct {
+	SucursalID int64
+	ClienteID  int64
+}
+
+type CuentasAbiertasParaPagoRow struct {
+	ID      int64
+	VenceEn pgtype.Date
+	Total   int64
+	Saldo   int64
+}
+
+// Cuentas con saldo del cliente en la sucursal: primero la que vence antes;
+// las por entregar al final (D7).
+func (q *Queries) CuentasAbiertasParaPago(ctx context.Context, arg CuentasAbiertasParaPagoParams) ([]CuentasAbiertasParaPagoRow, error) {
+	rows, err := q.db.Query(ctx, cuentasAbiertasParaPago, arg.SucursalID, arg.ClienteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CuentasAbiertasParaPagoRow{}
+	for rows.Next() {
+		var i CuentasAbiertasParaPagoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VenceEn,
+			&i.Total,
+			&i.Saldo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cuentasDeCliente = `-- name: CuentasDeCliente :many
+SELECT c.id, c.sucursal_id, c.origen, pp.pedido_id, c.pedido_proveedor_id, c.numero_externo, c.fecha, c.plazo_dias,
+       c.entregado_en, c.vence_en, c.total, c.anulada_en, c.motivo_anulacion,
+       (c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0))::bigint AS saldo
+FROM cuentas_por_cobrar c
+LEFT JOIN pedidos_proveedor pp ON pp.id = c.pedido_proveedor_id
+WHERE c.cliente_id = $1 AND c.sucursal_id = ANY($2::bigint[])
+ORDER BY c.fecha DESC, c.id DESC
+`
+
+type CuentasDeClienteParams struct {
+	ClienteID   int64
+	SucursalIds []int64
+}
+
+type CuentasDeClienteRow struct {
+	ID                int64
+	SucursalID        int64
+	Origen            string
+	PedidoID          pgtype.Int8
+	PedidoProveedorID pgtype.Int8
+	NumeroExterno     pgtype.Text
+	Fecha             pgtype.Date
+	PlazoDias         pgtype.Int4
+	EntregadoEn       pgtype.Date
+	VenceEn           pgtype.Date
+	Total             int64
+	AnuladaEn         pgtype.Timestamptz
+	MotivoAnulacion   pgtype.Text
+	Saldo             int64
+}
+
+func (q *Queries) CuentasDeCliente(ctx context.Context, arg CuentasDeClienteParams) ([]CuentasDeClienteRow, error) {
+	rows, err := q.db.Query(ctx, cuentasDeCliente, arg.ClienteID, arg.SucursalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CuentasDeClienteRow{}
+	for rows.Next() {
+		var i CuentasDeClienteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SucursalID,
+			&i.Origen,
+			&i.PedidoID,
+			&i.PedidoProveedorID,
+			&i.NumeroExterno,
+			&i.Fecha,
+			&i.PlazoDias,
+			&i.EntregadoEn,
+			&i.VenceEn,
+			&i.Total,
+			&i.AnuladaEn,
+			&i.MotivoAnulacion,
+			&i.Saldo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cupoUsado = `-- name: CupoUsado :one
 SELECT coalesce(sum(c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0)), 0)::bigint
 FROM cuentas_por_cobrar c
@@ -149,6 +578,66 @@ func (q *Queries) CupoUsado(ctx context.Context, arg CupoUsadoParams) (int64, er
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const datosCliente = `-- name: DatosCliente :one
+SELECT id, razon_social, nit, tipo_documento, dv FROM clientes WHERE id = $1
+`
+
+type DatosClienteRow struct {
+	ID            int64
+	RazonSocial   string
+	Nit           pgtype.Text
+	TipoDocumento pgtype.Text
+	Dv            pgtype.Int2
+}
+
+func (q *Queries) DatosCliente(ctx context.Context, id int64) (DatosClienteRow, error) {
+	row := q.db.QueryRow(ctx, datosCliente, id)
+	var i DatosClienteRow
+	err := row.Scan(
+		&i.ID,
+		&i.RazonSocial,
+		&i.Nit,
+		&i.TipoDocumento,
+		&i.Dv,
+	)
+	return i, err
+}
+
+const editarCuentaBancaria = `-- name: EditarCuentaBancaria :execrows
+UPDATE cuentas_bancarias
+SET sucursal_id = $1, banco = $2, tipo = $3, numero = $4, titular = $5,
+    activa = $6
+WHERE id = $7 AND proveedor_id = $8
+`
+
+type EditarCuentaBancariaParams struct {
+	SucursalID  pgtype.Int8
+	Banco       string
+	Tipo        string
+	Numero      string
+	Titular     string
+	Activa      bool
+	ID          int64
+	ProveedorID int64
+}
+
+func (q *Queries) EditarCuentaBancaria(ctx context.Context, arg EditarCuentaBancariaParams) (int64, error) {
+	result, err := q.db.Exec(ctx, editarCuentaBancaria,
+		arg.SucursalID,
+		arg.Banco,
+		arg.Tipo,
+		arg.Numero,
+		arg.Titular,
+		arg.Activa,
+		arg.ID,
+		arg.ProveedorID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const fechaEstadoSubpedido = `-- name: FechaEstadoSubpedido :one
@@ -226,6 +715,622 @@ func (q *Queries) LineasParaTotales(ctx context.Context, pedidoProveedorID int64
 	for rows.Next() {
 		var i LineasParaTotalesRow
 		if err := rows.Scan(&i.Precio, &i.Cantidad, &i.IvaPct); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listarCuentasBancarias = `-- name: ListarCuentasBancarias :many
+
+SELECT cb.id, cb.sucursal_id, su.nombre AS sucursal_nombre, cb.banco, cb.tipo, cb.numero, cb.titular, cb.activa
+FROM cuentas_bancarias cb
+LEFT JOIN sucursales su ON su.id = cb.sucursal_id
+WHERE cb.proveedor_id = $1
+ORDER BY cb.activa DESC, cb.banco, cb.id
+`
+
+type ListarCuentasBancariasRow struct {
+	ID             int64
+	SucursalID     pgtype.Int8
+	SucursalNombre pgtype.Text
+	Banco          string
+	Tipo           string
+	Numero         string
+	Titular        string
+	Activa         bool
+}
+
+// ---------------------------------------------------------------------------
+// Cuentas bancarias
+// ---------------------------------------------------------------------------
+func (q *Queries) ListarCuentasBancarias(ctx context.Context, proveedorID int64) ([]ListarCuentasBancariasRow, error) {
+	rows, err := q.db.Query(ctx, listarCuentasBancarias, proveedorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListarCuentasBancariasRow{}
+	for rows.Next() {
+		var i ListarCuentasBancariasRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SucursalID,
+			&i.SucursalNombre,
+			&i.Banco,
+			&i.Tipo,
+			&i.Numero,
+			&i.Titular,
+			&i.Activa,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const movimientosDeCuenta = `-- name: MovimientosDeCuenta :many
+SELECT m.id, m.tipo, m.monto, m.creado_en, r.prefijo, r.numero, r.fecha, r.medio, r.anulado_en,
+       cb.banco, cb.numero AS cuenta_numero
+FROM movimientos_cartera m
+LEFT JOIN recibos_caja r ON r.id = m.recibo_id
+LEFT JOIN cuentas_bancarias cb ON cb.id = r.cuenta_bancaria_id
+WHERE m.cuenta_id = $1
+ORDER BY m.id
+`
+
+type MovimientosDeCuentaRow struct {
+	ID           int64
+	Tipo         string
+	Monto        int64
+	CreadoEn     pgtype.Timestamptz
+	Prefijo      pgtype.Text
+	Numero       pgtype.Int4
+	Fecha        pgtype.Date
+	Medio        pgtype.Text
+	AnuladoEn    pgtype.Timestamptz
+	Banco        pgtype.Text
+	CuentaNumero pgtype.Text
+}
+
+// Pago final: todo lo que bajó el saldo de la cuenta, con el recibo de cada abono.
+func (q *Queries) MovimientosDeCuenta(ctx context.Context, cuentaID int64) ([]MovimientosDeCuentaRow, error) {
+	rows, err := q.db.Query(ctx, movimientosDeCuenta, cuentaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MovimientosDeCuentaRow{}
+	for rows.Next() {
+		var i MovimientosDeCuentaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Tipo,
+			&i.Monto,
+			&i.CreadoEn,
+			&i.Prefijo,
+			&i.Numero,
+			&i.Fecha,
+			&i.Medio,
+			&i.AnuladoEn,
+			&i.Banco,
+			&i.CuentaNumero,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const movimientosDeRecibo = `-- name: MovimientosDeRecibo :many
+SELECT id, cuenta_id, tipo, monto FROM movimientos_cartera WHERE recibo_id = $1 ORDER BY id
+`
+
+type MovimientosDeReciboRow struct {
+	ID       int64
+	CuentaID int64
+	Tipo     string
+	Monto    int64
+}
+
+func (q *Queries) MovimientosDeRecibo(ctx context.Context, reciboID pgtype.Int8) ([]MovimientosDeReciboRow, error) {
+	rows, err := q.db.Query(ctx, movimientosDeRecibo, reciboID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MovimientosDeReciboRow{}
+	for rows.Next() {
+		var i MovimientosDeReciboRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CuentaID,
+			&i.Tipo,
+			&i.Monto,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const movimientosSaldoFavorDeCliente = `-- name: MovimientosSaldoFavorDeCliente :many
+SELECT f.id, f.sucursal_id, f.tipo, f.monto, f.recibo_id, f.cuenta_id, f.nota, f.creado_en
+FROM movimientos_saldo_favor f
+WHERE f.cliente_id = $1 AND f.sucursal_id = ANY($2::bigint[])
+ORDER BY f.id DESC
+`
+
+type MovimientosSaldoFavorDeClienteParams struct {
+	ClienteID   int64
+	SucursalIds []int64
+}
+
+type MovimientosSaldoFavorDeClienteRow struct {
+	ID         int64
+	SucursalID int64
+	Tipo       string
+	Monto      int64
+	ReciboID   pgtype.Int8
+	CuentaID   pgtype.Int8
+	Nota       pgtype.Text
+	CreadoEn   pgtype.Timestamptz
+}
+
+func (q *Queries) MovimientosSaldoFavorDeCliente(ctx context.Context, arg MovimientosSaldoFavorDeClienteParams) ([]MovimientosSaldoFavorDeClienteRow, error) {
+	rows, err := q.db.Query(ctx, movimientosSaldoFavorDeCliente, arg.ClienteID, arg.SucursalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MovimientosSaldoFavorDeClienteRow{}
+	for rows.Next() {
+		var i MovimientosSaldoFavorDeClienteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SucursalID,
+			&i.Tipo,
+			&i.Monto,
+			&i.ReciboID,
+			&i.CuentaID,
+			&i.Nota,
+			&i.CreadoEn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const obtenerRecibo = `-- name: ObtenerRecibo :one
+SELECT r.id, r.proveedor_id, r.sucursal_id, su.nombre AS sucursal_nombre, r.cliente_id, cl.razon_social, cl.nit,
+       cl.tipo_documento, cl.dv, r.prefijo, r.numero, r.fecha, r.valor, r.medio, r.referencia, r.notas,
+       r.anulado_en, r.motivo_anulacion, r.creado_en, u.nombre AS creado_por_nombre,
+       cb.banco, cb.tipo AS cuenta_tipo, cb.numero AS cuenta_numero
+FROM recibos_caja r
+JOIN sucursales su ON su.id = r.sucursal_id
+JOIN clientes cl ON cl.id = r.cliente_id
+JOIN usuarios u ON u.id = r.creado_por
+LEFT JOIN cuentas_bancarias cb ON cb.id = r.cuenta_bancaria_id
+WHERE r.id = $1
+`
+
+type ObtenerReciboRow struct {
+	ID              int64
+	ProveedorID     int64
+	SucursalID      int64
+	SucursalNombre  string
+	ClienteID       int64
+	RazonSocial     string
+	Nit             pgtype.Text
+	TipoDocumento   pgtype.Text
+	Dv              pgtype.Int2
+	Prefijo         string
+	Numero          int32
+	Fecha           pgtype.Date
+	Valor           int64
+	Medio           string
+	Referencia      pgtype.Text
+	Notas           pgtype.Text
+	AnuladoEn       pgtype.Timestamptz
+	MotivoAnulacion pgtype.Text
+	CreadoEn        pgtype.Timestamptz
+	CreadoPorNombre string
+	Banco           pgtype.Text
+	CuentaTipo      pgtype.Text
+	CuentaNumero    pgtype.Text
+}
+
+// Recibo para imprimir, con el saldo de cada cuenta antes y después del abono.
+func (q *Queries) ObtenerRecibo(ctx context.Context, id int64) (ObtenerReciboRow, error) {
+	row := q.db.QueryRow(ctx, obtenerRecibo, id)
+	var i ObtenerReciboRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProveedorID,
+		&i.SucursalID,
+		&i.SucursalNombre,
+		&i.ClienteID,
+		&i.RazonSocial,
+		&i.Nit,
+		&i.TipoDocumento,
+		&i.Dv,
+		&i.Prefijo,
+		&i.Numero,
+		&i.Fecha,
+		&i.Valor,
+		&i.Medio,
+		&i.Referencia,
+		&i.Notas,
+		&i.AnuladoEn,
+		&i.MotivoAnulacion,
+		&i.CreadoEn,
+		&i.CreadoPorNombre,
+		&i.Banco,
+		&i.CuentaTipo,
+		&i.CuentaNumero,
+	)
+	return i, err
+}
+
+const prefijoRecibo = `-- name: PrefijoRecibo :one
+SELECT prefijo_recibo FROM sucursales WHERE id = $1
+`
+
+func (q *Queries) PrefijoRecibo(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, prefijoRecibo, id)
+	var prefijo_recibo string
+	err := row.Scan(&prefijo_recibo)
+	return prefijo_recibo, err
+}
+
+const recaudado = `-- name: Recaudado :one
+SELECT coalesce(sum(r.valor), 0)::bigint FROM recibos_caja r
+WHERE r.anulado_en IS NULL AND r.fecha BETWEEN $1::date AND $2::date
+  AND ($3::bigint IS NULL OR r.proveedor_id = $3)
+  AND ($4::bigint[] IS NULL OR r.sucursal_id = ANY($4::bigint[]))
+`
+
+type RecaudadoParams struct {
+	Desde       pgtype.Date
+	Hasta       pgtype.Date
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+}
+
+// Recaudado (recibos no anulados) entre dos fechas.
+func (q *Queries) Recaudado(ctx context.Context, arg RecaudadoParams) (int64, error) {
+	row := q.db.QueryRow(ctx, recaudado,
+		arg.Desde,
+		arg.Hasta,
+		arg.ProveedorID,
+		arg.SucursalIds,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const reciboParaAnular = `-- name: ReciboParaAnular :one
+SELECT r.id, r.proveedor_id, r.sucursal_id, r.cliente_id, r.prefijo, r.numero, r.valor, r.anulado_en
+FROM recibos_caja r WHERE r.id = $1
+`
+
+type ReciboParaAnularRow struct {
+	ID          int64
+	ProveedorID int64
+	SucursalID  int64
+	ClienteID   int64
+	Prefijo     string
+	Numero      int32
+	Valor       int64
+	AnuladoEn   pgtype.Timestamptz
+}
+
+func (q *Queries) ReciboParaAnular(ctx context.Context, id int64) (ReciboParaAnularRow, error) {
+	row := q.db.QueryRow(ctx, reciboParaAnular, id)
+	var i ReciboParaAnularRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProveedorID,
+		&i.SucursalID,
+		&i.ClienteID,
+		&i.Prefijo,
+		&i.Numero,
+		&i.Valor,
+		&i.AnuladoEn,
+	)
+	return i, err
+}
+
+const recibosDeCliente = `-- name: RecibosDeCliente :many
+SELECT r.id, r.sucursal_id, r.prefijo, r.numero, r.fecha, r.valor, r.medio, r.referencia, r.anulado_en, r.motivo_anulacion,
+       cb.banco, cb.numero AS cuenta_numero
+FROM recibos_caja r
+LEFT JOIN cuentas_bancarias cb ON cb.id = r.cuenta_bancaria_id
+WHERE r.cliente_id = $1 AND r.sucursal_id = ANY($2::bigint[])
+ORDER BY r.fecha DESC, r.id DESC
+`
+
+type RecibosDeClienteParams struct {
+	ClienteID   int64
+	SucursalIds []int64
+}
+
+type RecibosDeClienteRow struct {
+	ID              int64
+	SucursalID      int64
+	Prefijo         string
+	Numero          int32
+	Fecha           pgtype.Date
+	Valor           int64
+	Medio           string
+	Referencia      pgtype.Text
+	AnuladoEn       pgtype.Timestamptz
+	MotivoAnulacion pgtype.Text
+	Banco           pgtype.Text
+	CuentaNumero    pgtype.Text
+}
+
+func (q *Queries) RecibosDeCliente(ctx context.Context, arg RecibosDeClienteParams) ([]RecibosDeClienteRow, error) {
+	rows, err := q.db.Query(ctx, recibosDeCliente, arg.ClienteID, arg.SucursalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecibosDeClienteRow{}
+	for rows.Next() {
+		var i RecibosDeClienteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SucursalID,
+			&i.Prefijo,
+			&i.Numero,
+			&i.Fecha,
+			&i.Valor,
+			&i.Medio,
+			&i.Referencia,
+			&i.AnuladoEn,
+			&i.MotivoAnulacion,
+			&i.Banco,
+			&i.CuentaNumero,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resumenCartera = `-- name: ResumenCartera :many
+
+WITH saldos AS (
+    SELECT c.cliente_id, c.vence_en,
+           (c.total + coalesce((SELECT sum(m.monto) FROM movimientos_cartera m WHERE m.cuenta_id = c.id), 0)) AS saldo
+    FROM cuentas_por_cobrar c
+    WHERE c.anulada_en IS NULL
+      AND ($2::bigint IS NULL OR c.proveedor_id = $2)
+      AND ($3::bigint[] IS NULL OR c.sucursal_id = ANY($3::bigint[]))
+), favor AS (
+    SELECT f.cliente_id, sum(f.monto) AS saldo_favor
+    FROM movimientos_saldo_favor f
+    WHERE ($2::bigint IS NULL OR f.proveedor_id = $2)
+      AND ($3::bigint[] IS NULL OR f.sucursal_id = ANY($3::bigint[]))
+    GROUP BY f.cliente_id
+), por_cliente AS (
+    SELECT s.cliente_id,
+           sum(s.saldo) FILTER (WHERE s.vence_en IS NULL) AS por_entregar,
+           sum(s.saldo) FILTER (WHERE s.vence_en >= $4::date) AS al_dia,
+           sum(s.saldo) FILTER (WHERE $4::date - s.vence_en BETWEEN 1 AND 30) AS d1_30,
+           sum(s.saldo) FILTER (WHERE $4::date - s.vence_en BETWEEN 31 AND 60) AS d31_60,
+           sum(s.saldo) FILTER (WHERE $4::date - s.vence_en BETWEEN 61 AND 90) AS d61_90,
+           sum(s.saldo) FILTER (WHERE $4::date - s.vence_en > 90) AS d90_mas,
+           min(s.vence_en) FILTER (WHERE s.vence_en < $4::date)::date AS vencida_desde
+    FROM saldos s WHERE s.saldo > 0
+    GROUP BY s.cliente_id
+)
+SELECT cl.id AS cliente_id, cl.razon_social, cl.nit, cl.tipo_documento, cl.dv,
+       coalesce(pc.por_entregar, 0)::bigint AS por_entregar, coalesce(pc.al_dia, 0)::bigint AS al_dia,
+       coalesce(pc.d1_30, 0)::bigint AS d1_30, coalesce(pc.d31_60, 0)::bigint AS d31_60,
+       coalesce(pc.d61_90, 0)::bigint AS d61_90, coalesce(pc.d90_mas, 0)::bigint AS d90_mas,
+       pc.vencida_desde::date AS vencida_desde, coalesce(f.saldo_favor, 0)::bigint AS saldo_favor
+FROM clientes cl
+LEFT JOIN por_cliente pc ON pc.cliente_id = cl.id
+LEFT JOIN favor f ON f.cliente_id = cl.id
+WHERE (pc.cliente_id IS NOT NULL OR coalesce(f.saldo_favor, 0) <> 0)
+  AND ($1::text IS NULL
+       OR cl.razon_social ILIKE '%' || $1 || '%'
+       OR cl.nit ILIKE '%' || $1 || '%')
+ORDER BY (coalesce(pc.d1_30, 0) + coalesce(pc.d31_60, 0) + coalesce(pc.d61_90, 0) + coalesce(pc.d90_mas, 0)) DESC,
+         cl.razon_social, cl.id
+LIMIT 500
+`
+
+type ResumenCarteraParams struct {
+	Busqueda    pgtype.Text
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+	Hoy         pgtype.Date
+}
+
+type ResumenCarteraRow struct {
+	ClienteID     int64
+	RazonSocial   string
+	Nit           pgtype.Text
+	TipoDocumento pgtype.Text
+	Dv            pgtype.Int2
+	PorEntregar   int64
+	AlDia         int64
+	D130          int64
+	D3160         int64
+	D6190         int64
+	D90Mas        int64
+	VencidaDesde  pgtype.Date
+	SaldoFavor    int64
+}
+
+// ---------------------------------------------------------------------------
+// Lecturas
+// ---------------------------------------------------------------------------
+// Resumen por cliente: saldo por entregar, al día y vencido por edades (con la
+// fecha de hoy en Colombia), saldo a favor. Sin sucursal_ids: todas las de la cuenta.
+func (q *Queries) ResumenCartera(ctx context.Context, arg ResumenCarteraParams) ([]ResumenCarteraRow, error) {
+	rows, err := q.db.Query(ctx, resumenCartera,
+		arg.Busqueda,
+		arg.ProveedorID,
+		arg.SucursalIds,
+		arg.Hoy,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ResumenCarteraRow{}
+	for rows.Next() {
+		var i ResumenCarteraRow
+		if err := rows.Scan(
+			&i.ClienteID,
+			&i.RazonSocial,
+			&i.Nit,
+			&i.TipoDocumento,
+			&i.Dv,
+			&i.PorEntregar,
+			&i.AlDia,
+			&i.D130,
+			&i.D3160,
+			&i.D6190,
+			&i.D90Mas,
+			&i.VencidaDesde,
+			&i.SaldoFavor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saldoAFavor = `-- name: SaldoAFavor :one
+SELECT coalesce(sum(monto), 0)::bigint FROM movimientos_saldo_favor
+WHERE sucursal_id = $1 AND cliente_id = $2
+`
+
+type SaldoAFavorParams struct {
+	SucursalID int64
+	ClienteID  int64
+}
+
+func (q *Queries) SaldoAFavor(ctx context.Context, arg SaldoAFavorParams) (int64, error) {
+	row := q.db.QueryRow(ctx, saldoAFavor, arg.SucursalID, arg.ClienteID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const saldoFavorDeRecibo = `-- name: SaldoFavorDeRecibo :one
+SELECT coalesce(sum(monto), 0)::bigint FROM movimientos_saldo_favor WHERE recibo_id = $1
+`
+
+// Lo que el recibo dejó como saldo a favor (excedente o anticipo), neto de reversiones.
+func (q *Queries) SaldoFavorDeRecibo(ctx context.Context, reciboID pgtype.Int8) (int64, error) {
+	row := q.db.QueryRow(ctx, saldoFavorDeRecibo, reciboID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const siguienteConsecutivo = `-- name: SiguienteConsecutivo :one
+INSERT INTO consecutivos (sucursal_id, tipo, siguiente) VALUES ($1, $2, 2)
+ON CONFLICT (sucursal_id, tipo) DO UPDATE SET siguiente = consecutivos.siguiente + 1
+RETURNING (siguiente - 1)::integer
+`
+
+type SiguienteConsecutivoParams struct {
+	SucursalID int64
+	Tipo       string
+}
+
+// Consecutivo sin huecos: la fila queda bloqueada hasta el final de la
+// transacción; si se deshace, el número vuelve.
+func (q *Queries) SiguienteConsecutivo(ctx context.Context, arg SiguienteConsecutivoParams) (int32, error) {
+	row := q.db.QueryRow(ctx, siguienteConsecutivo, arg.SucursalID, arg.Tipo)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const sucursalesDeEstadoCuenta = `-- name: SucursalesDeEstadoCuenta :many
+SELECT su.id, su.nombre, su.whatsapp, pc.cupo, coalesce(pc.forma_pago, 'contado')::text AS forma_pago, pc.plazo_dias
+FROM sucursales su
+LEFT JOIN proveedor_clientes pc ON pc.sucursal_id = su.id AND pc.cliente_id = $1
+WHERE ($2::bigint IS NULL OR su.proveedor_id = $2)
+  AND ($3::bigint[] IS NULL OR su.id = ANY($3::bigint[]))
+  AND (EXISTS (SELECT 1 FROM cuentas_por_cobrar c WHERE c.sucursal_id = su.id AND c.cliente_id = $1)
+       OR EXISTS (SELECT 1 FROM recibos_caja r WHERE r.sucursal_id = su.id AND r.cliente_id = $1)
+       OR EXISTS (SELECT 1 FROM movimientos_saldo_favor f WHERE f.sucursal_id = su.id AND f.cliente_id = $1))
+ORDER BY su.es_principal DESC, su.nombre, su.id
+`
+
+type SucursalesDeEstadoCuentaParams struct {
+	ClienteID   int64
+	ProveedorID pgtype.Int8
+	SucursalIds []int64
+}
+
+type SucursalesDeEstadoCuentaRow struct {
+	ID        int64
+	Nombre    string
+	Whatsapp  pgtype.Text
+	Cupo      pgtype.Int8
+	FormaPago string
+	PlazoDias pgtype.Int4
+}
+
+// Estado de cuenta: las sucursales (visibles) donde el cliente tiene cuentas,
+// recibos o saldo a favor, con su cupo.
+func (q *Queries) SucursalesDeEstadoCuenta(ctx context.Context, arg SucursalesDeEstadoCuentaParams) ([]SucursalesDeEstadoCuentaRow, error) {
+	rows, err := q.db.Query(ctx, sucursalesDeEstadoCuenta, arg.ClienteID, arg.ProveedorID, arg.SucursalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SucursalesDeEstadoCuentaRow{}
+	for rows.Next() {
+		var i SucursalesDeEstadoCuentaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nombre,
+			&i.Whatsapp,
+			&i.Cupo,
+			&i.FormaPago,
+			&i.PlazoDias,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

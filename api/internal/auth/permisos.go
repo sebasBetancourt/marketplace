@@ -35,6 +35,9 @@ const (
 	PermCategoriasAdministrar   Permiso = "categorias:administrar"
 	PermUsuariosAdministrar     Permiso = "usuarios:administrar" // superadmin: todos; proveedor: su equipo
 	PermAuditoriaVer            Permiso = "auditoria:ver"
+
+	PermCarteraVer       Permiso = "cartera:ver"       // cuentas por cobrar, estados de cuenta y recibos
+	PermCarteraGestionar Permiso = "cartera:gestionar" // registrar y anular pagos, saldo a favor (solo la distribuidora)
 )
 
 var permisosPorRol = map[db.RolUsuario][]Permiso{
@@ -42,13 +45,13 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosVer, PermProductosEditar, PermProductosBloquear, PermStockVer, PermBonosVer,
 		PermClientesVer, PermClientesAdministrar, PermProveedoresAdministrar, PermCategoriasAdministrar,
-		PermUsuariosAdministrar, PermAuditoriaVer,
+		PermUsuariosAdministrar, PermAuditoriaVer, PermCarteraVer,
 	},
 	db.RolUsuarioProveedor: {
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosVer, PermProductosEditar, PermStockAjustar, PermStockVer, PermBonosVer, PermBonosAdministrar,
 		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
-		PermDistribuidoraConfigurar, PermSucursalesAdministrar,
+		PermDistribuidoraConfigurar, PermSucursalesAdministrar, PermCarteraVer, PermCarteraGestionar,
 	},
 	db.RolUsuarioOperadorPedidos: {
 		PermPedidosVer, PermPedidosGestionar, PermStockVer, PermBonosVer,
@@ -60,7 +63,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 
 // Módulo de permisos que el dueño puede asignar a su equipo con un perfil.
 // "Gestionar" incluye "ver". Debe coincidir con el CHECK de perfiles_permiso
-// (migración 00009); cada fase que agregue módulos amplía ambos.
+// (migraciones 00009 y 00012); cada fase que agregue módulos amplía ambos.
 type Modulo struct {
 	Clave     string  `json:"clave"`
 	Nombre    string  `json:"nombre"`
@@ -74,6 +77,7 @@ var Modulos = []Modulo{
 	{"stock", "Stock", PermStockVer, PermStockAjustar},
 	{"clientes", "Clientes", PermClientesVer, PermClientesAdministrar},
 	{"bonos", "Bonos", PermBonosVer, PermBonosAdministrar},
+	{"cartera", "Cartera", PermCarteraVer, PermCarteraGestionar},
 }
 
 // Asignable dice si un permiso puede ir en un perfil. Usuarios, configuración
