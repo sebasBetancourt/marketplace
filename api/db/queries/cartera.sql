@@ -287,3 +287,34 @@ SELECT EXISTS (
 
 -- name: DatosCliente :one
 SELECT id, razon_social, nit, tipo_documento, dv FROM clientes WHERE id = @id;
+
+-- ---------------------------------------------------------------------------
+-- Cartera inicial (Siscontri)
+-- ---------------------------------------------------------------------------
+
+-- Por número de documento: primero el NIT (así se registraban), luego otros tipos.
+-- name: ClientePorNumeroDocumento :one
+SELECT id FROM clientes WHERE nit = @numero ORDER BY (coalesce(tipo_documento, '31') = '31') DESC, id LIMIT 1;
+
+-- name: ClientePorTelefonoCartera :one
+SELECT id FROM clientes WHERE telefono = @telefono ORDER BY id LIMIT 1;
+
+-- name: ExisteFacturaExterna :one
+SELECT EXISTS (SELECT 1 FROM cuentas_por_cobrar WHERE sucursal_id = @sucursal_id AND numero_externo = @numero_externo)::boolean;
+
+-- name: ExisteSaldoFavorInicial :one
+SELECT EXISTS (
+    SELECT 1 FROM movimientos_saldo_favor
+    WHERE sucursal_id = @sucursal_id AND cliente_id = @cliente_id AND tipo = 'saldo_inicial'
+)::boolean;
+
+-- name: FechaCorteCartera :one
+SELECT fecha_corte_cartera FROM sucursales WHERE id = @id;
+
+-- La factura pendiente de Siscontri entra con su saldo como total (no se reenvía a la DIAN).
+-- name: CrearCuentaSaldoInicial :one
+INSERT INTO cuentas_por_cobrar (proveedor_id, sucursal_id, cliente_id, origen, numero_externo, fecha, vence_en,
+                                subtotal, descuento, iva, total, creado_por)
+VALUES (@proveedor_id, @sucursal_id, @cliente_id, 'saldo_inicial', @numero_externo, @fecha, @vence_en,
+        @saldo, 0, 0, @saldo, @creado_por)
+RETURNING id;

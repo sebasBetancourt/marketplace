@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Landmark, Search, Wallet } from 'lucide-react'
+import { Landmark, Search, Upload, Wallet } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { useUsuario } from '@/features/auth/contexto'
-import { puede } from '@/features/auth/permisos'
+import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
 import { useResumenCartera, type FiltroCartera, type ResumenCartera } from '@/features/cartera/api'
 import { diasVencida, hoyColombia } from '@/features/cartera/textos'
 import { formatoCOP } from '@/lib/formato'
@@ -42,13 +42,21 @@ export function CarteraPage() {
   const datos = consulta.data
   const hoy = hoyColombia()
 
-  const acciones = puede(usuario, 'sucursales:administrar') && (
-    <Link
-      to="/cartera/cuentas-bancarias"
-      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
-    >
-      <Landmark className="size-4" aria-hidden="true" /> Cuentas bancarias
-    </Link>
+  const claseBoton =
+    'inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50'
+  const acciones = (
+    <>
+      {gestionaEnCuenta(usuario, 'cartera:gestionar') && (
+        <Link to="/cartera/importar" className={claseBoton}>
+          <Upload className="size-4" aria-hidden="true" /> Importar
+        </Link>
+      )}
+      {puede(usuario, 'sucursales:administrar') && (
+        <Link to="/cartera/cuentas-bancarias" className={claseBoton}>
+          <Landmark className="size-4" aria-hidden="true" /> Cuentas bancarias
+        </Link>
+      )}
+    </>
   )
 
   if (datos && datos.filas.length === 0 && !q && !filtro) {

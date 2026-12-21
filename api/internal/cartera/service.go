@@ -47,10 +47,12 @@ type Service struct {
 	pool  *pgxpool.Pool
 	q     *db.Queries
 	audit *auditoria.Registrador
+	// Normaliza teléfonos a E.164 (el de auth), para la importación.
+	telefono func(string) (string, error)
 }
 
-func NuevoService(pool *pgxpool.Pool, audit *auditoria.Registrador) *Service {
-	return &Service{pool: pool, q: db.New(pool), audit: audit}
+func NuevoService(pool *pgxpool.Pool, audit *auditoria.Registrador, telefono func(string) (string, error)) *Service {
+	return &Service{pool: pool, q: db.New(pool), audit: audit, telefono: telefono}
 }
 
 // cuentaDe: las escrituras son de la distribuidora (el superadmin solo consulta).

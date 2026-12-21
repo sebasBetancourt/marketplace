@@ -24,7 +24,7 @@ export async function Header() {
   }));
 
   return (
-    <header>
+    <header className="print:hidden">
       <div className="bg-tinta text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-sm">
           <nav className="hidden items-center gap-5 md:flex" aria-label="Atajos">

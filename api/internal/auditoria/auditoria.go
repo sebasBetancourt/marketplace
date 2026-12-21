@@ -65,6 +65,7 @@ const (
 	SaldoFavorAplicado   = "saldo_favor_aplicado"
 	SaldoFavorDevuelto   = "saldo_favor_devuelto"
 	CuentaBancaria       = "cuenta_bancaria_guardada"
+	CarteraImportada     = "cartera_importada"
 	ProveedorEditado     = "proveedor_editado"
 	SucursalCreada       = "sucursal_creada"
 	SucursalEditada      = "sucursal_editada"

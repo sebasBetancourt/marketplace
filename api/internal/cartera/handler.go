@@ -9,6 +9,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
 type Handler struct {
@@ -36,6 +37,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/cuentas/{id}/anular", h.anularCuenta)
 		r.Post("/saldo-favor/aplicar", h.aplicarFavor)
 		r.Post("/saldo-favor/devolver", h.devolverFavor)
+		r.Post("/importar", h.importar)
 	})
 }
 
@@ -267,4 +269,57 @@ func (h *Handler) editarCuentaBancaria(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// RoutesTienda se agrega a /ferreteria (después de las rutas de clientes, que
+// ya exigen la ferretería con sesión): su estado de cuenta con cada sucursal.
+func (h *Handler) RoutesTienda(r chi.Router) {
+	r.Get("/estado-cuenta", h.miEstadoCuenta)
+}
+
+func (h *Handler) miEstadoCuenta(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	if s.ClienteID == nil {
+		httpx.WriteError(w, http.StatusForbidden, "sin_permiso", "Ingresa con una cuenta de ferretería.")
+		return
+	}
+	res, err := h.svc.EstadoCuentaDeCliente(r.Context(), *s.ClienteID)
+	if err != nil {
+		h.error(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// importar: cartera inicial (multipart: csv y sucursal_id). Sin ?aplicar=true,
+// solo la vista previa. Con filas con error al aplicar: 422 con la vista.
+func (h *Handler) importar(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "Sube un archivo CSV")
+		return
+	}
+	f, _, err := r.FormFile("csv")
+	if err != nil {
+		httpx.WriteValidacion(w, "csv", "Sube un archivo CSV")
+		return
+	}
+	defer f.Close()
+	s, _ := auth.SesionDe(r.Context())
+	var sucursalID *int64
+	if v, err := strconv.ParseInt(r.FormValue("sucursal_id"), 10, 64); err == nil && v > 0 {
+		sucursalID = &v
+	}
+	res, err := h.svc.ImportarCartera(r.Context(), s, sucursalID, f, r.URL.Query().Get("aplicar") == "true", auth.MetaDe(r))
+	if err != nil {
+		if v, ok := validacion.Como(err); ok && len(res.Filas) > 0 {
+			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"error": map[string]any{"code": "validacion", "message": v.Mensaje, "campo": v.Campo},
+				"vista": res,
+			})
+			return
+		}
+		h.error(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
 }

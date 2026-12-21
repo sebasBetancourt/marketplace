@@ -76,6 +76,9 @@ export function CuentaHeader() {
           <Link role="menuitem" href="/mi-ferreteria" onClick={() => setAbierto(false)} className="block px-4 py-2 hover:bg-zinc-100">
             Mi ferretería
           </Link>
+          <Link role="menuitem" href="/estado-de-cuenta" onClick={() => setAbierto(false)} className="block px-4 py-2 hover:bg-zinc-100">
+            Estado de cuenta
+          </Link>
           <button
             role="menuitem"
             onClick={async () => {

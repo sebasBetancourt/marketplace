@@ -1652,6 +1652,21 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
+  /ferreteria/estado-cuenta:
+    get:
+      tags: [tienda]
+      summary: Estado de cuenta de la ferretería con cada sucursal (la ferretería con sesión)
+      description: Lo que debe y cuándo vence (o "por entregar"), sus pagos, saldo a favor y cupo, con cada sucursal donde tiene movimientos.
+      operationId: miEstadoCuenta
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EstadoCuentaCliente" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
   /ferreteria/fiscal:
     put:
       tags: [tienda]
@@ -1890,6 +1905,47 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /cartera/importar:
+    post:
+      tags: [cartera]
+      summary: Importar la cartera inicial (Siscontri) por CSV (permiso cartera:gestionar; solo la distribuidora)
+      description: |
+        Columnas: tipo (factura | saldo_a_favor), documento o telefono de la ferretería (debe ser cliente de la
+        sucursal), numero_factura, fecha y vence_en (AAAA-MM-DD o DD/MM/AAAA) y saldo. Una factura ya importada (mismo
+        número en la sucursal) o un saldo a favor inicial repetido se omiten. Si la sucursal tiene fecha de corte,
+        ninguna factura puede ser posterior. Sin aplicar=true no escribe nada; aplicar es todo o nada (con errores, 422
+        con la vista en `vista`).
+      operationId: importarCartera
+      parameters:
+        - { name: aplicar, in: query, schema: { type: boolean, default: false } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv: { type: string, format: binary, description: "Máximo 2 MB y 5.000 filas" }
+                sucursal_id: { type: integer, format: int64, description: "Sin ella, la principal" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VistaImportacionCartera" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422":
+          description: Error de validación; con filas con error al aplicar, trae `vista`
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Error" }
+                  - type: object
+                    properties:
+                      vista: { $ref: "#/components/schemas/VistaImportacionCartera" }
 
   /cuentas-bancarias:
     get:
@@ -3665,6 +3721,37 @@ components:
               medio: { type: [string, "null"] }
               cuenta: { type: [string, "null"] }
               registrado_en: { type: string, format: date-time }
+
+    VistaImportacionCartera:
+      type: object
+      required: [filas, resumen, aplicada]
+      properties:
+        aplicada: { type: boolean }
+        resumen:
+          type: object
+          required: [facturas, total_facturas, saldos_favor, total_favor, omitidas, errores]
+          properties:
+            facturas: { type: integer }
+            total_facturas: { type: integer, format: int64 }
+            saldos_favor: { type: integer }
+            total_favor: { type: integer, format: int64 }
+            omitidas: { type: integer }
+            errores: { type: integer }
+        filas:
+          type: array
+          items:
+            type: object
+            required: [fila, tipo, cliente, numero_factura, saldo, vence_en, accion, aviso, error]
+            properties:
+              fila: { type: integer }
+              tipo: { type: string }
+              cliente: { type: [string, "null"] }
+              numero_factura: { type: [string, "null"] }
+              saldo: { type: integer, format: int64 }
+              vence_en: { type: [string, "null"], description: "AAAA-MM-DD" }
+              accion: { type: string, enum: [crear, omitir, error] }
+              aviso: { type: [string, "null"] }
+              error: { type: [string, "null"] }
 
     CuentaBancaria:
       type: object

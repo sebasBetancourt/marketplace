@@ -130,6 +130,33 @@ func (q *Queries) ClienteEnSucursales(ctx context.Context, arg ClienteEnSucursal
 	return column_1, err
 }
 
+const clientePorNumeroDocumento = `-- name: ClientePorNumeroDocumento :one
+
+SELECT id FROM clientes WHERE nit = $1 ORDER BY (coalesce(tipo_documento, '31') = '31') DESC, id LIMIT 1
+`
+
+// ---------------------------------------------------------------------------
+// Cartera inicial (Siscontri)
+// ---------------------------------------------------------------------------
+// Por número de documento: primero el NIT (así se registraban), luego otros tipos.
+func (q *Queries) ClientePorNumeroDocumento(ctx context.Context, numero pgtype.Text) (int64, error) {
+	row := q.db.QueryRow(ctx, clientePorNumeroDocumento, numero)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const clientePorTelefonoCartera = `-- name: ClientePorTelefonoCartera :one
+SELECT id FROM clientes WHERE telefono = $1 ORDER BY id LIMIT 1
+`
+
+func (q *Queries) ClientePorTelefonoCartera(ctx context.Context, telefono string) (int64, error) {
+	row := q.db.QueryRow(ctx, clientePorTelefonoCartera, telefono)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const condicionDeVenta = `-- name: CondicionDeVenta :one
 
 SELECT coalesce(pc.forma_pago, 'contado')::text AS forma_pago, pc.plazo_dias, pc.cupo, su.plazo_credito_defecto
@@ -232,6 +259,42 @@ func (q *Queries) CrearCuentaPedido(ctx context.Context, arg CrearCuentaPedidoPa
 		arg.Descuento,
 		arg.Iva,
 		arg.Total,
+		arg.CreadoPor,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const crearCuentaSaldoInicial = `-- name: CrearCuentaSaldoInicial :one
+INSERT INTO cuentas_por_cobrar (proveedor_id, sucursal_id, cliente_id, origen, numero_externo, fecha, vence_en,
+                                subtotal, descuento, iva, total, creado_por)
+VALUES ($1, $2, $3, 'saldo_inicial', $4, $5, $6,
+        $7, 0, 0, $7, $8)
+RETURNING id
+`
+
+type CrearCuentaSaldoInicialParams struct {
+	ProveedorID   int64
+	SucursalID    int64
+	ClienteID     int64
+	NumeroExterno pgtype.Text
+	Fecha         pgtype.Date
+	VenceEn       pgtype.Date
+	Saldo         int64
+	CreadoPor     pgtype.Int8
+}
+
+// La factura pendiente de Siscontri entra con su saldo como total (no se reenvía a la DIAN).
+func (q *Queries) CrearCuentaSaldoInicial(ctx context.Context, arg CrearCuentaSaldoInicialParams) (int64, error) {
+	row := q.db.QueryRow(ctx, crearCuentaSaldoInicial,
+		arg.ProveedorID,
+		arg.SucursalID,
+		arg.ClienteID,
+		arg.NumeroExterno,
+		arg.Fecha,
+		arg.VenceEn,
+		arg.Saldo,
 		arg.CreadoPor,
 	)
 	var id int64
@@ -638,6 +701,52 @@ func (q *Queries) EditarCuentaBancaria(ctx context.Context, arg EditarCuentaBanc
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const existeFacturaExterna = `-- name: ExisteFacturaExterna :one
+SELECT EXISTS (SELECT 1 FROM cuentas_por_cobrar WHERE sucursal_id = $1 AND numero_externo = $2)::boolean
+`
+
+type ExisteFacturaExternaParams struct {
+	SucursalID    int64
+	NumeroExterno pgtype.Text
+}
+
+func (q *Queries) ExisteFacturaExterna(ctx context.Context, arg ExisteFacturaExternaParams) (bool, error) {
+	row := q.db.QueryRow(ctx, existeFacturaExterna, arg.SucursalID, arg.NumeroExterno)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const existeSaldoFavorInicial = `-- name: ExisteSaldoFavorInicial :one
+SELECT EXISTS (
+    SELECT 1 FROM movimientos_saldo_favor
+    WHERE sucursal_id = $1 AND cliente_id = $2 AND tipo = 'saldo_inicial'
+)::boolean
+`
+
+type ExisteSaldoFavorInicialParams struct {
+	SucursalID int64
+	ClienteID  int64
+}
+
+func (q *Queries) ExisteSaldoFavorInicial(ctx context.Context, arg ExisteSaldoFavorInicialParams) (bool, error) {
+	row := q.db.QueryRow(ctx, existeSaldoFavorInicial, arg.SucursalID, arg.ClienteID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const fechaCorteCartera = `-- name: FechaCorteCartera :one
+SELECT fecha_corte_cartera FROM sucursales WHERE id = $1
+`
+
+func (q *Queries) FechaCorteCartera(ctx context.Context, id int64) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, fechaCorteCartera, id)
+	var fecha_corte_cartera pgtype.Date
+	err := row.Scan(&fecha_corte_cartera)
+	return fecha_corte_cartera, err
 }
 
 const fechaEstadoSubpedido = `-- name: FechaEstadoSubpedido :one

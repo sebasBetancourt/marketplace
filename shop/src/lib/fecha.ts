@@ -9,3 +9,11 @@ export function formatoFechaHora(iso: string) {
 export function formatoFecha(iso: string) {
   return soloFecha.format(new Date(iso));
 }
+
+// Días sin hora (vencimientos, fechas de pago): la API los manda a medianoche
+// UTC; se muestran en UTC para que no se corran un día.
+const dia = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" });
+
+export function formatoDia(iso: string) {
+  return dia.format(new Date(iso));
+}

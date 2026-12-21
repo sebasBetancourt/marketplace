@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
-import { llamar } from '@/lib/api/errores'
+import { ErrorApi, llamar } from '@/lib/api/errores'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type ResumenCartera = components['schemas']['ResumenCartera']
@@ -134,5 +134,51 @@ export function useRegistrarEnCartera(subpedidoId: number) {
     mutationFn: (body: { forma_pago: 'contado' | 'credito'; plazo_dias?: number | null }) =>
       llamar(api.POST('/pedidos/{id}/cartera', { params: { path: { id: subpedidoId } }, body })),
     onSuccess: alGuardar,
+  })
+}
+
+export type VistaImportacionCartera = components['schemas']['VistaImportacionCartera']
+
+// Con filas con error al aplicar, la API devuelve la vista para mostrarlas.
+export class ErrorImportacionCartera extends ErrorApi {
+  readonly vista: VistaImportacionCartera | null
+  constructor(status: number, codigo: string, mensaje: string, campo: string | undefined, vista: VistaImportacionCartera | null) {
+    super(status, codigo, mensaje, campo)
+    this.vista = vista
+  }
+}
+
+export function useImportarCartera() {
+  const alGuardar = useAlGuardar()
+  return useMutation({
+    mutationFn: async (v: { csv: File; aplicar: boolean; sucursalId?: number }) => {
+      const body = new FormData()
+      body.append('csv', v.csv)
+      if (v.sucursalId) body.append('sucursal_id', String(v.sucursalId))
+      let res: Response
+      try {
+        res = await fetch(`/api/cartera/importar?aplicar=${v.aplicar ? 'true' : 'false'}`, {
+          method: 'POST',
+          body,
+          credentials: 'include',
+        })
+      } catch {
+        throw new ErrorApi(0, 'sin_conexion', 'No hay conexión con el servidor. Revisa tu internet.')
+      }
+      const cuerpo = await res.json().catch(() => null)
+      if (!res.ok) {
+        throw new ErrorImportacionCartera(
+          res.status,
+          cuerpo?.error?.code ?? 'error_desconocido',
+          cuerpo?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.',
+          cuerpo?.error?.campo,
+          cuerpo?.vista ?? null,
+        )
+      }
+      return cuerpo as VistaImportacionCartera
+    },
+    onSuccess: (_r, v) => {
+      if (v.aplicar) alGuardar()
+    },
   })
 }

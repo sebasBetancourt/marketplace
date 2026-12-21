@@ -1400,6 +1400,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ferreteria/estado-cuenta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado de cuenta de la ferretería con cada sucursal (la ferretería con sesión)
+         * @description Lo que debe y cuándo vence (o "por entregar"), sus pagos, saldo a favor y cupo, con cada sucursal donde tiene movimientos.
+         */
+        get: operations["miEstadoCuenta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ferreteria/fiscal": {
         parameters: {
             query?: never;
@@ -1625,6 +1645,30 @@ export interface paths {
         put?: never;
         /** Registrar una devolución de saldo a favor (permiso cartera:gestionar) */
         post: operations["devolverSaldoFavor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cartera/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importar la cartera inicial (Siscontri) por CSV (permiso cartera:gestionar; solo la distribuidora)
+         * @description Columnas: tipo (factura | saldo_a_favor), documento o telefono de la ferretería (debe ser cliente de la
+         *     sucursal), numero_factura, fecha y vence_en (AAAA-MM-DD o DD/MM/AAAA) y saldo. Una factura ya importada (mismo
+         *     número en la sucursal) o un saldo a favor inicial repetido se omiten. Si la sucursal tiene fecha de corte,
+         *     ninguna factura puede ser posterior. Sin aplicar=true no escribe nada; aplicar es todo o nada (con errores, 422
+         *     con la vista en `vista`).
+         */
+        post: operations["importarCartera"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3379,6 +3423,33 @@ export interface components {
                 cuenta: string | null;
                 /** Format: date-time */
                 registrado_en: string;
+            }[];
+        };
+        VistaImportacionCartera: {
+            aplicada: boolean;
+            resumen: {
+                facturas: number;
+                /** Format: int64 */
+                total_facturas: number;
+                saldos_favor: number;
+                /** Format: int64 */
+                total_favor: number;
+                omitidas: number;
+                errores: number;
+            };
+            filas: {
+                fila: number;
+                tipo: string;
+                cliente: string | null;
+                numero_factura: string | null;
+                /** Format: int64 */
+                saldo: number;
+                /** @description AAAA-MM-DD */
+                vence_en: string | null;
+                /** @enum {string} */
+                accion: "crear" | "omitir" | "error";
+                aviso: string | null;
+                error: string | null;
             }[];
         };
         CuentaBancaria: {
@@ -5957,6 +6028,28 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    miEstadoCuenta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoCuentaCliente"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     editarMiFiscal: {
         parameters: {
             query?: never;
@@ -6276,6 +6369,55 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    importarCartera: {
+        parameters: {
+            query?: {
+                aplicar?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Máximo 2 MB y 5.000 filas
+                     */
+                    csv: string;
+                    /**
+                     * Format: int64
+                     * @description Sin ella, la principal
+                     */
+                    sucursal_id?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaImportacionCartera"];
+                };
+            };
+            403: components["responses"]["Error"];
+            /** @description Error de validación; con filas con error al aplicar, trae `vista` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"] & {
+                        vista?: components["schemas"]["VistaImportacionCartera"];
+                    };
+                };
+            };
         };
     };
     listarCuentasBancarias: {

@@ -84,7 +84,7 @@ func run() error {
 	stockHandler := stock.NuevoHandler(stock.NuevoService(pool, audit), authHandler)
 	bonosHandler := bonos.NuevoHandler(bonos.NuevoService(pool, audit), authHandler)
 	sucursalesHandler := sucursales.NuevoHandler(sucursales.NuevoService(pool, authSvc, audit), authHandler)
-	carteraHandler := cartera.NuevoHandler(cartera.NuevoService(pool, audit), authHandler)
+	carteraHandler := cartera.NuevoHandler(cartera.NuevoService(pool, audit, authSvc.NormalizarTelefono), authHandler)
 
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
