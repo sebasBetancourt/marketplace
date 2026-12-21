@@ -120,8 +120,14 @@ Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
 
 ## 5. Orden de trabajo
 
-1. **Base de datos**: `00013` y sqlc.
-2. **Totales por línea** con pruebas.
+1. ✅ **Base de datos**: `00013_despacho.sql` y sqlc. Probada arriba, abajo y arriba: una guía vigente por subpedido
+   (se puede generar otra al anular), número único por sucursal, anulación completa (fecha, quién y motivo), un enlace
+   vigente por guía, `prefijo_guia` con el mismo CHECK que el de recibos y el tipo `guia_despacho` en los
+   consecutivos. El perfil de partida *Despachador* gana `despachos:ver` y `despachos:gestionar` solo si nadie lo
+   editó. En `sqlc.yaml`, los modelos se renombran a `GuiaDespacho` y `EnlaceGuia` (sqlc los singulariza en inglés).
+2. ✅ **Totales por línea**: `CalcularTotales` devuelve también `Lineas` (valor, descuento del reparto, base, IVA y
+   total), que no salen en las respuestas del pedido (`json:"-"`). Prueba nueva: las líneas suman exactamente los
+   totales y el bono se reparte como se espera. Siguen pasando las pruebas de totales (5) y confirmar (24).
 3. **API**: generar, ver, anular, despachos, prefijo, enlace externo, módulo *Despachos* y lo de la tienda. OpenAPI.
 4. **Panel**: botón y formulario, guía imprimible en dos copias y vista para el celular, compartir enlace, Despachos,
    prefijo en Sucursales.

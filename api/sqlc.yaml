@@ -20,3 +20,5 @@ sql:
           intentos_login: "IntentoLogin"
           movimientos_stock: "MovimientoStock"
           pedidos_proveedor: "PedidoProveedor"
+          enlaces_guium: "EnlaceGuia"
+          guias_despacho: "GuiaDespacho"

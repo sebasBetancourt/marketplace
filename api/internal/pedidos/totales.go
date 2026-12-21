@@ -25,6 +25,19 @@ type Totales struct {
 	// false si alguna línea no tiene precio todavía (a convenir): los totales
 	// cuentan solo las que tienen.
 	Completo bool `json:"completo"`
+	// Detalle por línea, en el mismo orden (la guía de despacho lo congela). Las
+	// líneas sin precio van en cero. No sale en las respuestas del pedido.
+	Lineas []TotalLinea `json:"-"`
+}
+
+// TotalLinea: el valor de una línea, el descuento que le tocó del reparto, la
+// base (valor − descuento), su IVA y su total (base + IVA).
+type TotalLinea struct {
+	Valor     int64 `json:"valor"`
+	Descuento int64 `json:"descuento"`
+	Base      int64 `json:"base"`
+	IVA       int64 `json:"iva"`
+	Total     int64 `json:"total"`
 }
 
 type LineaTotal struct {
@@ -46,11 +59,15 @@ func CalcularTotales(lineas []LineaTotal, bono int64) Totales {
 	}
 	t.Descuento = max(0, min(bono, t.Subtotal))
 	descuentos := repartir(valores, t.Descuento, t.Subtotal)
+	t.Lineas = make([]TotalLinea, len(lineas))
 	for i, l := range lineas {
 		if l.Precio == nil {
 			continue
 		}
-		t.IVA += ivaRedondeado(valores[i]-descuentos[i], l.IvaPct)
+		base := valores[i] - descuentos[i]
+		iva := ivaRedondeado(base, l.IvaPct)
+		t.Lineas[i] = TotalLinea{Valor: valores[i], Descuento: descuentos[i], Base: base, IVA: iva, Total: base + iva}
+		t.IVA += iva
 	}
 	t.Total = t.Subtotal - t.Descuento + t.IVA
 	return t

@@ -691,6 +691,34 @@ type DetallePedido struct {
 	BonoBp            pgtype.Int4
 }
 
+type EnlaceGuia struct {
+	ID        int64
+	GuiaID    int64
+	TokenHash []byte
+	VenceEn   pgtype.Timestamptz
+	AnuladoEn pgtype.Timestamptz
+	CreadoPor int64
+	CreadoEn  pgtype.Timestamptz
+}
+
+type GuiaDespacho struct {
+	ID                int64
+	ProveedorID       int64
+	SucursalID        int64
+	SubpedidoID       int64
+	Prefijo           string
+	Numero            int32
+	DespachadorNombre string
+	DespachadorCedula pgtype.Text
+	Datos             []byte
+	Notas             pgtype.Text
+	AnuladaEn         pgtype.Timestamptz
+	AnuladaPor        pgtype.Int8
+	MotivoAnulacion   pgtype.Text
+	CreadoPor         int64
+	CreadoEn          pgtype.Timestamptz
+}
+
 type IntentoLogin struct {
 	ID            int64
 	Identificador string
@@ -956,6 +984,7 @@ type Sucursale struct {
 	PlazoCreditoDefecto int32
 	PrefijoRecibo       string
 	FechaCorteCartera   pgtype.Date
+	PrefijoGuia         string
 }
 
 type Usuario struct {
