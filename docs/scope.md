@@ -81,6 +81,11 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   las cuentas que la tienen como cliente y el superadmin, con auditoría; condiciones por sucursal (contado o crédito,
   plazo, cupo) y bloqueo manual para pedidos nuevos; filtros "A crédito", "Bloqueados" y "Faltan datos";
   importación por CSV con vista previa e invitación a la tienda por WhatsApp (enlace de un solo uso).
+- ✅ Cartera, fase 3 ([`plan-fase3-cartera.md`](plan-fase3-cartera.md)): al confirmar un pedido se elige contado o
+  crédito (con el plazo y el cupo a la vista); a crédito nace la cuenta por cobrar, que vence desde la entrega.
+  Sección **Cartera** con edades y recaudo del mes; estado de cuenta por cliente; registrar pagos con reparto
+  sugerido, recibos de caja numerados por sucursal y recibo de pago final (imprimibles); saldo a favor; anulaciones
+  con motivo; cuentas bancarias; importación de la cartera inicial de Siscontri. Módulo de permisos *Cartera*.
 - ✅ Proveedores (superadmin): lista con estado, visibilidad y actividad; detalle para editar datos y visibilidad;
   suspender con motivo (sale de la tienda, no recibe pedidos nuevos, los abiertos siguen) y reactivar. La
   distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
@@ -111,6 +116,8 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   bloqueada a la ferretería, el carrito y el envío muestran el motivo y su WhatsApp, y no dejan enviarle pedidos.
 - ✅ "Mi ferretería": la ferretería ve y corrige sus datos de facturación, marca la ubicación de su local con el GPS
   del celular y ve qué proveedores la tienen bloqueada.
+- ✅ "Estado de cuenta": la ferretería ve lo que debe a cada proveedor, cuándo vence, sus pagos, su saldo a favor y su
+  cupo disponible.
 - ✅ "Mis pedidos": lista y detalle por distribuidora, con estado, historial, cancelación (antes de confirmar) y
   enlace a WhatsApp de la distribuidora. Nunca muestra el precio estándar de una distribuidora que oculta sus
   precios: solo el acordado.
@@ -135,7 +142,8 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   electrónica con Factus). ✅ Fase 1: sucursales (catálogo, stock, pedidos, clientes y bonos por sucursal; cada una
   es un vendedor en la tienda), perfiles de permisos y sucursales por usuario del equipo, y selector de sucursal en
   el panel. ✅ Fase 2: datos fiscales, condiciones de crédito y bloqueo por sucursal, importación de clientes e
-  invitaciones. Siguiente: fase 3 (cartera, recibos de caja y saldo a favor).
+  invitaciones. ✅ Fase 3: cartera, recibos de caja, saldo a favor y cartera inicial. Siguiente: fase 4 (guía de
+  despacho).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista

@@ -110,7 +110,8 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - Un proveedor tiene **sucursales** (ej.: Ferretería, Distribuidora de ferretería, Distribuidora de comida). Cada una divide catálogo, stock, pedidos, clientes, bonos y contabilidad, y en la tienda es un vendedor aparte. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
 - **Datos fiscales del cliente** (los que pide Factus): son de la ferretería y se comparten entre cuentas; los editan ella misma, cualquier cuenta que la tenga como cliente y el superadmin, con auditoría. Faltar datos **no bloquea pedidos**.
 - **Condiciones por sucursal**: contado o crédito, plazo (por defecto el de la sucursal, 30 días), cupo y **bloqueo manual** con motivo. Bloqueada, la ferretería no puede enviarle pedidos a esa sucursal y ve el motivo y su WhatsApp.
-- **Venta a crédito**: cartera, intereses de mora propuestos y aprobados a mano y saldo a favor (fase 3). Facturación electrónica con **Factus**. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
+- **Venta a crédito**: se decide contado o crédito **al confirmar** cada pedido (la condición del cliente es la sugerencia). A crédito nace una **cuenta por cobrar** del pedido (no de la factura: hay ventas que no se facturan electrónicamente) y el plazo corre **desde la entrega**. El contado no crea cuenta por cobrar. Superar el cupo avisa, no bloquea.
+- **Cartera**: recibos de caja numerados por sucursal (prefijo configurable, `RC` por defecto), saldo a favor, anulaciones con motivo, estado de cuenta (también en la tienda, con el cupo) e importación de la cartera inicial de Siscontri. Intereses de mora y pérdida de bonos por mora: fase 10. Facturación electrónica con **Factus**. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
 - Moneda: COP. País: Colombia.
 
 ### Pendiente de aclarar con el distribuidor
@@ -134,7 +135,8 @@ Resumen:
 - **Piloto (semana del 28 de dic. de 2026)**: un proveedor y 5 ferreterías. Panel, tienda, carrito, pedidos con negociación y avisos.
 - **Sin comisión** por ahora. Los bonos están completos (reglas, billetera, redención, insignias, vencimiento y reporte); ver `docs/bonos.md`.
 - **Sucursales y permisos por perfil**: hechos (fase 1 de `docs/contabilidad.md`; detalle en `docs/plan-fase1-sucursales.md`).
-- **Datos fiscales, condiciones, bloqueo, importación de clientes e invitaciones**: hechos (fase 2; detalle en `docs/plan-fase2-clientes.md`). Siguiente: fase 3 (cartera, recibos de caja y saldo a favor).
+- **Datos fiscales, condiciones, bloqueo, importación de clientes e invitaciones**: hechos (fase 2; detalle en `docs/plan-fase2-clientes.md`).
+- **Cartera, recibos de caja y saldo a favor**: hechos (fase 3; detalle en `docs/plan-fase3-cartera.md`). Siguiente: fase 4 (guía de despacho).
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
@@ -208,6 +210,9 @@ Principios:
 - El documento del cliente es único por **tipo y número** (`clientes_documento_key`); el DV lo calcula la API (`platform/documento`). El municipio es el código DANE de la tabla `municipios`.
 - Las condiciones comerciales (forma de pago, plazo, cupo y bloqueo) viven en `proveedor_clientes`, por sucursal.
 - Los tokens (sesiones e invitaciones) nunca se guardan en claro: solo su hash SHA-256.
+- El total de un pedido lo calcula **solo la API** (`pedidos.CalcularTotales`); los frontends muestran lo que devuelve. Se congela en la cuenta por cobrar al confirmar a crédito.
+- El **saldo** de una cuenta por cobrar y el saldo a favor **nunca se guardan**: se suman sus movimientos (`movimientos_cartera`, `movimientos_saldo_favor`), que son de **solo inserción** (un trigger rechaza `UPDATE` y `DELETE`). Las escrituras de cartera de un cliente en una sucursal se serializan con `pg_advisory_xact_lock`.
+- Las fechas de cartera (vencimiento, pago, corte) son **días** en hora de Colombia (`cartera.Hoy()`); los frontends las muestran en UTC para que no se corran un día.
 
 ---
 

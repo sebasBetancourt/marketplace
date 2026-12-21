@@ -114,9 +114,9 @@ Desde la fase 1 de sucursales (`docs/plan-fase1-sucursales.md`), el equipo de un
 el panel muestra como **"Equipo"**) puede tener un **perfil** y una lista de **sucursales**:
 
 - **Perfil** (`/perfiles`, solo el dueño): módulos con nivel *ver* o *gestionar* (Pedidos, Catálogo, Stock, Clientes,
-  Bonos). Gestionar incluye ver. Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva los de
-  siempre (gestiona pedidos, consulta stock y bonos). Toda cuenta nace con cuatro perfiles editables: Despachador,
-  Cartera, Cajero y Contador.
+  Bonos, Cartera). Gestionar incluye ver. Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva
+  los de siempre (gestiona pedidos, consulta stock y bonos; no Cartera). Toda cuenta nace con cuatro perfiles
+  editables: Despachador, Cartera, Cajero y Contador (Cartera y Cajero con el módulo Cartera completo).
 - **No asignables**: `usuarios:administrar`, `distribuidora:configurar` y `sucursales:administrar`. Son solo del dueño.
 - **Sucursales** (`PUT /usuarios/{id}/permisos`): las que puede ver. Vacío = todas, incluidas las que se creen después.
   Lo de otra sucursal responde **404**, igual que lo de otra cuenta.
@@ -166,9 +166,26 @@ ficha, los pedidos y la billetera de otra.
   edita la propia ferretería (`/ferreteria/fiscal` y `/ferreteria/ubicacion` en la tienda), cualquier cuenta que la
   tenga como cliente en una sucursal visible con `clientes:administrar` y el superadmin. Se audita el antes y el
   después (`cliente_fiscal_editado`); la ficha muestra la cuenta que hizo el último cambio, no la persona.
-- **Condiciones y bloqueo** (por sucursal): solo la cuenta, con `clientes:administrar` en esa sucursal. El superadmin
-  las ve pero no las cambia.
+- **Condiciones y bloqueo** (por sucursal): solo la cuenta, con `cartera:gestionar` en esa sucursal (desde la fase 3;
+  antes `clientes:administrar`). El superadmin las ve pero no las cambia (403).
 - **Importar clientes**: solo la cuenta, con `clientes:administrar`, a una de sus sucursales visibles; no crea cuentas.
+  Las condiciones de pago del archivo solo se fijan con `cartera:gestionar` (si no, la fila lleva un aviso).
+
+### Cartera
+
+Desde la fase 3 (`docs/plan-fase3-cartera.md`): `cartera:ver` y `cartera:gestionar`.
+
+| Quién | Ve | Gestiona |
+|---|---|---|
+| Dueño (`proveedor`) | Todo | Todo, más las cuentas bancarias (con `sucursales:administrar`) |
+| Equipo con perfil *Cartera* o *Cajero* | Sus sucursales | Registrar y anular pagos, saldo a favor, anular cuentas sin abonos, condiciones y bloqueo, registrar en cartera pedidos viejos, importar la cartera inicial |
+| Superadmin | Todas las cuentas | Nada (403) |
+| Ferretería (tienda) | Su estado de cuenta con cada sucursal, con su cupo (`/ferreteria/estado-cuenta`) | — |
+
+- Quien confirma pedidos (`pedidos:gestionar`) elige contado o crédito; el **cupo** en el detalle del pedido solo lo ve
+  quien tiene `cartera:ver`.
+- Las cuentas bancarias se ven con `cartera:ver`, pero el número completo solo con `sucursales:administrar` (los demás
+  ven `****1234`).
 
 ### Registro de proveedores
 
@@ -200,8 +217,9 @@ desde la aplicación. Se registra `login`, `login_fallido`, `login_bloqueado`, `
 `password_reseteado`, `usuario_creado`, `usuario_editado`, `usuario_rol_cambiado`, `usuario_activado`,
 `usuario_desactivado` y `cliente_registrado` (con `invitacion` en los datos si fue con enlace), con usuario,
 IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`, o las de clientes: `cliente_fiscal_editado`,
-`cliente_condiciones`, `cliente_bloqueado`, `cliente_desbloqueado`, `cliente_invitado` y `clientes_importados`) se
-agregan en
+`cliente_condiciones`, `cliente_bloqueado`, `cliente_desbloqueado`, `cliente_invitado` y `clientes_importados`; o las
+de cartera: `cuenta_creada` (con `supera_cupo` si pasó el cupo), `cuenta_anulada`, `recibo_creado`, `recibo_anulado`,
+`saldo_favor_aplicado`, `saldo_favor_devuelto`, `cuenta_bancaria_guardada` y `cartera_importada`) se agregan en
 [`auditoria.go`](../api/internal/auditoria/auditoria.go).
 
 ## Proveedores y productos

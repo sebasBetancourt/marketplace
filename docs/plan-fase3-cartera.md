@@ -1,7 +1,7 @@
 # Plan de implementación — Fase 3: cartera, recibos de caja y saldo a favor
 
-Fase 3 de [`contabilidad.md`](contabilidad.md) (secciones 6, 7 y 14). **Borrador del 17 de diciembre de 2026**, con
-las respuestas del desarrollador incorporadas (al final).
+Fase 3 de [`contabilidad.md`](contabilidad.md) (secciones 6, 7 y 14). **Implementada del 17 al 21 de diciembre de 2026**
+(pasos 1 a 9), con las respuestas del desarrollador incorporadas (al final).
 
 ## Punto de partida (confirmado)
 
@@ -249,9 +249,28 @@ Vista o consulta `saldo_cuenta = total + sum(movimientos)`. Todo con `proveedor_
    - Revisado en el navegador contra el entorno aislado: cartera, estado de cuenta, pago con reparto sugerido (el
      recibo coincidió), confirmar a crédito y Sucursales; en celular sin scroll horizontal (las tablas se desplazan
      dentro de su tarjeta).
-7. **Tienda**: estado de cuenta.
-8. **Cartera inicial**: importación.
-9. **Docs**: `contabilidad.md` (fase 3 ✅), `AGENTS.md`, `auth.md` (módulo Cartera) y `scope.md`.
+7. ✅ **Tienda**: estado de cuenta.
+   - `GET /ferreteria/estado-cuenta` (la ferretería de la sesión, mismo armado que el panel) en `cartera.RoutesTienda`,
+     montada junto a las rutas de *Mi ferretería*.
+   - Página `/estado-de-cuenta` (menú de la cuenta): por proveedor, lo que debe, lo vencido (con aviso para
+     comunicarse), saldo a favor y cupo disponible; compras abiertas con vencimiento ("al entregar empieza el plazo"
+     si está por entregar); pagos y compras pagadas plegados; imprimible (encabezado y pie no salen al imprimir).
+   - Las fechas de días (vencimiento, pago) se muestran en UTC (`formatoDia`): llegan a medianoche UTC y en hora de
+     Colombia saldrían un día antes.
+   - Pruebas: 5 de punta a punta (`e2e-fase3-tienda.sh`); revisada en el navegador, escritorio y 375 px.
+8. ✅ **Cartera inicial**: importación.
+   - `POST /cartera/importar?aplicar=` (multipart `csv` y `sucursal_id`, `cartera:gestionar`). Columnas: `tipo`
+     (`factura` o `saldo_a_favor`), `documento` (con o sin DV) o `telefono`, `numero_factura`, `fecha` y `vence_en`
+     (AAAA-MM-DD o DD/MM/AAAA) y `saldo` (acepta `$`, puntos y comas). Máximo 5.000 filas.
+   - La ferretería debe existir y ser cliente de la sucursal. Una factura ya importada (mismo número en la sucursal)
+     o un saldo a favor inicial repetido se omiten: el mismo archivo se puede volver a subir. Con fecha de corte,
+     ninguna factura puede ser posterior. Vista previa en una transacción que se deshace; aplicar es todo o nada
+     (con errores, 422 con la vista).
+   - Panel: `/cartera/importar` (botón *Importar* en Cartera) con plantilla de ejemplo y explicación de columnas.
+   - Pruebas: 23 de punta a punta (`e2e-fase3-importar.sh`); revisada en el navegador (vista previa con error,
+     aplicar y la factura vencida en Cartera).
+   - El mapeo de las columnas del archivo de Siscontri se agrega cuando llegue (corte en octubre de 2027).
+9. ✅ **Docs**: `contabilidad.md` (fase 3 ✅), `AGENTS.md`, `auth.md` (módulo Cartera) y `scope.md`.
 
 ## 7. Verificación
 

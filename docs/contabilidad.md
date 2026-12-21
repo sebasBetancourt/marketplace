@@ -38,7 +38,7 @@ exporta para el contador. Ver [Fuera de alcance](#fuera-de-alcance).
 | Aprobación del crédito | La distribuidora decide **en cada pedido** si va de contado o a crédito. |
 | Saldo a favor | Sí: un pago de más, un anticipo o una nota crédito sobre una factura pagada. |
 | Bono en la factura | **Descuento comercial antes del IVA**, como ya funciona en los pedidos. No cambia nada de lo construido. |
-| Billetera de bonos | **Una por sucursal** (hoy es una por proveedor). |
+| Billetera de bonos | **Una por sucursal**. |
 | Guía de despacho | Recibo con productos, cantidades, descuento, totales, datos del cliente, enlace a Google Maps y dos firmas. Después, foto de entrega para pasar a *entregado*. |
 | Facturación | Al **confirmar** el pedido. Se puede facturar **una parte** o **varios pedidos** del mismo cliente en una factura. |
 | Ventas de mostrador | Cada venta lleva un **mini recibo interno**. Por ahora no van a la DIAN. Sin lector de código de barras ni impresora térmica. |
@@ -191,11 +191,16 @@ mostrador) o conceptos libres. Una venta de mostrador también se puede converti
 - Cada **pedido confirmado a crédito** crea una **cuenta por cobrar** con valor, vencimiento y saldo (no depende de la
   factura: hay ventas que no se facturan electrónicamente; si se facturan, la cuenta se liga a la factura). Vence a
   partir de la **entrega**. El contado no crea cuenta por cobrar.
-- El **saldo nunca se escribe a mano**: factura + notas débito − notas crédito − abonos. Cada cambio queda en un
-  **historial de solo inserción**.
-- Estados: `al día`, `vencida`, `pagada`, `anulada`.
-- **Saldo a favor**: pagos de más, anticipos y notas crédito sobre facturas pagadas. Se aplica a la siguiente factura
-  o abono, o se devuelve con un egreso.
+- El total se **congela al confirmar** con la misma regla con que la API calcula el pedido (bono como descuento antes
+  del IVA, repartido por línea; IVA por línea, redondeado al peso).
+- El **saldo nunca se escribe a mano**: total − abonos − saldo a favor aplicado (+ notas débito − notas crédito, fase
+  7). Cada cambio queda en un **historial de solo inserción**; un error se corrige con una reversión.
+- Estados (se calculan con la fecha de Colombia, no se guardan): `por entregar` (confirmada, aún sin vencimiento),
+  `al día`, `vencida`, `pagada`, `anulada`. Por entregar ya cuenta en el cupo usado, pero no en las edades.
+- Una cuenta se **anula** con motivo solo si no tiene abonos (por ejemplo, se confirmó a crédito por error).
+- **Saldo a favor** (por cliente y sucursal): pagos de más, anticipos y saldos iniciales de Siscontri (y notas crédito
+  sobre facturas pagadas, fase 7). Se aplica a una cuenta o se registra su devolución (el egreso de caja llega en la
+  fase 5).
 
 ### Intereses de mora
 
@@ -214,10 +219,11 @@ mostrador) o conceptos libres. Una venta de mostrador también se puede converti
 
 ### Vistas
 
-- **Estado de cuenta por cliente**: facturas, abonos, notas, intereses, saldo y saldo a favor. Se descarga en PDF.
-- **Edades de cartera**: al día, 1–30, 31–60, 61–90 y más de 90 días vencidos.
-- **Cupo**: usado y disponible por cliente.
-- En la tienda, la ferretería ve su **estado de cuenta** con cada sucursal.
+- **Estado de cuenta por cliente**: cuentas, pagos, saldo, vencido, saldo a favor y cupo, por sucursal. Se imprime (o
+  se guarda como PDF) desde el navegador.
+- **Edades de cartera**: por entregar, al día, 1–30, 31–60, 61–90 y más de 90 días vencidos, con el recaudo del mes.
+- **Cupo**: usado (incluye lo por entregar) y disponible por cliente y sucursal.
+- En la tienda, la ferretería ve su **estado de cuenta** con cada sucursal, **con su cupo**.
 
 ## 7. Recibos de caja y recibo de pago final
 
@@ -227,14 +233,17 @@ mostrador) o conceptos libres. Una venta de mostrador también se puede converti
 2. Valor, fecha, **medio de pago** (efectivo o transferencia), **cuenta bancaria** de destino si es transferencia, y
    referencia.
 3. Se aplica a una o varias facturas. Por defecto, primero a la que vence antes. Lo que sobra queda como saldo a favor.
-4. Se genera un **recibo de caja** numerado por sucursal (`RC-0001`) en PDF, con saldo antes y después.
+4. Se genera un **recibo de caja** numerado por sucursal, sin huecos (`RC-0001`; el prefijo se configura por
+   sucursal), con el saldo de cada cuenta antes y después. Se imprime desde el navegador.
 
 **Recibo de pago final**: cuando una cuenta por cobrar llega a cero, se genera solo un recibo con la factura, **cada
 abono con su fecha, valor, medio y cuenta**, las notas e intereses aplicados y la leyenda de pagada.
 
 Reglas:
 
-- Un recibo **no se borra**: se **anula** con motivo y se revierte su efecto. Queda en la auditoría.
+- Un recibo **no se borra**: se **anula** con motivo y se revierte su efecto (los abonos vuelven y se quita el saldo a
+  favor que dejó; si ese saldo ya se usó, no se puede anular). Conserva su número. Queda en la auditoría.
+- Dos pagos del mismo cliente en la misma sucursal se registran uno detrás del otro: ningún saldo queda negativo.
 - El recaudo de contado se registra en **Caja** (sección 10), no en cartera.
 
 ## 8. Guía de despacho
@@ -320,11 +329,13 @@ Filtrables por **rango de fechas** y **sucursal** (o consolidado); exportables a
 - **Clientes** con datos fiscales y condiciones: importación por CSV a una sucursal, con vista previa (hecha en la
   fase 2, con plantilla propia; el mapeo de las columnas de Siscontri se agrega cuando haya un archivo exportado).
   Las ferreterías importadas entran a la tienda con un **enlace de invitación** de un solo uso.
-- **Cartera abierta**: cada factura pendiente de Siscontri entra como cuenta por cobrar de *saldo inicial*, con su
-  número original, fecha, vencimiento y saldo. No se reenvía a la DIAN.
-- **Saldos a favor** iniciales.
+- **Cartera abierta** (hecha en la fase 3, con plantilla propia): cada factura pendiente de Siscontri entra como cuenta
+  por cobrar de *saldo inicial*, con su número original, fecha, vencimiento y saldo. No se reenvía a la DIAN. La
+  misma factura no se importa dos veces.
+- **Saldos a favor** iniciales (en la misma importación).
 - **Productos y stock** por sucursal: ya existe la importación por CSV; se agrega la columna de sucursal.
-- Se define una **fecha de corte**: lo anterior queda en Siscontri, lo nuevo en S.T.A.R.
+- Se define una **fecha de corte** por sucursal (octubre de 2027): lo anterior queda en Siscontri, lo nuevo en
+  S.T.A.R. La importación rechaza facturas posteriores al corte.
 
 ## 15. Impacto en lo que ya existe
 
@@ -349,8 +360,8 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 2. ✅ **Datos fiscales y condiciones de crédito del cliente**, y migración de clientes (CSV con plantilla propia e
    invitaciones a la tienda). Hecha el 16 de diciembre de 2026; detalle en
    [`plan-fase2-clientes.md`](plan-fase2-clientes.md).
-3. **Cartera, recibos de caja y saldo a favor**, con la cartera inicial migrada. Plan en
-   [`plan-fase3-cartera.md`](plan-fase3-cartera.md).
+3. ✅ **Cartera, recibos de caja y saldo a favor**, con la importación de la cartera inicial (plantilla propia).
+   Hecha el 21 de diciembre de 2026; detalle en [`plan-fase3-cartera.md`](plan-fase3-cartera.md).
 4. **Guía de despacho** (impresa y virtual con Google Maps).
 5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
