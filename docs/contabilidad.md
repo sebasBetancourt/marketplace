@@ -362,7 +362,7 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
    [`plan-fase2-clientes.md`](plan-fase2-clientes.md).
 3. ✅ **Cartera, recibos de caja y saldo a favor**, con la importación de la cartera inicial (plantilla propia).
    Hecha el 21 de diciembre de 2026; detalle en [`plan-fase3-cartera.md`](plan-fase3-cartera.md).
-4. **Guía de despacho** (impresa y virtual con Google Maps).
+4. **Guía de despacho** (impresa y virtual con Google Maps). Plan en [`plan-fase4-despacho.md`](plan-fase4-despacho.md).
 5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
 7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
