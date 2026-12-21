@@ -257,7 +257,8 @@ Un documento por subpedido (o por factura parcial) que sirve de recibo de entreg
   hay, por la dirección).
 - **Tabla de productos**: producto, cantidad, precio unitario, descuento y total por línea.
 - **Totales**: subtotal, **total sin descuento**, el descuento por separado y el **total con descuento**.
-- **Dos firmas**: quien **despachó** y el **cliente** que recibe (nombre, cédula y firma).
+- **Dos firmas**: quien **despachó** y el **cliente** que recibe (nombre, cédula y firma). Del despachador solo van
+  nombre, cédula y firma. Se imprime en dos copias (cliente y distribuidora).
 
 **Versión virtual** para quien reparte: la misma guía en el celular, con el botón de Google Maps para navegar hasta
 la entrega. Es un enlace, no un mapa incrustado, así que la CSP no cambia.
@@ -385,6 +386,5 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 Detalles que no cambian el diseño y se resuelven en la fase correspondiente:
 
 - Si el bono perdido por mora **se recupera** cuando el cliente paga (propuesta: no).
-- Qué datos del despachador lleva la guía (nombre y cédula, o también vehículo y placa).
-- Formato de numeración de los documentos internos (`GD`, `VM`). El de recibos ya se decidió: prefijo configurable
-  por sucursal, `RC` por defecto.
+- Formato de numeración de las ventas de mostrador (`VM`). Recibos y guías ya se decidieron: prefijo configurable
+  por sucursal, `RC` y `GD` por defecto.

@@ -1,7 +1,7 @@
 # Plan de implementación — Fase 4: guía de despacho
 
-Fase 4 de [`contabilidad.md`](contabilidad.md) (sección 8). **Borrador del 21 de diciembre de 2026, para revisión** del
-desarrollador antes de escribir código.
+Fase 4 de [`contabilidad.md`](contabilidad.md) (sección 8). **Borrador del 21 de diciembre de 2026**, con las
+respuestas del desarrollador incorporadas (al final).
 
 ## Qué entrega esta fase
 
@@ -12,10 +12,13 @@ desarrollador antes de escribir código.
    - totales: subtotal (sin descuento), descuento aparte, IVA y total con descuento;
    - **dos firmas**: quien despacha y quien recibe (nombre, cédula y firma).
 2. **Versión para el celular** de quien reparte: la misma guía con un botón para abrir Google Maps y otro para
-   llamar o escribir al cliente.
-3. **Despachos**: la lista de lo que hay que entregar (pedidos confirmados sin entregar), con su guía y su mapa, para
+   llamar o escribir al cliente. Se abre de dos formas: en el **panel**, con un usuario que puede ver las guías, o con
+   un **enlace externo** sin cuenta (para un transportista), que la distribuidora manda por WhatsApp.
+3. La **ferretería** ve y descarga su guía en *Mis pedidos*.
+4. **Despachos**: la lista de lo que hay que entregar (pedidos confirmados sin entregar), con su guía y su mapa, para
    organizar la salida del día.
-4. **Imprimir** desde el navegador, como los recibos (D9 de la fase 3).
+5. **Imprimir** desde el navegador, como los recibos (D9 de la fase 3), en **dos copias**: original para el cliente y
+   copia para la distribuidora.
 
 **No entra**: la **foto de entrega** que pasa el pedido a *entregado* (fase 10), la guía por **factura parcial**
 (fase 6), el transporte con rutas optimizadas y el seguimiento en vivo.
@@ -35,21 +38,23 @@ desarrollador antes de escribir código.
 | # | Decisión | Por qué |
 |---|---|---|
 | D1 | **Una guía vigente por subpedido**, y solo si está **confirmado**. Si algo cambia, se **anula** con motivo y se genera otra (con número nuevo; la anulada conserva el suyo). | Simple para el piloto. La guía por factura parcial llega con la facturación (fase 6). |
-| D2 | Generar la guía **no cambia el estado** del pedido: queda registrado *despachado el …, por …* y el pedido sigue *confirmado* hasta que alguien lo marca *entregado* (como hoy). | Agregar un estado *despachado* toca la tienda, los avisos y la cartera. Si lo quieren, se agrega después. Por confirmar. |
+| D2 | Generar la guía **no cambia el estado** del pedido: queda registrado *despachado el …, por …* y el pedido sigue *confirmado* hasta que alguien lo marca *entregado* (como hoy). | Confirmado por el desarrollador. Un estado *despachado* tocaría la tienda, los avisos y la cartera. |
 | D3 | La guía es un **documento fijo**: al generarla se **congelan** los datos del cliente, la dirección, las líneas y los totales. Imprimirla otro día da lo mismo aunque la ficha cambie. | Es un comprobante firmado: no puede cambiar después. |
 | D4 | **Enlace de Google Maps**: con la ubicación del cliente, `…/maps/search/?api=1&query=lat,lng`; sin ella, la búsqueda de la dirección de entrega con el municipio y "Colombia". | Es un enlace, no un mapa incrustado: la CSP no cambia (como dice `contabilidad.md`). |
-| D5 | **Quien reparte** la ve en el **panel**, con su usuario (perfil *Despachador*), en una vista pensada para el celular. | Ya hay usuarios, perfiles y sucursales por usuario; no se expone la dirección ni el teléfono del cliente sin sesión. Por confirmar si necesitan un enlace para un transportista externo (ver preguntas). |
-| D6 | **Datos del despachador** en la guía: nombre (el usuario que la genera, editable) y, opcionales, cédula, vehículo y placa. | `contabilidad.md` lo dejó por confirmar; se proponen los cuatro, solo el nombre obligatorio. |
-| D7 | Numeración `GD-0001` por sucursal, **prefijo configurable** con `GD` por defecto (igual que los recibos). | Consistente con la fase 3. |
-| D8 | **Permisos**: generar y anular la guía con `pedidos:gestionar`; verla con `pedidos:ver`. Los datos de contacto del cliente en la guía siguen la regla de Ley 1581 del pedido: sin *Clientes (ver)*, no salen teléfono ni documento. | Despachar es parte de gestionar el pedido; no hace falta un módulo nuevo. |
-| D9 | La **ferretería** ve en *Mis pedidos* "Despachado el …" con el número de guía. No ve la guía completa en la tienda. | La recibe impresa al entregarle; en la tienda basta saber que salió. Por confirmar. |
+| D5 | **Quien reparte** la abre de dos formas: (a) en el **panel**, con un usuario del módulo *Despachos* (D8), en una vista para el celular; (b) con un **enlace externo** de un solo destino (token de 32 bytes, se guarda solo su hash, como las invitaciones), que la distribuidora genera y manda por WhatsApp. El enlace **deja de servir** al marcar el pedido *entregado*, al anular la guía o a los **7 días**; generar otro anula el anterior. | Respuesta del desarrollador: enlace para un transportista externo y, además, usuarios que vean las guías. |
+| D5b | La guía del **enlace externo** muestra lo necesario para entregar: cliente, dirección, teléfono, mapa, productos y cantidades, y el total a cobrar si es de contado. **Sin** el documento del cliente ni los precios por línea. Es una página pública de la **tienda** (`/guia/{token}`), sin índice en buscadores, con el límite de peticiones por IP. | Ley 1581: el transportista solo necesita lo de la entrega. La tienda ya sirve páginas públicas; el panel es solo con sesión. |
+| D6 | **Datos del despachador** en la guía: **nombre y cédula** (prellenados con el usuario que la genera, editables) y la **firma** en el papel. | Respuesta del desarrollador. |
+| D7 | Numeración `GD-0001` por sucursal, **prefijo configurable** con `GD` por defecto (igual que los recibos). | Respuesta del desarrollador. |
+| D8 | **Módulo de permisos *Despachos*** (`despachos:ver`, `despachos:gestionar`): *ver* abre la lista de despachos y las guías (sin ver el resto de pedidos); *gestionar* genera, anula y comparte guías. El dueño los tiene; el perfil de partida *Despachador* los recibe. Quien tiene `pedidos:gestionar` también genera guías desde el pedido. Los datos de contacto en la guía siguen la regla de Ley 1581 del pedido. | Respuesta del desarrollador: un usuario que pueda ver las guías. Así un repartidor no ve precios de otros pedidos ni la bandeja completa. |
+| D9 | La **ferretería ve y descarga su guía** en *Mis pedidos* ("Despachado el … · Guía GD-0012" con *Ver guía*), con sus precios; "descargar" es imprimir o guardar como PDF desde el navegador. | Respuesta del desarrollador. |
+| D10 | **Dos copias** al imprimir: "Original — cliente" y "Copia — distribuidora", en la misma hoja (media carta cada una) si caben; si no, una por página. | Respuesta del desarrollador. |
 
 ## 1. Base de datos (`00013_despacho.sql`)
 
 ```
 guias_despacho
   id, proveedor_id, sucursal_id, subpedido_id (pedidos_proveedor), prefijo, numero (UNIQUE por sucursal)
-  despachador_nombre, despachador_cedula NULL, vehiculo NULL, placa NULL
+  despachador_nombre, despachador_cedula
   datos jsonb  -- copia fija: cliente (razón social, documento, teléfono), dirección de entrega, municipio,
                --              enlace de Maps, líneas (producto, SKU, cantidad, precio, descuento, IVA, total) y totales
   notas NULL
@@ -57,6 +62,13 @@ guias_despacho
   creado_por, creado_en
   UNIQUE parcial: una guía vigente (no anulada) por subpedido
   FK compuesta (sucursal_id, proveedor_id) → sucursales
+
+enlaces_guia
+  id, guia_id, token_hash bytea UNIQUE, vence_en, anulado_en, creado_por, creado_en
+  UNIQUE parcial: un enlace vigente por guía
+
+perfiles_permiso: el CHECK admite 'despachos:ver' y 'despachos:gestionar'; el perfil de partida Despachador los
+recibe si nadie lo editó (como hizo 00012 con Cartera)
 
 consecutivos: el CHECK de tipo admite 'guia_despacho'
 sucursales: + prefijo_guia text NOT NULL DEFAULT 'GD' (1 a 6 letras o dígitos)
@@ -72,41 +84,48 @@ sucursales: + prefijo_guia text NOT NULL DEFAULT 'GD' (1 a 6 letras o dígitos)
 
 | Ruta | Permiso | Qué hace |
 |---|---|---|
-| `POST /pedidos/{id}/guia` | `pedidos:gestionar` | `{despachador_nombre, despachador_cedula, vehiculo, placa, notas}`. Solo confirmado y sin guía vigente. Congela los datos y numera (`GD-0001`). |
-| `GET /pedidos/{id}/guia` | `pedidos:ver` | La guía vigente (o 404). El detalle del subpedido gana `guia` (número, fecha, despachador) para el botón. |
-| `GET /guias/{id}` | `pedidos:ver` | Una guía (también anulada) para imprimir o ver en el celular. |
-| `POST /guias/{id}/anular` | `pedidos:gestionar` | Con motivo. Deja generar otra. |
-| `GET /despachos?sucursal=&estado=` | `pedidos:ver` | Confirmados sin entregar: cliente, municipio, total, enlace de Maps, guía (si hay) y antigüedad. Pestañas *Sin guía*, *Con guía*. |
-| Tienda: `GET /pedidos/mios/{id}` | — | Cada subpedido gana `despachado: {fecha, guia}` o `null`. |
+| `POST /pedidos/{id}/guia` | `despachos:gestionar` o `pedidos:gestionar` | `{despachador_nombre, despachador_cedula, notas}`. Solo confirmado y sin guía vigente. Congela los datos y numera (`GD-0001`). |
+| `GET /despachos?sucursal=&estado=` | `despachos:ver` | Confirmados sin entregar: cliente, municipio, total, enlace de Maps, guía (si hay) y antigüedad. Pestañas *Sin guía*, *Con guía*. |
+| `GET /guias/{id}` | `despachos:ver` o `pedidos:ver` | Una guía (también anulada) para imprimir o ver en el celular. El detalle del subpedido gana `guia` (número, fecha, despachador). |
+| `POST /guias/{id}/anular` | `despachos:gestionar` | Con motivo. Anula también su enlace externo. Deja generar otra. |
+| `POST /guias/{id}/enlace` | `despachos:gestionar` | Genera el enlace externo (el token se ve una vez; anula el anterior). El panel arma `{tienda}/guia/{token}` y lo manda por WhatsApp. |
+| `GET /guias/publica/{token}` | público | La guía para el transportista (D5b). 404 si venció, se anuló o el pedido ya se entregó. Límite por IP. |
+| Tienda: `GET /pedidos/mios/{id}` | ferretería | Cada subpedido gana `despachado: {fecha, guia_id, numero}` o `null`. |
+| Tienda: `GET /pedidos/mios/guias/{id}` | ferretería | Su guía, con precios (solo de sus pedidos). |
 | Sucursales | `sucursales:administrar` | `prefijo_guia` (opcional al editar). |
 
-Auditoría: `guia_creada`, `guia_anulada`.
+Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
 
 ## 4. Pantallas
 
 ### Panel
 
-- **Subpedido confirmado**: botón **Generar guía de despacho** (formulario corto con el despachador, prellenado con
-  el usuario). Con guía: "Despachado el … · GD-0001" con *Ver guía*, *Imprimir* y *Anular*. Sugerencia: "¿Registrar la
-  salida de inventario?" con el atajo que ya existe.
-- **Guía** (`/guias/:id`): imprimible en carta (sin menú), con las dos firmas al pie. En el celular: arriba, **Abrir en
-  Google Maps**, **Llamar** y **WhatsApp**; abajo, los productos y los totales; al final, *Marcar como entregado* (si
-  tiene el permiso).
-- **Despachos** (menú, con `pedidos:ver`): lista por sucursal de lo confirmado sin entregar, con municipio, dirección,
-  total, guía y botón de Maps. Filtros *Sin guía* y *Con guía*.
+- **Subpedido confirmado**: botón **Generar guía de despacho** (nombre y cédula del despachador, prellenados con el
+  usuario). Con guía: "Despachado el … · GD-0001" con *Ver guía*, *Imprimir*, *Compartir enlace* y *Anular*.
+  Sugerencia: "¿Registrar la salida de inventario?" con el atajo que ya existe.
+- **Guía** (`/guias/:id`): imprimible en dos copias (D10), con las dos firmas al pie. En el celular: arriba, **Abrir
+  en Google Maps**, **Llamar** y **WhatsApp**; abajo, los productos y los totales; al final, *Marcar como entregado*
+  (si tiene `pedidos:gestionar`).
+- **Compartir enlace**: genera el enlace externo y abre WhatsApp con el mensaje listo; se puede copiar. Muestra hasta
+  cuándo sirve.
+- **Despachos** (menú, con `despachos:ver`): lista por sucursal de lo confirmado sin entregar, con municipio, dirección,
+  total, guía y botón de Maps. Filtros *Sin guía* y *Con guía*. Es lo que ve un usuario que solo reparte.
 - **Sucursales**: prefijo de la guía, junto al de los recibos.
 
 ### Tienda
 
-- *Mis pedidos*: "Despachado el 22 de diciembre · Guía GD-0012" en el subpedido.
+- *Mis pedidos*: "Despachado el 22 de diciembre · Guía GD-0012" con **Ver guía** (imprimible o guardable como PDF).
+- **`/guia/{token}`** (pública, sin índice): la guía del transportista (D5b), pensada para el celular, con Maps,
+  llamar y WhatsApp. Si el enlace ya no sirve: "Este enlace ya no está disponible".
 
 ## 5. Orden de trabajo
 
 1. **Base de datos**: `00013` y sqlc.
 2. **Totales por línea** con pruebas.
-3. **API**: generar, ver, anular, despachos, prefijo y `despachado` en la tienda. OpenAPI.
-4. **Panel**: botón y formulario, guía imprimible y vista para el celular, Despachos, prefijo en Sucursales.
-5. **Tienda**: "Despachado" en *Mis pedidos*.
+3. **API**: generar, ver, anular, despachos, prefijo, enlace externo, módulo *Despachos* y lo de la tienda. OpenAPI.
+4. **Panel**: botón y formulario, guía imprimible en dos copias y vista para el celular, compartir enlace, Despachos,
+   prefijo en Sucursales.
+5. **Tienda**: "Despachado" y *Ver guía* en *Mis pedidos*; página pública `/guia/{token}`.
 6. **Docs**: `contabilidad.md` (fase 4 ✅ y lo que quede por confirmar), `AGENTS.md`, `auth.md` y `scope.md`.
 
 ## 6. Verificación
@@ -116,10 +135,13 @@ Auditoría: `guia_creada`, `guia_anulada`.
 2. **Copia fija**: cambiar la dirección o el teléfono del cliente después no cambia la guía.
 3. **Totales**: las líneas suman los totales del pedido; con bono, el descuento por línea coincide con el reparto.
 4. **Maps**: con ubicación usa las coordenadas; sin ella, la dirección con el municipio.
-5. **Permisos**: otra cuenta u otra sucursal → 404; sin *Clientes (ver)*, la guía sale sin teléfono ni documento;
-   la tienda solo ve "despachado".
-6. **Impresión** en carta y vista en el celular (375 px) en el navegador.
-7. Siguen pasando las pruebas de las fases anteriores (bonos, clientes, cartera).
+5. **Permisos**: otra cuenta u otra sucursal → 404; sin *Clientes (ver)*, la guía sale sin teléfono ni documento; un
+   usuario con solo *Despachos (ver)* ve la lista y las guías pero no la bandeja de pedidos; la ferretería solo ve
+   las guías de sus pedidos.
+6. **Enlace externo**: sirve sin sesión; no trae documento ni precios por línea; deja de servir al entregar, al
+   anular, al generar otro y a los 7 días; un token inventado da 404; cuenta en el límite por IP.
+7. **Impresión** en dos copias y vista en el celular (375 px) en el navegador, en el panel y en la tienda.
+8. Siguen pasando las pruebas de las fases anteriores (bonos, clientes, cartera).
 
 ## Riesgos
 
@@ -128,16 +150,16 @@ Auditoría: `guia_creada`, `guia_anulada`.
   en Despachos "sin ubicación" para completarla.
 - **Guía y entrega desfasadas**: como generar la guía no cambia el estado (D2), un pedido puede quedar "con guía" pero
   sin marcar como entregado; la cuenta por cobrar no empieza a vencer. Despachos muestra la antigüedad para detectarlo.
-- **Datos personales en papel**: la guía impresa lleva teléfono y documento del cliente; es el mismo dato que hoy
-  viaja en la factura física.
+- **Datos personales en papel y en el enlace**: la guía impresa lleva teléfono y documento del cliente (como hoy la
+  factura física). El enlace externo los expone a quien lo tenga: por eso no trae el documento ni los precios, vence y
+  se anula al entregar.
 
-## Preguntas para el desarrollador y Cristian
+## Respuestas del desarrollador (21 de diciembre de 2026)
 
-1. ¿Generar la guía **cambia el estado** a un nuevo *despachado* (que la ferretería vea "En camino"), o se queda en
-   *confirmado* hasta marcar *entregado* (D2, propuesta)?
-2. ¿Quién reparte entra al **panel con su usuario** (D5, propuesta), o necesitan un **enlace sin cuenta** para un
-   transportista externo (que venza al entregar)?
-3. ¿Qué datos del **despachador** lleva la guía: nombre y cédula, o también vehículo y placa (D6)?
-4. ¿Prefijo `GD` configurable por sucursal, como los recibos (D7)?
-5. ¿La ferretería debe poder **ver o descargar la guía** en la tienda, o basta con "Despachado el …" (D9)?
-6. ¿Imprimen **una copia o dos** (original para el cliente y copia firmada para la distribuidora) en la misma hoja?
+1. Generar la guía **no cambia el estado**: el pedido queda *confirmado* (D2).
+2. **Las dos cosas**: un **enlace externo** con la guía para el transportista y **usuarios que puedan ver las guías**
+   (D5, D5b, D8).
+3. Del despachador, **solo nombre, cédula y firma** (D6).
+4. Prefijo **configurable**, `GD` por defecto (D7).
+5. La ferretería **ve y descarga** su guía (D9).
+6. **Dos copias**: original para el cliente y copia para la distribuidora (D10).
