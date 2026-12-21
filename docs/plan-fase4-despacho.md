@@ -84,14 +84,14 @@ sucursales: + prefijo_guia text NOT NULL DEFAULT 'GD' (1 a 6 letras o dígitos)
 
 | Ruta | Permiso | Qué hace |
 |---|---|---|
-| `POST /pedidos/{id}/guia` | `despachos:gestionar` o `pedidos:gestionar` | `{despachador_nombre, despachador_cedula, notas}`. Solo confirmado y sin guía vigente. Congela los datos y numera (`GD-0001`). |
-| `GET /despachos?sucursal=&estado=` | `despachos:ver` | Confirmados sin entregar: cliente, municipio, total, enlace de Maps, guía (si hay) y antigüedad. Pestañas *Sin guía*, *Con guía*. |
+| `POST /despachos/{id}/guia` (id del subpedido) | `despachos:gestionar` o `pedidos:gestionar` | `{despachador_nombre, despachador_cedula, notas}`. Solo confirmado y sin guía vigente. Congela los datos y numera (`GD-0001`). |
+| `GET /despachos?sucursal=&guia=con\|sin` | `despachos:ver` | Confirmados sin entregar: cliente, municipio, total, enlace de Maps, guía (si hay) y antigüedad. Pestañas *Sin guía*, *Con guía*. |
 | `GET /guias/{id}` | `despachos:ver` o `pedidos:ver` | Una guía (también anulada) para imprimir o ver en el celular. El detalle del subpedido gana `guia` (número, fecha, despachador). |
-| `POST /guias/{id}/anular` | `despachos:gestionar` | Con motivo. Anula también su enlace externo. Deja generar otra. |
-| `POST /guias/{id}/enlace` | `despachos:gestionar` | Genera el enlace externo (el token se ve una vez; anula el anterior). El panel arma `{tienda}/guia/{token}` y lo manda por WhatsApp. |
+| `POST /guias/{id}/anular` | `despachos:gestionar` o `pedidos:gestionar` | Con motivo. Anula también su enlace externo. Deja generar otra. |
+| `POST /guias/{id}/enlace` | `despachos:gestionar` o `pedidos:gestionar` | Genera el enlace externo (el token se ve una vez; anula el anterior). El panel arma `{tienda}/guia/{token}` y lo manda por WhatsApp. |
 | `GET /guias/publica/{token}` | público | La guía para el transportista (D5b). 404 si venció, se anuló o el pedido ya se entregó. Límite por IP. |
 | Tienda: `GET /pedidos/mios/{id}` | ferretería | Cada subpedido gana `despachado: {fecha, guia_id, numero}` o `null`. |
-| Tienda: `GET /pedidos/mios/guias/{id}` | ferretería | Su guía, con precios (solo de sus pedidos). |
+| Tienda: `GET /ferreteria/guias/{id}` | ferretería | Su guía, con precios (solo de sus pedidos). |
 | Sucursales | `sucursales:administrar` | `prefijo_guia` (opcional al editar). |
 
 Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
@@ -128,7 +128,12 @@ Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
 2. ✅ **Totales por línea**: `CalcularTotales` devuelve también `Lineas` (valor, descuento del reparto, base, IVA y
    total), que no salen en las respuestas del pedido (`json:"-"`). Prueba nueva: las líneas suman exactamente los
    totales y el bono se reparte como se espera. Siguen pasando las pruebas de totales (5) y confirmar (24).
-3. **API**: generar, ver, anular, despachos, prefijo, enlace externo, módulo *Despachos* y lo de la tienda. OpenAPI.
+3. ✅ **API** (`internal/despachos`): generar, ver, anular, despachos, prefijo, enlace externo (7 días), módulo
+   *Despachos* y lo de la tienda, en OpenAPI y con los tipos regenerados. Cambios frente a lo planeado: generar va en
+   `POST /despachos/{id}/guia` y la guía de la ferretería en `GET /ferreteria/guias/{id}`; sin `clientes:ver` la guía
+   oculta el documento del cliente pero deja el teléfono (hace falta para entregar); el rol fijo `operador_pedidos`
+   también tiene los dos permisos de despachos. Pruebas: 41 de punta a punta, y siguen pasando bonos, fase 2,
+   confirmar, recibos, permisos y tienda.
 4. **Panel**: botón y formulario, guía imprimible en dos copias y vista para el celular, compartir enlace, Despachos,
    prefijo en Sucursales.
 5. **Tienda**: "Despachado" y *Ver guía* en *Mis pedidos*; página pública `/guia/{token}`.

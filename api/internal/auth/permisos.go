@@ -38,6 +38,9 @@ const (
 
 	PermCarteraVer       Permiso = "cartera:ver"       // cuentas por cobrar, estados de cuenta y recibos
 	PermCarteraGestionar Permiso = "cartera:gestionar" // registrar y anular pagos, saldo a favor (solo la distribuidora)
+
+	PermDespachosVer       Permiso = "despachos:ver"       // lista de despachos y guías
+	PermDespachosGestionar Permiso = "despachos:gestionar" // generar, anular y compartir guías
 )
 
 var permisosPorRol = map[db.RolUsuario][]Permiso{
@@ -45,16 +48,17 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosVer, PermProductosEditar, PermProductosBloquear, PermStockVer, PermBonosVer,
 		PermClientesVer, PermClientesAdministrar, PermProveedoresAdministrar, PermCategoriasAdministrar,
-		PermUsuariosAdministrar, PermAuditoriaVer, PermCarteraVer,
+		PermUsuariosAdministrar, PermAuditoriaVer, PermCarteraVer, PermDespachosVer,
 	},
 	db.RolUsuarioProveedor: {
 		PermPedidosVer, PermPedidosGestionar,
 		PermProductosVer, PermProductosEditar, PermStockAjustar, PermStockVer, PermBonosVer, PermBonosAdministrar,
 		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
 		PermDistribuidoraConfigurar, PermSucursalesAdministrar, PermCarteraVer, PermCarteraGestionar,
+		PermDespachosVer, PermDespachosGestionar,
 	},
 	db.RolUsuarioOperadorPedidos: {
-		PermPedidosVer, PermPedidosGestionar, PermStockVer, PermBonosVer,
+		PermPedidosVer, PermPedidosGestionar, PermStockVer, PermBonosVer, PermDespachosVer, PermDespachosGestionar,
 	},
 	db.RolUsuarioCliente: {
 		PermCarritoUsar, PermPedidosCrear,
@@ -63,7 +67,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 
 // Módulo de permisos que el dueño puede asignar a su equipo con un perfil.
 // "Gestionar" incluye "ver". Debe coincidir con el CHECK de perfiles_permiso
-// (migraciones 00009 y 00012); cada fase que agregue módulos amplía ambos.
+// (migraciones 00009, 00012 y 00013); cada fase que agregue módulos amplía ambos.
 type Modulo struct {
 	Clave     string  `json:"clave"`
 	Nombre    string  `json:"nombre"`
@@ -78,6 +82,7 @@ var Modulos = []Modulo{
 	{"clientes", "Clientes", PermClientesVer, PermClientesAdministrar},
 	{"bonos", "Bonos", PermBonosVer, PermBonosAdministrar},
 	{"cartera", "Cartera", PermCarteraVer, PermCarteraGestionar},
+	{"despachos", "Despachos", PermDespachosVer, PermDespachosGestionar},
 }
 
 // Asignable dice si un permiso puede ir en un perfil. Usuarios, configuración

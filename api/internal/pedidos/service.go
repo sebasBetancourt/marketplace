@@ -396,6 +396,8 @@ type SubpedidoCliente struct {
 	Bono BonoSubpedido `json:"bono"`
 	// Con los precios que la ferretería puede ver (los ocultos no cuentan).
 	Totales       Totales       `json:"totales"`
+	// La guía de despacho vigente (la ferretería la ve y la descarga); null = sin despachar.
+	Despachado *GuiaPedido `json:"despachado"`
 	MotivoEstado  *string       `json:"motivo_estado"`
 	ActualizadoEn time.Time     `json:"actualizado_en"`
 	PuedeCancelar bool          `json:"puede_cancelar"`
@@ -508,6 +510,17 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 	for _, e := range eventos {
 		i := pos[e.PedidoProveedorID]
 		res.Subpedidos[i].Eventos = append(res.Subpedidos[i].Eventos, eventoDe(e))
+	}
+	ids := make([]int64, len(subs))
+	for i, sp := range subs {
+		ids[i] = sp.ID
+	}
+	guias, err := s.q.GuiasDeSubpedidos(ctx, ids)
+	if err != nil {
+		return PedidoCliente{}, err
+	}
+	for _, g := range guias {
+		res.Subpedidos[pos[g.SubpedidoID]].Despachado = guiaPedido(g)
 	}
 	return res, nil
 }
@@ -740,6 +753,8 @@ type SubpedidoPanel struct {
 	FormaPago *string `json:"forma_pago"`
 	// La cuenta por cobrar (a crédito). null = contado, sin confirmar o sin registrar.
 	Cuenta *cartera.CuentaPedido `json:"cuenta"`
+	// La guía de despacho vigente; null = sin guía.
+	Guia *GuiaPedido `json:"guia"`
 	// Condición del cliente en la sucursal y su cupo: la sugerencia al confirmar.
 	Condicion cartera.Condicion `json:"condicion"`
 }
@@ -783,6 +798,13 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	// Sin permiso para gestionar (un perfil de solo lectura), el pedido se ve
 	// pero no ofrece acciones ni precios editables.
 	res.FormaPago = ptrTexto(p.FormaPago)
+	guias, err := s.q.GuiasDeSubpedidos(ctx, []int64{p.ID})
+	if err != nil {
+		return SubpedidoPanel{}, err
+	}
+	for _, g := range guias {
+		res.Guia = guiaPedido(g)
+	}
 	if res.Cuenta, err = cartera.CuentaDe(ctx, s.q, p.ID); err != nil {
 		return SubpedidoPanel{}, err
 	}
@@ -1143,4 +1165,18 @@ func revisarBloqueos(ctx context.Context, q *db.Queries, clienteID int64, filas 
 		return &BloqueadoError{Bloqueos: bloqueos}
 	}
 	return nil
+}
+
+// GuiaPedido: la guía de despacho vigente de un subpedido (docs/plan-fase4-despacho.md).
+type GuiaPedido struct {
+	ID          int64     `json:"id"`
+	Numero      string    `json:"numero"`
+	Despachador string    `json:"despachador_nombre"`
+	CreadoEn    time.Time `json:"creado_en"`
+}
+
+func guiaPedido(g db.GuiasDeSubpedidosRow) *GuiaPedido {
+	return &GuiaPedido{
+		ID: g.ID, Numero: fmt.Sprintf("%s-%04d", g.Prefijo, g.Numero), Despachador: g.DespachadorNombre, CreadoEn: g.CreadoEn.Time,
+	}
 }

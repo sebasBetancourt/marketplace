@@ -98,14 +98,14 @@ const crearPerfilesPartida = `-- name: CrearPerfilesPartida :exec
 INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
 SELECT $1, v.nombre, v.permisos
 FROM (VALUES
-    ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver']),
+    ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver', 'despachos:ver', 'despachos:gestionar']),
     ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver', 'cartera:ver', 'cartera:gestionar']),
     ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar']),
     ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver'])
 ) AS v (nombre, permisos)
 `
 
-// Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009 y 00012).
+// Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009, 00012 y 00013).
 func (q *Queries) CrearPerfilesPartida(ctx context.Context, proveedorID int64) error {
 	_, err := q.db.Exec(ctx, crearPerfilesPartida, proveedorID)
 	return err

@@ -32,8 +32,11 @@ var bogota = func() *time.Location {
 }()
 
 // Hoy: la fecha en Colombia (D4). Vencida, por entregar y edades dependen de ella.
-func Hoy() time.Time {
-	y, m, d := time.Now().In(bogota).Date()
+func Hoy() time.Time { return Dia(time.Now()) }
+
+// Dia: el día en Colombia de un instante, como fecha sin hora (medianoche UTC).
+func Dia(t time.Time) time.Time {
+	y, m, d := t.In(bogota).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 

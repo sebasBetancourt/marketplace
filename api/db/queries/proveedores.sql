@@ -16,12 +16,12 @@ SELECT p.id, p.nombre, p.slug, p.ciudad, p.direccion, p.whatsapp, p.email, p.vis
 FROM proveedores p WHERE p.id = @proveedor_id
 RETURNING id;
 
--- Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009 y 00012).
+-- Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009, 00012 y 00013).
 -- name: CrearPerfilesPartida :exec
 INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
 SELECT @proveedor_id, v.nombre, v.permisos
 FROM (VALUES
-    ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver']),
+    ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver', 'despachos:ver', 'despachos:gestionar']),
     ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver', 'cartera:ver', 'cartera:gestionar']),
     ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar']),
     ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver'])

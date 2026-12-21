@@ -1947,6 +1947,156 @@ paths:
                     properties:
                       vista: { $ref: "#/components/schemas/VistaImportacionCartera" }
 
+  /despachos:
+    get:
+      tags: [despachos]
+      summary: Lo confirmado sin entregar (permiso despachos:ver)
+      description: Para organizar la salida del día. Con o sin guía, total, enlace de Maps y días desde la confirmación.
+      operationId: listarDespachos
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: guia, in: query, schema: { type: string, enum: [con, sin] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Despacho" } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /despachos/{id}/guia:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [despachos]
+      summary: Generar la guía de despacho de un subpedido confirmado (despachos:gestionar o pedidos:gestionar)
+      description: |
+        Una guía vigente por subpedido (409 ya_tiene_guia). Congela el cliente, la dirección, el enlace de Maps, las
+        líneas y los totales, y numera por sucursal (GD-0001). No cambia el estado del pedido.
+      operationId: generarGuia
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [despachador_nombre]
+              properties:
+                despachador_nombre: { type: string, maxLength: 120 }
+                despachador_cedula: { type: string, description: "Solo dígitos (se quitan puntos y espacios), 5 a 15" }
+                notas: { type: string, maxLength: 300 }
+      responses:
+        "201":
+          description: Guía creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Guia" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /guias/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [despachos]
+      summary: Una guía (despachos:ver o pedidos:ver)
+      description: También anulada. Sin clientes:ver no trae el documento del cliente (el teléfono sí, para entregar).
+      operationId: obtenerGuia
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Guia" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /guias/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [despachos]
+      summary: Anular una guía con motivo (despachos:gestionar o pedidos:gestionar)
+      description: Anula también su enlace externo. Deja generar otra (con número nuevo). 409 guia_anulada.
+      operationId: anularGuia
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Motivo" }
+      responses:
+        "200":
+          description: La guía anulada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Guia" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /guias/{id}/enlace:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [despachos]
+      summary: Generar el enlace externo de la guía (despachos:gestionar o pedidos:gestionar)
+      description: |
+        Para un transportista sin cuenta. Anula el anterior. Sirve 7 días o hasta que el pedido se entregue o la guía se
+        anule. El token se ve una sola vez: el panel arma {tienda}/guia/{token}.
+      operationId: compartirGuia
+      responses:
+        "201":
+          description: Enlace creado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, vence_en]
+                properties:
+                  token: { type: string }
+                  vence_en: { type: string, format: date-time }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /guias/publica/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string, maxLength: 100 } }
+    get:
+      tags: [despachos]
+      summary: La guía del enlace externo (público, con límite por IP)
+      description: Lo necesario para entregar, sin documento del cliente ni precios por línea. 404 enlace_invalido.
+      operationId: guiaPublica
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuiaPublica" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /ferreteria/guias/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [tienda]
+      summary: Una guía de la ferretería con sesión (con precios)
+      operationId: miGuia
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Guia" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /cuentas-bancarias:
     get:
       tags: [cartera]
@@ -2792,8 +2942,13 @@ components:
       allOf:
         - { $ref: "#/components/schemas/SubpedidoResumen" }
         - type: object
-          required: [bono, totales, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
+          required: [bono, totales, despachado, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
           properties:
+            despachado:
+              description: La guía de despacho vigente (la ferretería la ve en /ferreteria/guias/{id}); null = sin despachar
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/GuiaPedido"
             bono: { $ref: "#/components/schemas/BonoSubpedido" }
             totales: { $ref: "#/components/schemas/TotalesSubpedido", description: "Con los precios que la ferretería puede ver" }
             motivo_estado: { type: [string, "null"] }
@@ -2873,7 +3028,7 @@ components:
 
     SubpedidoPanel:
       type: object
-      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion]
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion, guia]
       properties:
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -2917,6 +3072,11 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/CuentaPedido"
         condicion: { $ref: "#/components/schemas/CondicionVenta" }
+        guia:
+          description: La guía de despacho vigente; null = sin guía
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/GuiaPedido"
 
     CuentaPedido:
       type: object
@@ -3753,6 +3913,142 @@ components:
               aviso: { type: [string, "null"] }
               error: { type: [string, "null"] }
 
+    GuiaPedido:
+      type: object
+      required: [id, numero, despachador_nombre, creado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        numero: { type: string, example: GD-0001 }
+        despachador_nombre: { type: string }
+        creado_en: { type: string, format: date-time }
+
+    LineaGuia:
+      type: object
+      required: [sku, nombre, unidad, cantidad, precio, valor, descuento, iva_pct, iva, total]
+      properties:
+        sku: { type: string }
+        nombre: { type: string }
+        unidad: { type: string }
+        cantidad: { type: integer }
+        precio: { type: integer, format: int64, description: "Unitario sin IVA" }
+        valor: { type: integer, format: int64 }
+        descuento: { type: integer, format: int64, description: "La parte del bono que le tocó" }
+        iva_pct: { type: integer }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+
+    Guia:
+      type: object
+      required: [id, numero, subpedido_id, pedido_id, sucursal_id, estado_pedido, despachador_nombre, despachador_cedula, notas, creado_en, creado_por, anulada, motivo_anulacion, datos]
+      properties:
+        id: { type: integer, format: int64 }
+        numero: { type: string, example: GD-0001 }
+        subpedido_id: { type: integer, format: int64 }
+        pedido_id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        estado_pedido: { $ref: "#/components/schemas/EstadoPedido" }
+        despachador_nombre: { type: string }
+        despachador_cedula: { type: [string, "null"] }
+        notas: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        creado_por: { type: string }
+        anulada: { type: boolean }
+        motivo_anulacion: { type: [string, "null"] }
+        datos:
+          type: object
+          description: Copia fija al generarla
+          required: [sucursal, sucursal_whatsapp, pedido_id, pedido_en, forma_pago, cliente, entrega, lineas, totales]
+          properties:
+            sucursal: { type: string }
+            sucursal_whatsapp: { type: [string, "null"] }
+            pedido_id: { type: integer, format: int64 }
+            pedido_en: { type: string, format: date-time }
+            forma_pago: { type: [string, "null"], enum: [contado, credito, null] }
+            cliente:
+              type: object
+              required: [razon_social, documento, telefono]
+              properties:
+                razon_social: { type: string }
+                documento: { type: [string, "null"], description: "null sin clientes:ver" }
+                telefono: { type: string }
+            entrega: { $ref: "#/components/schemas/EntregaGuia" }
+            lineas: { type: array, items: { $ref: "#/components/schemas/LineaGuia" } }
+            totales:
+              type: object
+              required: [subtotal, descuento, iva, total]
+              properties:
+                subtotal: { type: integer, format: int64, description: "Sin descuento ni IVA" }
+                descuento: { type: integer, format: int64 }
+                iva: { type: integer, format: int64 }
+                total: { type: integer, format: int64, description: "Con descuento e IVA" }
+
+    EntregaGuia:
+      type: object
+      required: [direccion, municipio, enlace_maps, con_ubicacion]
+      properties:
+        direccion: { type: string }
+        municipio: { type: [string, "null"] }
+        enlace_maps: { type: string }
+        con_ubicacion: { type: boolean, description: "false = el enlace busca la dirección" }
+
+    GuiaPublica:
+      type: object
+      required: [numero, pedido_id, sucursal, sucursal_whatsapp, despachador_nombre, notas, creado_en, cliente, entrega, productos, cobrar_al_entregar]
+      properties:
+        numero: { type: string }
+        pedido_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        sucursal_whatsapp: { type: [string, "null"] }
+        despachador_nombre: { type: string }
+        notas: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        cliente:
+          type: object
+          required: [razon_social, telefono]
+          properties:
+            razon_social: { type: string }
+            telefono: { type: string }
+        entrega: { $ref: "#/components/schemas/EntregaGuia" }
+        productos:
+          type: array
+          items:
+            type: object
+            required: [sku, nombre, unidad, cantidad]
+            properties:
+              sku: { type: string }
+              nombre: { type: string }
+              unidad: { type: string }
+              cantidad: { type: integer }
+        cobrar_al_entregar: { type: [integer, "null"], format: int64, description: "Solo de contado: el total con IVA" }
+
+    Despacho:
+      type: object
+      required: [subpedido_id, pedido_id, sucursal, cliente_id, cliente, telefono, direccion, municipio, enlace_maps, con_ubicacion, forma_pago, total, confirmado_en, dias, guia]
+      properties:
+        subpedido_id: { type: integer, format: int64 }
+        pedido_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        cliente_id: { type: integer, format: int64 }
+        cliente: { type: string }
+        telefono: { type: string }
+        direccion: { type: string }
+        municipio: { type: [string, "null"] }
+        enlace_maps: { type: string }
+        con_ubicacion: { type: boolean }
+        forma_pago: { type: [string, "null"], enum: [contado, credito, null] }
+        total: { type: integer, format: int64 }
+        confirmado_en: { type: [string, "null"], format: date-time }
+        dias: { type: integer, description: "Desde la confirmación" }
+        guia:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, numero, creado_en]
+              properties:
+                id: { type: integer, format: int64 }
+                numero: { type: string }
+                creado_en: { type: string, format: date-time }
+
     CuentaBancaria:
       type: object
       required: [id, sucursal_id, sucursal, banco, tipo, numero, titular, activa]
@@ -3779,7 +4075,7 @@ components:
 
     Sucursal:
       type: object
-      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, prefijo_recibo, fecha_corte_cartera, creado_en, actualizado_en]
+      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, prefijo_recibo, prefijo_guia, fecha_corte_cartera, creado_en, actualizado_en]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -3797,6 +4093,7 @@ components:
         slug_editable: { type: boolean }
         plazo_credito_defecto: { type: integer, description: "Días que se proponen al pasar un cliente a crédito" }
         prefijo_recibo: { type: string, example: RC, description: "Recibos de caja: RC-0001" }
+        prefijo_guia: { type: string, example: GD, description: "Guías de despacho: GD-0001" }
         fecha_corte_cartera: { type: [string, "null"], format: date-time, description: "Hasta esta fecha la cartera vive en Siscontri" }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
@@ -3814,6 +4111,7 @@ components:
         visibilidad_precios: { $ref: "#/components/schemas/VisibilidadPrecios" }
         plazo_credito_defecto: { type: [integer, "null"], minimum: 1, maximum: 365, description: "Sin él: 30 al crear, el que tenía al editar" }
         prefijo_recibo: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es RC). 1 a 6 letras o dígitos; sin él, se conserva" }
+        prefijo_guia: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es GD). 1 a 6 letras o dígitos; sin él, se conserva" }
         fecha_corte_cartera: { type: [string, "null"], description: "AAAA-MM-DD; vacía la quita; sin ella, se conserva" }
 
     Modulo:

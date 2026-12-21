@@ -63,6 +63,8 @@ type Sucursal struct {
 	PlazoCreditoDefecto int32 `json:"plazo_credito_defecto"`
 	// Recibos de caja: RC-0001 (docs/plan-fase3-cartera.md, D8).
 	PrefijoRecibo string `json:"prefijo_recibo"`
+	// Guías de despacho: GD-0001 (docs/plan-fase4-despacho.md, D7).
+	PrefijoGuia string `json:"prefijo_guia"`
 	// Hasta esta fecha la cartera vive en Siscontri.
 	FechaCorteCartera *time.Time `json:"fecha_corte_cartera"`
 	CreadoEn          time.Time  `json:"creado_en"`
@@ -82,6 +84,7 @@ type Datos struct {
 	// Opcionales al editar (sin ellos, se conserva lo que tenía). Prefijo: 1 a 6
 	// mayúsculas o dígitos. Fecha de corte: AAAA-MM-DD; vacía la quita.
 	PrefijoRecibo     *string `json:"prefijo_recibo"`
+	PrefijoGuia       *string `json:"prefijo_guia"`
 	FechaCorteCartera *string `json:"fecha_corte_cartera"`
 }
 
@@ -123,6 +126,7 @@ func desde(f db.ObtenerSucursalRow) Sucursal {
 		SlugEditable:        f.Pedidos == 0 && !f.EsPrincipal,
 		PlazoCreditoDefecto: f.PlazoCreditoDefecto,
 		PrefijoRecibo:       f.PrefijoRecibo,
+		PrefijoGuia:         f.PrefijoGuia,
 		FechaCorteCartera:   ptrFecha(f.FechaCorteCartera),
 		CreadoEn:            f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
 	}
@@ -211,12 +215,18 @@ func (s *Service) validar(in *Datos) error {
 	if in.PlazoCreditoDefecto != nil && (*in.PlazoCreditoDefecto < 1 || *in.PlazoCreditoDefecto > 365) {
 		return validacion.Nuevo("plazo_credito_defecto", "El plazo debe estar entre 1 y 365 días")
 	}
-	if in.PrefijoRecibo != nil {
-		p := strings.ToUpper(strings.TrimSpace(*in.PrefijoRecibo))
-		if !prefijoValido.MatchString(p) {
-			return validacion.Nuevo("prefijo_recibo", "Usa de 1 a 6 letras o números, sin espacios (ej.: RC)")
+	for _, c := range []struct {
+		campo, ejemplo string
+		valor          **string
+	}{{"prefijo_recibo", "RC", &in.PrefijoRecibo}, {"prefijo_guia", "GD", &in.PrefijoGuia}} {
+		if *c.valor == nil {
+			continue
 		}
-		in.PrefijoRecibo = &p
+		p := strings.ToUpper(strings.TrimSpace(**c.valor))
+		if !prefijoValido.MatchString(p) {
+			return validacion.Nuevof(c.campo, "Usa de 1 a 6 letras o números, sin espacios (ej.: %s)", c.ejemplo)
+		}
+		*c.valor = &p
 	}
 	if in.FechaCorteCartera != nil && *in.FechaCorteCartera != "" {
 		if _, err := time.Parse(time.DateOnly, *in.FechaCorteCartera); err != nil {
@@ -332,6 +342,10 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 	if in.PrefijoRecibo != nil {
 		prefijo = *in.PrefijoRecibo
 	}
+	prefijoGuia := antes.PrefijoGuia
+	if in.PrefijoGuia != nil {
+		prefijoGuia = *in.PrefijoGuia
+	}
 	corte := pgtype.Date{}
 	if antes.FechaCorteCartera != nil {
 		corte = pgtype.Date{Time: *antes.FechaCorteCartera, Valid: true}
@@ -346,7 +360,7 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		n, err := q.ActualizarSucursal(ctx, db.ActualizarSucursalParams{
 			ID: id, ProveedorID: prov, Nombre: in.Nombre, Slug: sl, Ciudad: in.Ciudad, Direccion: texto(in.Direccion),
 			Whatsapp: texto(in.WhatsApp), Email: texto(in.Email), VisibilidadPrecios: in.VisibilidadPrecios,
-			PlazoCreditoDefecto: plazo, PrefijoRecibo: prefijo, FechaCorteCartera: corte,
+			PlazoCreditoDefecto: plazo, PrefijoRecibo: prefijo, PrefijoGuia: prefijoGuia, FechaCorteCartera: corte,
 		})
 		if err != nil {
 			return auth.ErrorDeGuardado(err)
@@ -368,6 +382,9 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		}
 		if antes.PrefijoRecibo != prefijo {
 			cambios["prefijo_recibo"] = map[string]any{"antes": antes.PrefijoRecibo, "ahora": prefijo}
+		}
+		if antes.PrefijoGuia != prefijoGuia {
+			cambios["prefijo_guia"] = map[string]any{"antes": antes.PrefijoGuia, "ahora": prefijoGuia}
 		}
 		if antes.PlazoCreditoDefecto != plazo {
 			cambios["plazo_credito_defecto"] = map[string]any{"antes": antes.PlazoCreditoDefecto, "ahora": plazo}

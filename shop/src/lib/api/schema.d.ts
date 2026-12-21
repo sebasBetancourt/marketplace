@@ -1675,6 +1675,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/despachos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lo confirmado sin entregar (permiso despachos:ver)
+         * @description Para organizar la salida del día. Con o sin guía, total, enlace de Maps y días desde la confirmación.
+         */
+        get: operations["listarDespachos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/despachos/{id}/guia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generar la guía de despacho de un subpedido confirmado (despachos:gestionar o pedidos:gestionar)
+         * @description Una guía vigente por subpedido (409 ya_tiene_guia). Congela el cliente, la dirección, el enlace de Maps, las
+         *     líneas y los totales, y numera por sucursal (GD-0001). No cambia el estado del pedido.
+         */
+        post: operations["generarGuia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Una guía (despachos:ver o pedidos:ver)
+         * @description También anulada. Sin clientes:ver no trae el documento del cliente (el teléfono sí, para entregar).
+         */
+        get: operations["obtenerGuia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guias/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular una guía con motivo (despachos:gestionar o pedidos:gestionar)
+         * @description Anula también su enlace externo. Deja generar otra (con número nuevo). 409 guia_anulada.
+         */
+        post: operations["anularGuia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guias/{id}/enlace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generar el enlace externo de la guía (despachos:gestionar o pedidos:gestionar)
+         * @description Para un transportista sin cuenta. Anula el anterior. Sirve 7 días o hasta que el pedido se entregue o la guía se
+         *     anule. El token se ve una sola vez: el panel arma {tienda}/guia/{token}.
+         */
+        post: operations["compartirGuia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guias/publica/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * La guía del enlace externo (público, con límite por IP)
+         * @description Lo necesario para entregar, sin documento del cliente ni precios por línea. 404 enlace_invalido.
+         */
+        get: operations["guiaPublica"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ferreteria/guias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Una guía de la ferretería con sesión (con precios) */
+        get: operations["miGuia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cuentas-bancarias": {
         parameters: {
             query?: never;
@@ -2348,6 +2499,8 @@ export interface components {
             bono_bp: number | null;
         };
         SubpedidoCliente: components["schemas"]["SubpedidoResumen"] & {
+            /** @description La guía de despacho vigente (la ferretería la ve en /ferreteria/guias/{id}); null = sin despachar */
+            despachado: null | components["schemas"]["GuiaPedido"];
             bono: components["schemas"]["BonoSubpedido"];
             /** @description Con los precios que la ferretería puede ver */
             totales: components["schemas"]["TotalesSubpedido"];
@@ -2470,6 +2623,8 @@ export interface components {
             /** @description La cuenta por cobrar (a crédito); null si es de contado, no está confirmado o no se registró */
             cuenta: null | components["schemas"]["CuentaPedido"];
             condicion: components["schemas"]["CondicionVenta"];
+            /** @description La guía de despacho vigente; null = sin guía */
+            guia: null | components["schemas"]["GuiaPedido"];
         };
         CuentaPedido: {
             /** Format: int64 */
@@ -3452,6 +3607,158 @@ export interface components {
                 error: string | null;
             }[];
         };
+        GuiaPedido: {
+            /** Format: int64 */
+            id: number;
+            /** @example GD-0001 */
+            numero: string;
+            despachador_nombre: string;
+            /** Format: date-time */
+            creado_en: string;
+        };
+        LineaGuia: {
+            sku: string;
+            nombre: string;
+            unidad: string;
+            cantidad: number;
+            /**
+             * Format: int64
+             * @description Unitario sin IVA
+             */
+            precio: number;
+            /** Format: int64 */
+            valor: number;
+            /**
+             * Format: int64
+             * @description La parte del bono que le tocó
+             */
+            descuento: number;
+            iva_pct: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+        };
+        Guia: {
+            /** Format: int64 */
+            id: number;
+            /** @example GD-0001 */
+            numero: string;
+            /** Format: int64 */
+            subpedido_id: number;
+            /** Format: int64 */
+            pedido_id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            estado_pedido: components["schemas"]["EstadoPedido"];
+            despachador_nombre: string;
+            despachador_cedula: string | null;
+            notas: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            creado_por: string;
+            anulada: boolean;
+            motivo_anulacion: string | null;
+            /** @description Copia fija al generarla */
+            datos: {
+                sucursal: string;
+                sucursal_whatsapp: string | null;
+                /** Format: int64 */
+                pedido_id: number;
+                /** Format: date-time */
+                pedido_en: string;
+                /** @enum {string|null} */
+                forma_pago: "contado" | "credito" | null;
+                cliente: {
+                    razon_social: string;
+                    /** @description null sin clientes:ver */
+                    documento: string | null;
+                    telefono: string;
+                };
+                entrega: components["schemas"]["EntregaGuia"];
+                lineas: components["schemas"]["LineaGuia"][];
+                totales: {
+                    /**
+                     * Format: int64
+                     * @description Sin descuento ni IVA
+                     */
+                    subtotal: number;
+                    /** Format: int64 */
+                    descuento: number;
+                    /** Format: int64 */
+                    iva: number;
+                    /**
+                     * Format: int64
+                     * @description Con descuento e IVA
+                     */
+                    total: number;
+                };
+            };
+        };
+        EntregaGuia: {
+            direccion: string;
+            municipio: string | null;
+            enlace_maps: string;
+            /** @description false = el enlace busca la dirección */
+            con_ubicacion: boolean;
+        };
+        GuiaPublica: {
+            numero: string;
+            /** Format: int64 */
+            pedido_id: number;
+            sucursal: string;
+            sucursal_whatsapp: string | null;
+            despachador_nombre: string;
+            notas: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            cliente: {
+                razon_social: string;
+                telefono: string;
+            };
+            entrega: components["schemas"]["EntregaGuia"];
+            productos: {
+                sku: string;
+                nombre: string;
+                unidad: string;
+                cantidad: number;
+            }[];
+            /**
+             * Format: int64
+             * @description Solo de contado: el total con IVA
+             */
+            cobrar_al_entregar: number | null;
+        };
+        Despacho: {
+            /** Format: int64 */
+            subpedido_id: number;
+            /** Format: int64 */
+            pedido_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            cliente_id: number;
+            cliente: string;
+            telefono: string;
+            direccion: string;
+            municipio: string | null;
+            enlace_maps: string;
+            con_ubicacion: boolean;
+            /** @enum {string|null} */
+            forma_pago: "contado" | "credito" | null;
+            /** Format: int64 */
+            total: number;
+            /** Format: date-time */
+            confirmado_en: string | null;
+            /** @description Desde la confirmación */
+            dias: number;
+            guia: null | {
+                /** Format: int64 */
+                id: number;
+                numero: string;
+                /** Format: date-time */
+                creado_en: string;
+            };
+        };
         CuentaBancaria: {
             /** Format: int64 */
             id: number;
@@ -3508,6 +3815,11 @@ export interface components {
              */
             prefijo_recibo: string;
             /**
+             * @description Guías de despacho: GD-0001
+             * @example GD
+             */
+            prefijo_guia: string;
+            /**
              * Format: date-time
              * @description Hasta esta fecha la cartera vive en Siscontri
              */
@@ -3531,6 +3843,8 @@ export interface components {
             plazo_credito_defecto?: number | null;
             /** @description Solo al editar (al crear es RC). 1 a 6 letras o dígitos; sin él, se conserva */
             prefijo_recibo?: string | null;
+            /** @description Solo al editar (al crear es GD). 1 a 6 letras o dígitos; sin él, se conserva */
+            prefijo_guia?: string | null;
             /** @description AAAA-MM-DD; vacía la quita; sin ella, se conserva */
             fecha_corte_cartera?: string | null;
         };
@@ -6418,6 +6732,196 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    listarDespachos: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                guia?: "con" | "sin";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Despacho"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    generarGuia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    despachador_nombre: string;
+                    /** @description Solo dígitos (se quitan puntos y espacios), 5 a 15 */
+                    despachador_cedula?: string;
+                    notas?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Guía creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guia"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerGuia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guia"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    anularGuia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description La guía anulada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guia"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    compartirGuia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enlace creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: string;
+                        /** Format: date-time */
+                        vence_en: string;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    guiaPublica: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuiaPublica"];
+                };
+            };
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    miGuia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guia"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listarCuentasBancarias: {

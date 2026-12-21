@@ -15,6 +15,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/cartera"
+	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
 	"github.com/sebasBetancourt/marketplace/api/internal/clientes"
@@ -62,6 +63,7 @@ type Deps struct {
 	Bonos             *bonos.Handler
 	Sucursales        *sucursales.Handler
 	Cartera           *cartera.Handler
+	Despachos         *despachos.Handler
 	Archivos          *archivos.Almacen
 }
 
@@ -103,7 +105,14 @@ func New(d Deps) http.Handler {
 			if d.Cartera != nil {
 				d.Cartera.RoutesTienda(r)
 			}
+			if d.Despachos != nil {
+				d.Despachos.RoutesTienda(r)
+			}
 		})
+		if d.Despachos != nil {
+			r.Route("/despachos", d.Despachos.RoutesDespachos)
+			r.Route("/guias", d.Despachos.RoutesGuias)
+		}
 		r.Route("/proveedores", d.Proveedores.Routes)
 		r.Route("/sucursales", d.Sucursales.Routes)
 		if d.Cartera != nil {

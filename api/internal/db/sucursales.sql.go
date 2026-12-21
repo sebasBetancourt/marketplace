@@ -15,9 +15,9 @@ const actualizarSucursal = `-- name: ActualizarSucursal :execrows
 UPDATE sucursales
 SET nombre = $1, slug = $2, ciudad = $3, direccion = $4,
     whatsapp = $5, email = $6, visibilidad_precios = $7,
-    plazo_credito_defecto = $8, prefijo_recibo = $9,
-    fecha_corte_cartera = $10, actualizado_en = now()
-WHERE id = $11 AND proveedor_id = $12
+    plazo_credito_defecto = $8, prefijo_recibo = $9, prefijo_guia = $10,
+    fecha_corte_cartera = $11, actualizado_en = now()
+WHERE id = $12 AND proveedor_id = $13
 `
 
 type ActualizarSucursalParams struct {
@@ -30,6 +30,7 @@ type ActualizarSucursalParams struct {
 	VisibilidadPrecios  VisibilidadPrecios
 	PlazoCreditoDefecto int32
 	PrefijoRecibo       string
+	PrefijoGuia         string
 	FechaCorteCartera   pgtype.Date
 	ID                  int64
 	ProveedorID         int64
@@ -46,6 +47,7 @@ func (q *Queries) ActualizarSucursal(ctx context.Context, arg ActualizarSucursal
 		arg.VisibilidadPrecios,
 		arg.PlazoCreditoDefecto,
 		arg.PrefijoRecibo,
+		arg.PrefijoGuia,
 		arg.FechaCorteCartera,
 		arg.ID,
 		arg.ProveedorID,
@@ -116,7 +118,7 @@ func (q *Queries) CrearSucursal(ctx context.Context, arg CrearSucursalParams) (i
 const listarSucursales = `-- name: ListarSucursales :many
 
 SELECT s.id, s.proveedor_id, s.nombre, s.slug, s.ciudad, s.direccion, s.whatsapp, s.email,
-       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera,
+       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera, s.prefijo_guia,
        (SELECT count(*) FROM productos p WHERE p.sucursal_id = s.id AND p.activo) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.sucursal_id = s.id) AS pedidos
 FROM sucursales s
@@ -147,6 +149,7 @@ type ListarSucursalesRow struct {
 	PlazoCreditoDefecto int32
 	PrefijoRecibo       string
 	FechaCorteCartera   pgtype.Date
+	PrefijoGuia         string
 	ProductosActivos    int64
 	Pedidos             int64
 }
@@ -179,6 +182,7 @@ func (q *Queries) ListarSucursales(ctx context.Context, arg ListarSucursalesPara
 			&i.PlazoCreditoDefecto,
 			&i.PrefijoRecibo,
 			&i.FechaCorteCartera,
+			&i.PrefijoGuia,
 			&i.ProductosActivos,
 			&i.Pedidos,
 		); err != nil {
@@ -194,7 +198,7 @@ func (q *Queries) ListarSucursales(ctx context.Context, arg ListarSucursalesPara
 
 const obtenerSucursal = `-- name: ObtenerSucursal :one
 SELECT s.id, s.proveedor_id, s.nombre, s.slug, s.ciudad, s.direccion, s.whatsapp, s.email,
-       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera,
+       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera, s.prefijo_guia,
        (SELECT count(*) FROM productos p WHERE p.sucursal_id = s.id AND p.activo) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.sucursal_id = s.id) AS pedidos
 FROM sucursales s
@@ -223,6 +227,7 @@ type ObtenerSucursalRow struct {
 	PlazoCreditoDefecto int32
 	PrefijoRecibo       string
 	FechaCorteCartera   pgtype.Date
+	PrefijoGuia         string
 	ProductosActivos    int64
 	Pedidos             int64
 }
@@ -247,6 +252,7 @@ func (q *Queries) ObtenerSucursal(ctx context.Context, arg ObtenerSucursalParams
 		&i.PlazoCreditoDefecto,
 		&i.PrefijoRecibo,
 		&i.FechaCorteCartera,
+		&i.PrefijoGuia,
 		&i.ProductosActivos,
 		&i.Pedidos,
 	)

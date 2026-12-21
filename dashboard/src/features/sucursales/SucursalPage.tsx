@@ -34,6 +34,7 @@ const vacio: Valores = {
   plazo_credito_defecto: 30,
   // Al crear: RC y sin fecha de corte (se cambian al editar).
   prefijo_recibo: null,
+  prefijo_guia: null,
   fecha_corte_cartera: null,
 }
 
@@ -48,6 +49,7 @@ function desde(s: Sucursal): Valores {
     visibilidad_precios: s.visibilidad_precios,
     plazo_credito_defecto: s.plazo_credito_defecto,
     prefijo_recibo: s.prefijo_recibo,
+    prefijo_guia: s.prefijo_guia,
     fecha_corte_cartera: s.fecha_corte_cartera?.slice(0, 10) ?? '',
   }
 }

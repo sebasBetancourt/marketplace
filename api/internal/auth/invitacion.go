@@ -28,6 +28,12 @@ func NuevaInvitacion() (token string, hash []byte, err error) {
 	return nuevoToken()
 }
 
+// NuevoToken / HashToken: para otros enlaces de un solo destino (guías de
+// despacho). Solo se guarda el hash.
+func NuevoToken() (token string, hash []byte, err error) { return nuevoToken() }
+
+func HashToken(token string) []byte { return hashToken(token) }
+
 type Invitacion struct {
 	RazonSocial string `json:"razon_social"`
 	Ciudad      string `json:"ciudad"`
