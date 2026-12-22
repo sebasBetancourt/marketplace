@@ -1,10 +1,13 @@
 import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, Truck, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
+import type { Grupo } from '@/app/grupos'
 import type { Usuario } from '@/features/auth/roles'
 
 export type ItemNavegacion = {
   ruta: string
   etiqueta: string
   icono: LucideIcon
+  // Grupo del menú (app/grupos.ts). Sin grupo: arriba, suelto (Inicio).
+  grupo?: Grupo
   // Se muestra si la sesión tiene al menos uno de estos permisos (los
   // efectivos: con perfil, los del perfil). Sin permisos: todos lo ven.
   permisos?: string[]
@@ -17,19 +20,23 @@ export type ItemNavegacion = {
 // Qué ve cada usuario en el menú. Esto es solo UX: quien decide el acceso es la API.
 export const navegacion: ItemNavegacion[] = [
   { ruta: '/', etiqueta: 'Inicio', icono: House },
-  { ruta: '/pedidos', etiqueta: 'Pedidos', icono: Inbox, permisos: ['pedidos:ver'], sinonimos: ['ventas', 'órdenes'] },
-  { ruta: '/despachos', etiqueta: 'Despachos', icono: Truck, permisos: ['despachos:ver'], sinonimos: ['guías', 'entregas', 'envíos', 'repartos', 'domicilios'] },
-  { ruta: '/productos', etiqueta: 'Productos', icono: Tag, permisos: ['productos:ver', 'productos:editar'], sinonimos: ['catálogo', 'precios'] },
-  { ruta: '/stock', etiqueta: 'Stock', icono: Boxes, permisos: ['stock:ver'], sinonimos: ['inventario', 'existencias'] },
-  { ruta: '/bonos', etiqueta: 'Bonos', icono: Gift, permisos: ['bonos:ver'], sinonimos: ['descuentos', 'billetera', 'promociones', 'recompensas'] },
-  { ruta: '/clientes', etiqueta: 'Clientes', icono: UserRound, permisos: ['clientes:ver'], sinonimos: ['ferreterías'] },
-  { ruta: '/cartera', etiqueta: 'Cartera', icono: Wallet, permisos: ['cartera:ver'], sinonimos: ['cobros', 'pagos', 'crédito', 'recibos', 'deudas', 'cuentas por cobrar'] },
-  { ruta: '/categorias', etiqueta: 'Categorías', icono: LayoutGrid, permisos: ['categorias:administrar'] },
-  { ruta: '/proveedores', etiqueta: 'Proveedores', icono: Store, permisos: ['proveedores:administrar'], sinonimos: ['distribuidoras'] },
-  { ruta: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, permisos: ['usuarios:administrar'], sinonimos: ['equipo', 'cuentas', 'roles'] },
-  { ruta: '/perfiles', etiqueta: 'Perfiles', icono: ShieldCheck, permisos: ['usuarios:administrar'], soloCuenta: true, sinonimos: ['permisos', 'equipo', 'accesos'] },
-  { ruta: '/sucursales', etiqueta: 'Sucursales', icono: Warehouse, permisos: ['sucursales:administrar'], sinonimos: ['puntos de venta', 'sedes', 'vendedores', 'configuración'] },
-  { ruta: '/mi-distribuidora', etiqueta: 'Mi distribuidora', icono: Building2, permisos: ['distribuidora:configurar'], sinonimos: ['configuración', 'precios', 'visibilidad', 'whatsapp'] },
+  // Ventas
+  { ruta: '/pedidos', etiqueta: 'Pedidos', icono: Inbox, grupo: 'ventas', permisos: ['pedidos:ver'], sinonimos: ['ventas', 'órdenes'] },
+  { ruta: '/despachos', etiqueta: 'Despachos', icono: Truck, grupo: 'ventas', permisos: ['despachos:ver'], sinonimos: ['guías', 'entregas', 'envíos', 'repartos', 'domicilios'] },
+  { ruta: '/clientes', etiqueta: 'Clientes', icono: UserRound, grupo: 'ventas', permisos: ['clientes:ver'], sinonimos: ['ferreterías'] },
+  { ruta: '/bonos', etiqueta: 'Bonos', icono: Gift, grupo: 'ventas', permisos: ['bonos:ver'], sinonimos: ['descuentos', 'billetera', 'promociones', 'recompensas'] },
+  // Inventario
+  { ruta: '/productos', etiqueta: 'Productos', icono: Tag, grupo: 'inventario', permisos: ['productos:ver', 'productos:editar'], sinonimos: ['catálogo', 'precios'] },
+  { ruta: '/stock', etiqueta: 'Stock', icono: Boxes, grupo: 'inventario', permisos: ['stock:ver'], sinonimos: ['inventario', 'existencias'] },
+  { ruta: '/categorias', etiqueta: 'Categorías', icono: LayoutGrid, grupo: 'inventario', permisos: ['categorias:administrar'] },
+  // Finanzas
+  { ruta: '/cartera', etiqueta: 'Cartera', icono: Wallet, grupo: 'finanzas', permisos: ['cartera:ver'], sinonimos: ['cobros', 'pagos', 'crédito', 'recibos', 'deudas', 'cuentas por cobrar'] },
+  // Administración
+  { ruta: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, grupo: 'administracion', permisos: ['usuarios:administrar'], sinonimos: ['equipo', 'cuentas', 'roles'] },
+  { ruta: '/perfiles', etiqueta: 'Perfiles', icono: ShieldCheck, grupo: 'administracion', permisos: ['usuarios:administrar'], soloCuenta: true, sinonimos: ['permisos', 'equipo', 'accesos'] },
+  { ruta: '/sucursales', etiqueta: 'Sucursales', icono: Warehouse, grupo: 'administracion', permisos: ['sucursales:administrar'], sinonimos: ['puntos de venta', 'sedes', 'vendedores', 'configuración'] },
+  { ruta: '/mi-distribuidora', etiqueta: 'Mi distribuidora', icono: Building2, grupo: 'administracion', permisos: ['distribuidora:configurar'], sinonimos: ['configuración', 'precios', 'visibilidad', 'whatsapp'] },
+  { ruta: '/proveedores', etiqueta: 'Proveedores', icono: Store, grupo: 'administracion', permisos: ['proveedores:administrar'], sinonimos: ['distribuidoras'] },
 ]
 
 export function visible(item: ItemNavegacion, usuario: Usuario) {

@@ -102,6 +102,9 @@ Hoy los permisos son fijos por rol (`proveedor`, `operador_pedidos`). Con este m
   - **Módulos**: Pedidos, Catálogo, Stock, Clientes, Bonos, Facturación, Cartera y recibos, Caja y egresos,
     Mostrador, Despacho, Informes, Configuración.
   - **Nivel** en cada módulo: *ver* o *gestionar*.
+  - Los módulos se agrupan por lo que hacen, en el menú y en los perfiles: **Ventas** (pedidos, despachos, clientes,
+    bonos y mostrador), **Inventario** (catálogo y stock), **Finanzas** (cartera, facturación, caja y egresos, compras
+    e informes) y **Administración** (usuarios, sucursales y configuración, solo del dueño). Ver `docs/diseno.md`.
   - **Sucursales** a las que tiene acceso.
 - **Perfiles** que el dueño guarda y reutiliza. Vienen cuatro de partida, editables: *Cajero* (mostrador y caja),
   *Cartera* (clientes, cartera y recibos), *Despachador* (pedidos y despacho) y *Contador* (facturación, caja e

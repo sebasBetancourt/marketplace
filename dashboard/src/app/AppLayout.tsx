@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { LogOut, Menu, PanelLeft, Search, Settings, X } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { navegacion, normalizar, visible } from '@/app/navegacion'
+import { ChevronDown, LogOut, Menu, PanelLeft, Search, Settings, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { grupos, type Grupo } from '@/app/grupos'
+import { navegacion, normalizar, visible, type ItemNavegacion } from '@/app/navegacion'
 import { Logo } from '@/components/Logo'
 import { useUsuario } from '@/features/auth/contexto'
 import { AvisoSuspension } from '@/features/proveedores/AvisoSuspension'
@@ -12,10 +13,35 @@ import { SucursalProvider } from '@/features/sucursales/SucursalProvider'
 
 const esMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
+// Grupos plegados del menú: una comodidad de cada navegador, no se guarda en la cuenta.
+const CLAVE_PLEGADOS = 'menu-plegados'
+function leerPlegados(): Grupo[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(CLAVE_PLEGADOS) ?? '[]')
+    return Array.isArray(v) ? (v as Grupo[]) : []
+  } catch {
+    return []
+  }
+}
+function guardarPlegados(g: Grupo[]) {
+  try {
+    localStorage.setItem(CLAVE_PLEGADOS, JSON.stringify(g))
+  } catch {
+    // Sin almacenamiento (ventana privada): el menú igual funciona.
+  }
+}
+
+// Ruta activa para un ítem del menú (Inicio solo en "/").
+function activa(ruta: string, pathname: string) {
+  return ruta === '/' ? pathname === '/' : pathname === ruta || pathname.startsWith(`${ruta}/`)
+}
+
 export function AppLayout() {
   const usuario = useUsuario()
   const logout = useLogout()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [plegados, setPlegados] = useState<Grupo[]>(leerPlegados)
 
   const [busqueda, setBusqueda] = useState('')
   const [compacto, setCompacto] = useState(false) // escritorio: solo íconos
@@ -27,8 +53,22 @@ export function AppLayout() {
   const items = useMemo(() => {
     const q = normalizar(busqueda)
     if (!q) return propios
-    return propios.filter((i) => [i.etiqueta, ...(i.sinonimos ?? [])].some((t) => normalizar(t).includes(q)))
+    // Buscar el nombre de un grupo ("finanzas") muestra todas sus secciones.
+    const grupo = (i: ItemNavegacion) => grupos.find((g) => g.clave === i.grupo)?.etiqueta ?? ''
+    return propios.filter((i) => [i.etiqueta, grupo(i), ...(i.sinonimos ?? [])].some((t) => normalizar(t).includes(q)))
   }, [propios, busqueda])
+
+  // Sueltos arriba (Inicio) y después cada grupo con sus secciones visibles.
+  const sueltos = items.filter((i) => !i.grupo)
+  const porGrupo = grupos
+    .map((g) => ({ ...g, items: items.filter((i) => i.grupo === g.clave) }))
+    .filter((g) => g.items.length > 0)
+
+  function alternar(g: Grupo) {
+    const nuevos = plegados.includes(g) ? plegados.filter((x) => x !== g) : [...plegados, g]
+    setPlegados(nuevos)
+    guardarPlegados(nuevos)
+  }
 
   // Ctrl K (⌘K en Mac) lleva al buscador desde cualquier parte del dashboard.
   useEffect(() => {
@@ -124,27 +164,39 @@ export function AppLayout() {
             </label>
           )}
 
-          <nav className="flex flex-col gap-0.5" aria-label="Principal">
-            {items.map((item) => (
-              <NavLink
-                key={item.ruta}
-                to={item.ruta}
-                end={item.ruta === '/'}
-                title={compacto ? item.etiqueta : undefined}
-                onClick={alNavegar}
-                className={({ isActive }) => claseItem(isActive)}
-              >
-                {({ isActive }) => (
-                  <>
-                    <item.icono
-                      className={`size-4 shrink-0 ${isActive ? 'text-marca' : 'text-zinc-400 group-hover:text-zinc-200'}`}
-                      aria-hidden="true"
-                    />
-                    <span className={compacto ? 'md:sr-only' : ''}>{item.etiqueta}</span>
-                  </>
-                )}
-              </NavLink>
+          <nav
+            className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1 [scrollbar-color:rgb(255_255_255/0.15)_transparent] [scrollbar-width:thin]"
+            aria-label="Principal"
+          >
+            {sueltos.map((item) => (
+              <ItemMenu key={item.ruta} item={item} compacto={compacto} clase={claseItem} alNavegar={alNavegar} />
             ))}
+            {porGrupo.map((g) => {
+              // Al buscar o con el menú compacto se ve todo; el grupo de la sección abierta no se pliega.
+              const abierto =
+                compacto || busqueda !== '' || !plegados.includes(g.clave) || g.items.some((i) => activa(i.ruta, pathname))
+              return (
+                <div key={g.clave} className="mt-3 flex flex-col gap-0.5">
+                  {compacto ? (
+                    <hr className="mx-2 mb-1 hidden border-white/10 md:block" aria-hidden="true" />
+                  ) : null}
+                  <button
+                    onClick={() => alternar(g.clave)}
+                    aria-expanded={abierto}
+                    className={`flex items-center justify-between rounded-md px-2.5 py-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase hover:text-zinc-300 ${
+                      compacto ? 'md:hidden' : ''
+                    }`}
+                  >
+                    {g.etiqueta}
+                    <ChevronDown className={`size-3.5 transition ${abierto ? '' : '-rotate-90'}`} aria-hidden="true" />
+                  </button>
+                  {abierto &&
+                    g.items.map((item) => (
+                      <ItemMenu key={item.ruta} item={item} compacto={compacto} clase={claseItem} alNavegar={alNavegar} />
+                    ))}
+                </div>
+              )
+            })}
             {items.length === 0 && (
               <p className="px-2.5 py-2 text-xs text-zinc-500">No hay secciones que coincidan con “{busqueda}”.</p>
             )}
@@ -205,6 +257,38 @@ export function AppLayout() {
         </div>
       </div>
     </SucursalProvider>
+  )
+}
+
+function ItemMenu({
+  item,
+  compacto,
+  clase,
+  alNavegar,
+}: {
+  item: ItemNavegacion
+  compacto: boolean
+  clase: (activo: boolean) => string
+  alNavegar: () => void
+}) {
+  return (
+    <NavLink
+      to={item.ruta}
+      end={item.ruta === '/'}
+      title={compacto ? item.etiqueta : undefined}
+      onClick={alNavegar}
+      className={({ isActive }) => clase(isActive)}
+    >
+      {({ isActive }) => (
+        <>
+          <item.icono
+            className={`size-4 shrink-0 ${isActive ? 'text-marca' : 'text-zinc-400 group-hover:text-zinc-200'}`}
+            aria-hidden="true"
+          />
+          <span className={compacto ? 'md:sr-only' : ''}>{item.etiqueta}</span>
+        </>
+      )}
+    </NavLink>
   )
 }
 

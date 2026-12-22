@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { grupos } from '@/app/grupos'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
@@ -33,6 +34,8 @@ const queGestiona: Record<string, string> = {
   stock: 'registrar entradas, conteos, salidas e importar inventario',
   clientes: 'registrar ferreterías y editar sus datos',
   bonos: 'crear reglas de bono y ajustar saldos',
+  despachos: 'generar, anular y compartir guías de despacho',
+  cartera: 'registrar y anular pagos, condiciones de crédito y bloqueo',
 }
 
 function Volver() {
@@ -85,6 +88,9 @@ function Formulario({ modulos, perfil }: { modulos: Modulo[]; perfil?: Perfil })
   const [error, setError] = useState<{ campo?: string; mensaje: string } | null>(null)
   const [guardado, setGuardado] = useState(false)
   const cambiado = JSON.stringify(v) !== JSON.stringify(inicial)
+  const porGrupo = grupos
+    .map((g) => ({ ...g, modulos: modulos.filter((m) => m.grupo === g.clave) }))
+    .filter((g) => g.modulos.length > 0)
 
   function enviar(e: FormEvent) {
     e.preventDefault()
@@ -137,53 +143,54 @@ function Formulario({ modulos, perfil }: { modulos: Modulo[]; perfil?: Perfil })
         />
       </Tarjeta>
 
-      <Tarjeta className="overflow-hidden">
-        <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold">Qué puede hacer</h2>
-        <ul className="divide-y divide-zinc-100">
-          {modulos.map((m) => (
-            <li key={m.clave} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-zinc-900">{m.nombre}</p>
-                <p className="text-xs text-zinc-500">Gestionar: {queGestiona[m.clave] ?? 'hacer cambios'}.</p>
-              </div>
-              <fieldset className="flex shrink-0 overflow-hidden rounded-lg border border-zinc-300">
-                <legend className="sr-only">Acceso a {m.nombre}</legend>
-                {niveles.map((n) => {
-                  const activo = v.niveles[m.clave] === n.valor
-                  return (
-                    <label
-                      key={n.valor}
-                      title={n.ayuda}
-                      className={`cursor-pointer border-l border-zinc-300 px-3 py-1.5 text-sm first:border-l-0 ${
-                        activo ? 'bg-tinta font-medium text-white' : 'bg-white text-zinc-700 hover:bg-zinc-50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={`nivel-${m.clave}`}
-                        value={n.valor}
-                        checked={activo}
-                        onChange={() => {
-                          setV((x) => ({ ...x, niveles: { ...x.niveles, [m.clave]: n.valor } }))
-                          setGuardado(false)
-                        }}
-                        className="sr-only"
-                        aria-label={`${m.nombre}: ${n.texto}`}
-                      />
-                      {n.texto}
-                    </label>
-                  )
-                })}
-              </fieldset>
-            </li>
-          ))}
-        </ul>
-        {error?.campo === 'permisos' && (
-          <div className="px-4 pb-3">
-            <Alerta tipo="error">{error.mensaje}</Alerta>
-          </div>
-        )}
-      </Tarjeta>
+      <h2 className="mb-2 text-sm font-semibold">Qué puede hacer</h2>
+      {porGrupo.map((g) => (
+        <Tarjeta key={g.clave} className="mb-3 overflow-hidden">
+          <h3 className="border-b border-zinc-200 bg-zinc-50 px-4 py-2 text-xs font-semibold tracking-wide text-zinc-600 uppercase">
+            {g.etiqueta}
+          </h3>
+          <ul className="divide-y divide-zinc-100">
+            {g.modulos.map((m) => (
+              <li key={m.clave} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-zinc-900">{m.nombre}</p>
+                  <p className="text-xs text-zinc-500">Gestionar: {queGestiona[m.clave] ?? 'hacer cambios'}.</p>
+                </div>
+                <fieldset className="flex shrink-0 overflow-hidden rounded-lg border border-zinc-300">
+                  <legend className="sr-only">Acceso a {m.nombre}</legend>
+                  {niveles.map((n) => {
+                    const activo = v.niveles[m.clave] === n.valor
+                    return (
+                      <label
+                        key={n.valor}
+                        title={n.ayuda}
+                        className={`cursor-pointer border-l border-zinc-300 px-3 py-1.5 text-sm first:border-l-0 ${
+                          activo ? 'bg-tinta font-medium text-white' : 'bg-white text-zinc-700 hover:bg-zinc-50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={`nivel-${m.clave}`}
+                          value={n.valor}
+                          checked={activo}
+                          onChange={() => {
+                            setV((x) => ({ ...x, niveles: { ...x.niveles, [m.clave]: n.valor } }))
+                            setGuardado(false)
+                          }}
+                          className="sr-only"
+                          aria-label={`${m.nombre}: ${n.texto}`}
+                        />
+                        {n.texto}
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              </li>
+            ))}
+          </ul>
+        </Tarjeta>
+      ))}
+      {error?.campo === 'permisos' && <Alerta tipo="error">{error.mensaje}</Alerta>}
       <p className="mt-3 text-xs text-zinc-500">
         Usuarios, sucursales y los datos de la cuenta los administra solo el dueño: no se pueden dar en un perfil.
       </p>

@@ -3853,6 +3853,11 @@ export interface components {
             clave: string;
             /** @example Stock */
             nombre: string;
+            /**
+             * @description Por lo que hace. Los módulos de fases siguientes entran en uno de estos.
+             * @enum {string}
+             */
+            grupo: "ventas" | "inventario" | "finanzas";
             /** @example stock:ver */
             ver: string;
             /** @example stock:ajustar */

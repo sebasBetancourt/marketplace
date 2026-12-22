@@ -71,18 +71,34 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 type Modulo struct {
 	Clave     string  `json:"clave"`
 	Nombre    string  `json:"nombre"`
+	Grupo     string  `json:"grupo"`
 	Ver       Permiso `json:"ver"`
 	Gestionar Permiso `json:"gestionar"`
 }
 
+// Grupos de módulos, por lo que hace cada uno (el panel arma el menú y los
+// perfiles con ellos; docs/contabilidad.md, sección 2). Un módulo nuevo entra
+// en uno de estos:
+//   - ventas: pedidos, despachos, clientes y bonos (después, mostrador).
+//   - inventario: catálogo y stock.
+//   - finanzas: cartera (después, facturación, caja y egresos, compras e informes).
+//
+// La administración (usuarios, perfiles, sucursales y la distribuidora) no va
+// en perfiles: es solo del dueño.
+const (
+	GrupoVentas     = "ventas"
+	GrupoInventario = "inventario"
+	GrupoFinanzas   = "finanzas"
+)
+
 var Modulos = []Modulo{
-	{"pedidos", "Pedidos", PermPedidosVer, PermPedidosGestionar},
-	{"catalogo", "Catálogo", PermProductosVer, PermProductosEditar},
-	{"stock", "Stock", PermStockVer, PermStockAjustar},
-	{"clientes", "Clientes", PermClientesVer, PermClientesAdministrar},
-	{"bonos", "Bonos", PermBonosVer, PermBonosAdministrar},
-	{"cartera", "Cartera", PermCarteraVer, PermCarteraGestionar},
-	{"despachos", "Despachos", PermDespachosVer, PermDespachosGestionar},
+	{"pedidos", "Pedidos", GrupoVentas, PermPedidosVer, PermPedidosGestionar},
+	{"despachos", "Despachos", GrupoVentas, PermDespachosVer, PermDespachosGestionar},
+	{"clientes", "Clientes", GrupoVentas, PermClientesVer, PermClientesAdministrar},
+	{"bonos", "Bonos", GrupoVentas, PermBonosVer, PermBonosAdministrar},
+	{"catalogo", "Catálogo", GrupoInventario, PermProductosVer, PermProductosEditar},
+	{"stock", "Stock", GrupoInventario, PermStockVer, PermStockAjustar},
+	{"cartera", "Cartera", GrupoFinanzas, PermCarteraVer, PermCarteraGestionar},
 }
 
 // Asignable dice si un permiso puede ir en un perfil. Usuarios, configuración

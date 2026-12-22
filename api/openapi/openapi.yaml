@@ -4116,10 +4116,14 @@ components:
 
     Modulo:
       type: object
-      required: [clave, nombre, ver, gestionar]
+      required: [clave, nombre, grupo, ver, gestionar]
       properties:
         clave: { type: string, example: stock }
         nombre: { type: string, example: Stock }
+        grupo:
+          type: string
+          enum: [ventas, inventario, finanzas]
+          description: Por lo que hace. Los módulos de fases siguientes entran en uno de estos.
         ver: { type: string, example: "stock:ver" }
         gestionar: { type: string, example: "stock:ajustar" }
 

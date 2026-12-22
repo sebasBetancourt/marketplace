@@ -34,8 +34,23 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 
 - **Menú lateral** (`AppLayout.tsx`): negro, íconos de `lucide-react`. Ítem activo: fondo blanco al 12 % e ícono amarillo.
   Se contrae a solo íconos en escritorio y se despliega por encima en celular.
+- **Grupos del menú** (`app/grupos.ts`): las secciones se agrupan por lo que hacen, en este orden. *Inicio* va suelto
+  arriba.
+
+  | Grupo | Secciones de hoy | Las que vienen |
+  |---|---|---|
+  | **Ventas** | Pedidos, Despachos, Clientes, Bonos | Mostrador |
+  | **Inventario** | Productos, Stock, Categorías | — |
+  | **Finanzas** | Cartera | Facturación, Caja y egresos, Compras (documento soporte), Informes |
+  | **Administración** | Usuarios, Perfiles, Sucursales, Mi distribuidora, Proveedores | Configuración |
+
+  Cada grupo se pliega con su título y el navegador lo recuerda; el grupo de la sección abierta nunca se esconde. Con
+  el menú contraído, los grupos se separan con una línea. Una sección nueva lleva su `grupo` en `navegacion.ts`, y un
+  módulo de permisos nuevo, su `Grupo` en `auth.Modulos` (Go): el editor de perfiles los agrupa igual. Administración
+  no va en perfiles (es solo del dueño).
 - **Buscador `Ctrl K` / `⌘K`**: filtra las secciones del menú sin importar tildes y entiende sinónimos (`sinonimos` en
-  `navegacion.ts`, por ejemplo "inventario" → Stock). `Enter` abre la primera y `Esc` limpia.
+  `navegacion.ts`, por ejemplo "inventario" → Stock) y el nombre del grupo ("finanzas" muestra todo el grupo). Mientras
+  se busca, los grupos plegados se abren. `Enter` abre la primera y `Esc` limpia.
 - **Panel de contenido**: gris claro (`zinc-100`) con esquinas redondeadas sobre el fondo negro, ancho máximo `5xl`.
 - **Encabezado de sección** (`PageHeader`): compacto, con ícono, título y acciones a la derecha.
 - **Contenido** dentro de `Tarjeta` (blanca, borde gris, esquinas `xl`).
