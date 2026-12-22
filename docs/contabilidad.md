@@ -108,7 +108,7 @@ Hoy los permisos son fijos por rol (`proveedor`, `operador_pedidos`). Con este m
   - **Sucursales** a las que tiene acceso.
 - **Perfiles** que el dueño guarda y reutiliza. Vienen cuatro de partida, editables: *Cajero* (mostrador y caja),
   *Cartera* (clientes, cartera y recibos), *Despachador* (pedidos y despacho) y *Contador* (facturación, caja e
-  informes).
+  informes). Desde la fase 9, Cajero y Contador también registran compras y ven y exportan informes.
 - La API valida módulo, nivel y sucursal en **cada** petición; el panel solo oculta lo que no corresponde.
 - El rol `operador_pedidos` actual pasa a ser un perfil.
 - Todo cambio de permisos queda en la auditoría.
@@ -349,6 +349,17 @@ documento equivalente electrónico (POS).
 - Si es **gasto o servicio**, crea el **egreso** deducible correspondiente.
 - Tiene su **nota de ajuste**.
 
+**Cómo quedó (fase 8):** *Finanzas → Compras*. Una compra es a un **tercero** (persona o empresa de la cuenta, con
+sus datos fiscales) y tiene uno de dos soportes: la **factura del proveedor** (número, IVA y archivo privado, no va a
+Factus) o el **documento soporte**, que se emite en Factus con la fecha de hoy. Sus líneas son mercancía (entra al
+inventario con su costo y recalcula el costo promedio) o gastos (con categoría de egreso y deducible sí/no). Las
+**retenciones** (en la fuente, de IVA o de ICA, con su tarifa) se eligen al registrarla. Solo de contado por ahora:
+el pago sale de la caja o del banco como un **egreso** por lo pagado (total menos retenciones), que se anula con la
+compra. El stock y el dinero se mueven al registrarla; si el documento soporte se rechaza y se **descarta**, la
+compra se anula y se revierte. La **nota de ajuste** (devolución, anulación, rebaja, ajuste de precio u otros) saca
+del inventario lo devuelto y registra lo que devuelve el vendedor, también al crearse. Las cuentas por pagar quedan
+para después.
+
 ## 12. Factus
 
 - Cada cuenta registra **una o varias conexiones** de Factus; cada sucursal elige cuál usa y su rango de numeración.
@@ -380,6 +391,14 @@ Filtrables por **rango de fechas** y **sucursal** (o consolidado); exportables a
 | **Cartera** | Saldo por cliente, vencido y por vencer, edades, cupos, saldos a favor e intereses. |
 | **IVA** | IVA generado (ventas) y descontable (compras con soporte), por tarifa. |
 | **Documentos rechazados** | Facturas y notas con error de la DIAN. |
+
+**Cómo quedó (fase 9):** *Finanzas → Informes*, una página por informe con los filtros en la URL y **Exportar CSV**
+(UTF-8 con BOM y punto y coma, para Excel en español). Las ventas tienen dos vistas: **comercial** (lo vendido, se
+facture o no; cada venta cuenta una vez) y **fiscal** (lo reportado a la DIAN, base del informe de IVA), y se agrupan
+por día, cliente, producto, **vendedor** o sucursal. La cartera se ve a una **fecha de corte**. Los documentos de
+prueba nunca entran. Cada informe pide, además de *Informes*, el módulo de sus datos (la cartera pide Cartera, por
+ejemplo). Los **vendedores** son de la cuenta y se asignan a cada cliente por sucursal; el pedido y la venta de
+mostrador copian el suyo (o el de quien confirma o vende) y se puede corregir en el pedido.
 
 ## 14. Migración desde Siscontri
 
@@ -430,9 +449,11 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 7. ✅ **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
    Implementadas el 22 de diciembre de 2026 contra un Factus falso; falta probarlas con el sandbox real y emitir la
    primera factura de producción acompañada. Detalle en [`plan-fase6-7-facturacion.md`](plan-fase6-7-facturacion.md).
-8. **Documento soporte** para compras y gastos.
-9. **Informes y exportación.**
-   Plan de las fases 8 y 9 en [`plan-fase8-9-compras-informes.md`](plan-fase8-9-compras-informes.md) (para aprobar).
+8. ✅ **Documento soporte** para compras y gastos (compras con factura del proveedor o con documento soporte,
+   retenciones y nota de ajuste).
+9. ✅ **Informes y exportación** (ocho informes, CSV y vendedores).
+   Implementadas el 22 de diciembre de 2026 contra un Factus falso; el documento soporte y su nota quedan por probar en
+   el sandbox real. Detalle en [`plan-fase8-9-compras-informes.md`](plan-fase8-9-compras-informes.md).
 10. **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.**
 
 ## Fuera de alcance (por ahora)

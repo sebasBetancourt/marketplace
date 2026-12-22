@@ -1,8 +1,10 @@
 # Plan de implementación — Fases 8 y 9: documento soporte (compras) e informes
 
 Fases 8 (**documento soporte** para compras y gastos) y 9 (**informes y exportación**) de
-[`contabilidad.md`](contabilidad.md) (secciones 11 y 13), en un solo plan. Plan del 22 de diciembre de 2026, **para
-aprobar**: las preguntas están al final y algunas decisiones dependen de ellas.
+[`contabilidad.md`](contabilidad.md) (secciones 11 y 13), en un solo plan. Plan del 22 de diciembre de 2026, con las
+respuestas del desarrollador incorporadas (al final). **Implementado el 22 de diciembre de 2026** contra un Factus falso;
+el documento soporte y la nota de ajuste quedan por probar en el sandbox real junto con lo pendiente de la fase 6. Lo
+que cambió respecto al plan aprobado está en **Cómo quedó**, al final del orden de trabajo.
 
 La API de Factus se revisó en <https://developers.factus.com.co/> (versión 2, *Documentos soporte* y *Notas de ajuste a
 documentos soporte*). Igual que en las fases 6 y 7, lo que el plan da por hecho de Factus se confirma con el sandbox.
@@ -82,7 +84,7 @@ documentos soporte*). Igual que en las fases 6 y 7, lo que el plan da por hecho 
 6. **El estado de cartera es solo a hoy.** El informe de cartera necesita una **fecha de corte** ("¿cuánto me debían
    el 31 de diciembre?"): se suman los movimientos hasta esa fecha en lugar de todos.
 
-## Decisiones de diseño (para aprobar)
+## Decisiones de diseño
 
 - **D1 · Un solo registro de documentos.** El documento soporte y la nota de ajuste van en
   `documentos_electronicos`, con `tipo` `documento_soporte` y `nota_ajuste`. Allí `cliente_id` deja de ser
@@ -136,7 +138,7 @@ documentos soporte*). Igual que en las fases 6 y 7, lo que el plan da por hecho 
   | **IVA** | Por tarifa | Generado (facturas + ND − NC) menos descontable (compras con factura del proveedor) |
   | **Documentos rechazados** | Facturas, notas y documentos soporte rechazados o atascados en `enviando` | Con el error de la DIAN y enlace al documento |
 
-## 1. Base de datos (`00016_compras.sql`)
+## 1. Base de datos (`00016_compras_informes.sql`)
 
 - `terceros`:
   - `proveedor_id`, tipo de persona, tipo y número de documento, DV, razón social o nombres, nombre comercial,
@@ -236,25 +238,45 @@ documentos soporte*). Igual que en las fases 6 y 7, lo que el plan da por hecho 
 
 **Fase 8**
 
-1. **Prueba en el sandbox** del documento soporte y la nota de ajuste (junto con la pendiente de la fase 6): rangos,
-   un documento con dos líneas sin IVA, uno con retención (si entra), una nota de devolución parcial, reintento con
-   el mismo código y un 422.
-2. **Base de datos**: `00016_compras.sql` y sqlc.
-3. **Terceros** (API y pantallas).
-4. **Compras con factura del proveedor**: stock con costo, egreso, IVA y anulación. No depende de Factus y le sirve a
-   la distribuidora desde ya.
-5. **Documento soporte**: tipos en `Facturador`, rangos en Integraciones, emisión desde la compra, descartar con
-   reversión, y el Factus falso de las pruebas con los dos endpoints nuevos.
-6. **Nota de ajuste** con sus efectos.
-7. **Panel** de la fase 8.
+1. ⏳ **Prueba en el sandbox** del documento soporte y la nota de ajuste: pendiente de las credenciales reales (con lo
+   de la fase 6). Lo que hay que confirmar está en *Lo que se sabe de Factus*.
+2. ✅ **Base de datos**: `00016_compras_informes.sql` y sqlc, probada arriba, abajo y arriba.
+3. ✅ **Terceros**: API (`/terceros`) y pantallas (lista en *Compras → Terceros*, ficha, y alta desde la compra).
+4. ✅ **Compras con factura del proveedor**: stock con su costo y promedio ponderado, egreso por lo pagado, IVA por
+   línea, archivo privado y anulación (la mercancía sale y el egreso se anula).
+5. ✅ **Documento soporte**: tipos nuevos en `Facturador` (el vendedor va como `provider`, con retenciones por línea),
+   rangos en Integraciones, emisión desde la compra y descarte con reversión de la compra.
+6. ✅ **Nota de ajuste** (conceptos 1 a 5) con sus efectos.
+7. ✅ **Panel**: *Finanzas → Compras* (lista, registrar, detalle), notas de ajuste en el documento y rangos nuevos.
 
 **Fase 9**
 
-8. **Escritor CSV** y el esqueleto de `internal/informes` (filtros, permisos, límites y auditoría).
-9. **Informes**: documentos rechazados, egresos y compras, recaudo, caja, movimientos, cartera a fecha de corte,
-   ventas (comercial y fiscal) e IVA.
-10. **Panel** de informes.
-11. **Docs**: `contabilidad.md`, `AGENTS.md`, `auth.md`, `scope.md`, `seguridad.md` (exportaciones) y `diseno.md`.
+8. ✅ **Escritor CSV** (`platform/csvx`) y `internal/informes` (filtros, permisos, límite de exportación y auditoría).
+9. ✅ **Informes**: los ocho, más **vendedores** (respuesta 6).
+10. ✅ **Panel**: *Finanzas → Informes* (una página por informe, con filtros en la URL y *Exportar CSV*) y
+    *Ventas → Vendedores*.
+11. ✅ **Docs**: `contabilidad.md`, `AGENTS.md`, `auth.md`, `scope.md`, `seguridad.md` y `diseno.md`.
+
+Pruebas: 43 de punta a punta de compras y 43 de informes y vendedores contra el Factus falso, pruebas unitarias del
+cuerpo para Factus, las retenciones y el CSV, y siguen pasando las de las fases anteriores.
+
+**Cómo quedó** (lo que cambió respecto al plan):
+
+- **D5 · La nota de ajuste mueve el stock y el dinero al crearse**, no al validarse, igual que la compra (D3): así puede
+  responder 422 si la mercancía ya no está. Si se rechaza y se descarta, se revierte.
+- **Retenciones** (respuesta 2): se eligen al registrar la compra (retención en la fuente, de IVA o de ICA, con su
+  tarifa) y se aplican a todas las líneas; Factus las recibe por línea. El egreso sale por lo pagado.
+- **Informes con dos niveles de permiso**: `informes:ver` para verlos e `informes:exportar` para descargarlos (en lugar
+  de un solo permiso). Contador y Cajero reciben los dos (respuesta 8), además de Compras completo (respuesta 5).
+- **Vendedores** (respuesta 6): tabla `vendedores` de la cuenta, opcionalmente enlazada a un usuario del equipo. Cada
+  cliente puede tener uno asignado por sucursal. Al confirmar un pedido (o vender en el mostrador) se copia el del
+  cliente o, si no tiene, el de quien confirma o vende; en el pedido se puede corregir. El informe agrupa por él.
+- **Ventas comercial**: las notas crédito y débito sobre facturas de pedidos o directas cuentan (corrigen lo vendido);
+  las del mostrador no (ya está la devolución). En la vista fiscal, una nota se atribuye a quien la emitió.
+- **Cartera**: la fecha de corte es la fecha final del rango.
+- **Una compra con documento soporte rechazado** cuenta en egresos y compras hasta que se descarte: el dinero ya salió.
+- La copia del tercero en el documento va en la misma columna `cliente` (así la lista y el detalle de Facturación
+  sirven sin cambios), y `cliente_id` admite `NULL` solo en documentos de compras.
 
 ## 5. Verificación
 
@@ -314,3 +336,16 @@ documentos soporte*). Igual que en las fases 6 y 7, lo que el plan da por hecho 
 9. **Informes extra**: además de los ocho de `contabilidad.md`, ¿quieren alguno de inventario (valor del inventario,
    productos más vendidos, rotación) o de clientes (frecuencia de recompra)? Son métricas que el negocio ya marcó
    como importantes, pero no están en el alcance de la fase 9.
+
+## Respuestas del desarrollador (22 de diciembre de 2026)
+
+1. Las compras con factura del proveedor se registran en el mismo módulo, con su IVA.
+2. Retenciones: las ponen al crear el documento soporte (las opciones de Factus).
+3. Cuentas por pagar: después. Por ahora, solo compras de contado.
+4. Un documento soporte por compra.
+5. El Cajero también registra compras.
+6. Hay que agregar los vendedores: a veces es el asignado al cliente, a veces quien vende, a veces los dos.
+7. Basta con CSV.
+8. Ven los informes el dueño, el Contador y el Cajero.
+9. Informes extra: por ahora no.
+

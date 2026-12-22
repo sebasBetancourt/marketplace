@@ -114,12 +114,14 @@ Desde la fase 1 de sucursales (`docs/plan-fase1-sucursales.md`), el equipo de un
 el panel muestra como **"Equipo"**) puede tener un **perfil** y una lista de **sucursales**:
 
 - **Perfil** (`/perfiles`, solo el dueño): módulos con nivel *ver* o *gestionar* (Pedidos, Catálogo, Stock, Clientes,
-  Bonos, Mostrador, Cartera, Caja, Facturación, Despachos), agrupados por Ventas, Inventario y Finanzas. Gestionar incluye ver.
+  Bonos, Mostrador, Cartera, Caja, Facturación, Compras, Informes, Despachos), agrupados por Ventas, Inventario y
+  Finanzas. Gestionar incluye ver (en Informes, "gestionar" es exportar).
   Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva los de siempre (gestiona pedidos y
   despachos, consulta stock y bonos; no Cartera, Mostrador, Caja ni Facturación). Toda cuenta nace con cuatro perfiles editables:
   Despachador, Cartera, Cajero y Contador (Cartera con el módulo Cartera completo; Cajero con Cartera y Mostrador
   completos, Caja para ver y Facturación completa; Despachador con Pedidos y Despachos completos y Stock para ver;
-  Contador con Mostrador y Caja para ver y Facturación completa).
+  Contador con Mostrador y Caja para ver y Facturación completa). Desde la fase 9, Cajero y Contador tienen además
+  Compras e Informes completos.
 - **No asignables**: `usuarios:administrar`, `distribuidora:configurar` y `sucursales:administrar`. Son solo del dueño.
 - **Sucursales** (`PUT /usuarios/{id}/permisos`): las que puede ver. Vacío = todas, incluidas las que se creen después.
   Lo de otra sucursal responde **404**, igual que lo de otra cuenta.
@@ -246,6 +248,31 @@ son solo del dueño.
 - Auditoría: `conexion_factus`, `facturacion_sucursal`, `documento_emitido`, `documento_validado`,
   `documento_rechazado` y `documento_descartado`.
 - PDF y XML se guardan en el almacenamiento privado (`SOPORTES_DIR`) y se sirven como descarga, sin caché.
+
+### Compras, informes y vendedores
+
+Desde las fases 8 y 9 (`docs/plan-fase8-9-compras-informes.md`): `compras:ver`, `compras:gestionar`, `informes:ver` e
+`informes:exportar`.
+
+| Quién | Ve | Hace |
+|---|---|---|
+| Dueño (`proveedor`) | Todo | Todo |
+| Equipo con `compras:ver` | Compras, terceros y el archivo de la factura del proveedor | — |
+| Equipo con `compras:gestionar` (perfiles *Cajero* y *Contador*) | Lo mismo | Registrar y anular compras, terceros, notas de ajuste |
+| Equipo con `informes:ver` | Los informes cuyos datos puede ver (ver abajo) | — |
+| Equipo con `informes:exportar` (perfiles *Cajero* y *Contador*) | Lo mismo | Descargar en CSV |
+| Equipo con `clientes:ver`, `pedidos:ver` o `informes:ver` | Los vendedores | — |
+| Equipo con `clientes:administrar` | Lo mismo | Crear y editar vendedores, asignarlos a los clientes |
+| Equipo con `pedidos:gestionar` | — | Cambiar el vendedor de un pedido |
+| Superadmin | Nada (403): son de cada cuenta | — |
+
+- Cada informe pide, además de `informes:ver`, el módulo de sus datos: ventas comercial (`pedidos:ver` o
+  `mostrador:ver`), ventas fiscal, IVA y rechazados (`facturacion:ver`), recaudo, caja y movimientos (`caja:ver`),
+  egresos y compras (`caja:ver` o `compras:ver`) y cartera (`cartera:ver`). Sin él, 403.
+- Todo se filtra por la cuenta y las sucursales visibles. La exportación tiene un límite de 20 por minuto por IP.
+- Reintentar o descartar un documento soporte sigue pidiendo `facturacion:gestionar` (como cualquier documento).
+- Auditoría: `tercero_creado`, `tercero_editado`, `compra_registrada`, `compra_anulada`, `vendedor_guardado`,
+  `vendedor_asignado` e `informe_exportado` (con el informe y el rango, nunca los datos).
 
 ### Registro de proveedores
 

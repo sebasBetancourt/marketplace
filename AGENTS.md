@@ -115,6 +115,8 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - **Guía de despacho**: una vigente por subpedido confirmado, numerada por sucursal (prefijo configurable, `GD` por defecto) y con los datos congelados al generarla. **No cambia el estado** del pedido. Se imprime en dos copias; el transportista sin cuenta la abre con un enlace que vence (sin documento del cliente ni precios). La ferretería la ve en *Mis pedidos*.
 - **Mostrador**: venta de contado en el punto de la sucursal, **sin bonos**, con el precio de esa sucursal (el cajero solo lo baja). Descuenta el stock **aunque no alcance** (queda anotado el descuadre). Pago en uno o dos medios. Se anula hasta 2 días después; luego, devoluciones.
 - **Caja**: una por sucursal, por turnos. Todo el efectivo (ventas, recibos, cobro de pedidos de contado al entregar, egresos) pasa por el turno abierto; sin caja abierta no se recibe efectivo. Cualquiera con Mostrador o Caja registra egresos.
+- **Compras**: a un tercero, con factura del proveedor o con **documento soporte** (Factus). La mercancía entra al inventario con su costo; el pago (de contado, por ahora) sale como egreso por lo pagado, después de retenciones. Corrección con **nota de ajuste**. Sin cuentas por pagar todavía.
+- **Informes**: ventas (comercial y fiscal), recaudo, caja, egresos y compras, movimientos, cartera al corte, IVA y rechazados, con CSV. Nunca cuentan documentos de prueba. **Vendedores** asignados por cliente y sucursal; la venta copia el suyo.
 - Moneda: COP. País: Colombia.
 
 ### Pendiente de aclarar con el distribuidor
@@ -142,7 +144,8 @@ Resumen:
 - **Cartera, recibos de caja y saldo a favor**: hechos (fase 3; detalle en `docs/plan-fase3-cartera.md`).
 - **Guía de despacho**: hecha (fase 4; detalle en `docs/plan-fase4-despacho.md`).
 - **Mostrador y caja**: hechos (fase 5; detalle en `docs/plan-fase5-mostrador-caja.md`).
-- **Facturación electrónica con Factus** (Integraciones, facturas, notas crédito y débito): hecha contra un Factus falso (fases 6 y 7; detalle en `docs/plan-fase6-7-facturacion.md`). Falta probarla con el sandbox real. Siguiente: fase 8 (documento soporte).
+- **Facturación electrónica con Factus** (Integraciones, facturas, notas crédito y débito): hecha contra un Factus falso (fases 6 y 7; detalle en `docs/plan-fase6-7-facturacion.md`). Falta probarla con el sandbox real.
+- **Compras, documento soporte, informes y vendedores**: hechos (fases 8 y 9; detalle en `docs/plan-fase8-9-compras-informes.md`). Siguiente: fase 10 (intereses de mora, pérdida de bonos por mora y prueba de entrega).
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
@@ -223,6 +226,8 @@ Principios:
 - El dinero de la caja y de las cuentas bancarias vive en `movimientos_caja`, de **solo inserción**; el saldo se suma. Toda entrada o salida pasa por `caja.Registrar` (en efectivo bloquea el turno abierto y no deja salir más de lo que hay).
 - El stock **solo** puede quedar negativo por el mostrador; `stock.Registrar` sigue sin dejarlo bajar de cero.
 - Los soportes de egresos son **privados** (`archivos.Privado`, `SOPORTES_DIR`): nunca se sirven como estáticos, solo por la API con sesión y permiso.
+- El documento soporte y la nota de ajuste viven en `documentos_electronicos` (con `tercero_id` en lugar de `cliente_id`). Una compra mueve stock y caja al registrarse; descartar su documento soporte la revierte.
+- Los informes se calculan al vuelo con SQL (`db/queries/informes.sql`, `internal/informes`); no hay tablas de resumen.
 
 ---
 

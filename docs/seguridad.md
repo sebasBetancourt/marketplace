@@ -90,7 +90,10 @@ Todas las respuestas llevan:
 - **Credenciales de terceros** (Factus): el secreto y la contraseña se guardan cifrados con `AUTH_ENCRYPTION_KEY`
   (AES-GCM, con la cuenta y el campo como contexto), nunca vuelven al navegador y no salen en registros ni auditoría.
   Solo la API llama a Factus; el navegador no, así que la CSP no cambia.
-- **Archivos privados** (soportes de egresos, PDF y XML de facturas): en `SOPORTES_DIR`, fuera de la carpeta pública,
+- **Exportación de informes** (CSV): solo con `informes:exportar` y el módulo de los datos, 20 descargas por minuto por
+  IP, sin caché y con auditoría (sin los datos). Las celdas de texto que empiezan por `=`, `+`, `-`, `@`, tabulador o
+  retorno llevan un apóstrofo delante, para que Excel no las ejecute como fórmulas (inyección de fórmulas).
+- **Archivos privados** (soportes de egresos, facturas de proveedores, PDF y XML de documentos electrónicos): en `SOPORTES_DIR`, fuera de la carpeta pública,
   con nombre opaco, permisos 0600 y sin caché. Se sirven solo con sesión y permiso, y los PDF y XML como descarga.
 
 ## Cabeceras del dashboard y la tienda

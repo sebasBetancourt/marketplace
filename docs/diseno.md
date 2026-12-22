@@ -39,9 +39,9 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 
   | Grupo | Secciones de hoy | Las que vienen |
   |---|---|---|
-  | **Ventas** | Pedidos, Despachos, Clientes, Bonos, Mostrador | — |
+  | **Ventas** | Pedidos, Despachos, Clientes, Bonos, Vendedores, Mostrador | — |
   | **Inventario** | Productos, Stock, Categorías | — |
-  | **Finanzas** | Cartera, Caja (con egresos), Facturación | Compras (documento soporte), Informes |
+  | **Finanzas** | Cartera, Caja (con egresos), Facturación, Compras, Informes | — |
   | **Administración** | Usuarios, Perfiles, Sucursales, Mi distribuidora, Integraciones, Proveedores | Configuración |
 
   Cada grupo se pliega con su título y el navegador lo recuerda; el grupo de la sección abierta nunca se esconde. Con
