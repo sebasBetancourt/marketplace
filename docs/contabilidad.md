@@ -383,7 +383,8 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 4. ✅ **Guía de despacho** (impresa en dos copias y virtual con Google Maps, enlace externo para el transportista y
    módulo de permisos *Despachos*). Hecha el 22 de diciembre de 2026; detalle en
    [`plan-fase4-despacho.md`](plan-fase4-despacho.md).
-5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
+5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja). Plan en
+   [`plan-fase5-mostrador-caja.md`](plan-fase5-mostrador-caja.md).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
 7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
 8. **Documento soporte** para compras y gastos.
