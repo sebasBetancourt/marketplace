@@ -1905,6 +1905,7 @@ paths:
                 cliente_id: { type: integer, format: int64 }
                 monto: { type: integer, format: int64 }
                 medio: { type: string, enum: [efectivo, transferencia] }
+                cuenta_bancaria_id: { type: [integer, "null"], format: int64, description: "Por transferencia: de qué cuenta sale" }
                 referencia: { type: string, maxLength: 100 }
                 motivo: { type: string, maxLength: 300 }
       responses:
@@ -2102,6 +2103,388 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Guia" }
         "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /integraciones/factus:
+    get:
+      tags: [facturacion]
+      summary: Conexiones de Factus de la cuenta (solo el dueño)
+      description: Nunca devuelve los secretos.
+      operationId: listarConexionesFactus
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ConexionFactus" } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [facturacion]
+      summary: Registrar una conexión de Factus (solo el dueño)
+      description: |
+        Credenciales cifradas con AUTH_ENCRYPTION_KEY. Al guardarla se prueba trayendo los rangos; si falla, queda
+        guardada con `ultimo_error` y `rangos` vacío.
+      operationId: crearConexionFactus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosConexionFactus" }
+      responses:
+        "201":
+          description: Guardada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConexionConRangos" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /integraciones/factus/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [facturacion]
+      summary: Editar una conexión (solo el dueño)
+      description: Sin client_secret o password se conservan los guardados. Se vuelve a probar.
+      operationId: editarConexionFactus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosConexionFactus" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConexionConRangos" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /integraciones/factus/{id}/rangos:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [facturacion]
+      summary: Probar la conexión y traer los rangos de numeración vigentes (solo el dueño)
+      operationId: rangosFactus
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/RangoFactus" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /integraciones/factus/sucursales:
+    get:
+      tags: [facturacion]
+      summary: Qué conexión y qué rangos usa cada sucursal (solo el dueño)
+      operationId: facturacionSucursales
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ConfigFacturacionSucursal" } }
+
+  /integraciones/factus/sucursales/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [facturacion]
+      summary: Elegir la conexión y los rangos de una sucursal (solo el dueño)
+      description: Varias sucursales pueden compartir una conexión. Pasar a producción pide `confirmo_produccion`.
+      operationId: configurarFacturacionSucursal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              properties:
+                conexion_id: { type: [integer, "null"], format: int64, description: "null = sin facturación" }
+                rango_factura: { $ref: "#/components/schemas/RangoElegido" }
+                rango_nota_credito: { $ref: "#/components/schemas/RangoElegido" }
+                rango_nota_debito: { $ref: "#/components/schemas/RangoElegido" }
+                confirmo_produccion: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ConfigFacturacionSucursal" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/unidades:
+    get:
+      tags: [facturacion]
+      summary: Unidades de medida de la DIAN (las de Factus)
+      operationId: unidadesDian
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [codigo, nombre]
+                      properties:
+                        codigo: { type: string, example: "94" }
+                        nombre: { type: string, example: unidad }
+
+  /facturacion/documentos:
+    get:
+      tags: [facturacion]
+      summary: Facturas y notas (facturacion:ver)
+      operationId: listarDocumentos
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: tipo, in: query, schema: { $ref: "#/components/schemas/TipoDocumentoElectronico" } }
+        - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoDocumentoElectronico" } }
+        - { name: cliente, in: query, schema: { type: integer, format: int64 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: "Número o cliente" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [filas, total, pagina]
+                properties:
+                  filas: { type: array, items: { $ref: "#/components/schemas/FilaDocumentoElectronico" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [facturacion]
+      summary: Una factura o nota (facturacion:ver)
+      operationId: obtenerDocumento
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/pdf:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [facturacion]
+      summary: El PDF (privado; si falta, se trae de Factus)
+      operationId: pdfDocumento
+      responses:
+        "200":
+          description: El PDF
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/xml:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [facturacion]
+      summary: El XML (privado)
+      operationId: xmlDocumento
+      responses:
+        "200":
+          description: El XML
+          content:
+            application/xml: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/pendientes:
+    get:
+      tags: [facturacion]
+      summary: Pedidos confirmados o entregados con algo por facturar (facturacion:ver)
+      operationId: pendientesPorFacturar
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: cliente, in: query, schema: { type: integer, format: int64 } }
+        - { name: subpedido, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PedidoPorFacturar" } }
+
+  /facturacion/vista-previa:
+    post:
+      tags: [facturacion]
+      summary: Arma la factura sin guardarla (facturacion:gestionar)
+      description: Dice qué datos fiscales le faltan al cliente.
+      operationId: vistaPreviaFactura
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaFactura" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VistaPreviaFactura" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/facturas:
+    post:
+      tags: [facturacion]
+      summary: Emitir una factura (facturacion:gestionar)
+      description: |
+        Desde líneas de pedidos (del mismo cliente y sucursal, completas o una parte), una venta de mostrador o
+        directa (productos de la sucursal, que descuentan stock, y conceptos libres; de contado el cobro entra a la
+        caja, a crédito nace la cuenta por cobrar al validarse). Se envía a Factus en el momento: queda `validada`,
+        `rechazada` (con los mensajes de la DIAN) o `enviando` (Factus no respondió; se reintenta solo).
+      operationId: emitirFactura
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaFactura" }
+      responses:
+        "201":
+          description: Creada (ver el estado)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/reintentar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [facturacion]
+      summary: Reenviar una rechazada con los datos del cliente corregidos (facturacion:gestionar)
+      operationId: reintentarDocumento
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/descartar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [facturacion]
+      summary: Descartar una rechazada (facturacion:gestionar)
+      description: Revierte lo que movió al crearse (stock y cobro de una directa; la venta de mostrador queda sin factura).
+      operationId: descartarDocumento
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/notas-credito:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [facturacion]
+      summary: Nota crédito sobre una factura validada (facturacion:gestionar)
+      description: |
+        Concepto 1 devolución parcial (líneas y cantidades), 2 anulación (todo lo que queda), 3 rebaja y 4 ajuste de
+        precio (un valor sin IVA por línea). Al validarse: en 1 y 2 el producto vuelve al inventario y el bono de lo
+        devuelto se descuenta; la cuenta por cobrar baja y lo que sobre queda como saldo a favor. Sobre una venta de
+        mostrador solo cubre lo fiscal (la devolución del mostrador ya movió stock y dinero).
+      operationId: notaCredito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaNota" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/notas-debito:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [facturacion]
+      summary: Nota débito sobre una factura validada (facturacion:gestionar)
+      description: Concepto 2 gastos por cobrar, 3 cambio del valor, 4 otros. Siempre cuenta por cobrar.
+      operationId: notaDebito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaNota" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /ferreteria/facturas/{id}/pdf:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [tienda]
+      summary: El PDF de una factura de la ferretería (solo validadas y de producción)
+      operationId: miFacturaPdf
+      responses:
+        "200":
+          description: El PDF
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
         "404": { $ref: "#/components/responses/Error" }
 
   /mostrador/productos:
@@ -3511,8 +3894,9 @@ components:
       allOf:
         - { $ref: "#/components/schemas/SubpedidoResumen" }
         - type: object
-          required: [bono, totales, despachado, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
+          required: [bono, totales, despachado, facturas, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
           properties:
+            facturas: { type: array, items: { $ref: "#/components/schemas/FacturaPedido" }, description: "Validadas y de producción" }
             despachado:
               description: La guía de despacho vigente (la ferretería la ve en /ferreteria/guias/{id}); null = sin despachar
               oneOf:
@@ -3597,7 +3981,7 @@ components:
 
     SubpedidoPanel:
       type: object
-      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion, guia]
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion, guia, facturas]
       properties:
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -3646,6 +4030,7 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/GuiaPedido"
+        facturas: { type: array, items: { $ref: "#/components/schemas/FacturaPedido" } }
 
     CuentaPedido:
       type: object
@@ -4141,6 +4526,7 @@ components:
         descripcion: { type: string, maxLength: 5000 }
         marca: { type: string, maxLength: 100 }
         unidad_venta: { type: string, maxLength: 30, description: "unidad, caja, paquete, metro… Por defecto: unidad" }
+        unidad_dian: { type: string, description: "Código DIAN (GET /facturacion/unidades). Por defecto 94; al editar, sin él se conserva" }
         categoria_id: { type: [integer, "null"], format: int64 }
         precio: { type: [integer, "null"], format: int64, minimum: 0, description: "COP sin IVA. null = sin precio (se negocia)" }
         iva_pct: { type: integer, enum: [0, 5, 19] }
@@ -4156,7 +4542,7 @@ components:
 
     Producto:
       type: object
-      required: [id, proveedor_id, proveedor_nombre, sucursal_id, sucursal_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, precio, iva_pct, stock, stock_minimo, costo_promedio, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
+      required: [id, proveedor_id, proveedor_nombre, sucursal_id, sucursal_nombre, categoria_id, categoria_nombre, sku, nombre, descripcion, marca, unidad_venta, unidad_dian, precio, iva_pct, stock, stock_minimo, costo_promedio, activo, estado, bloqueado_en, motivo_bloqueo, actualizado_en, imagenes]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -4171,6 +4557,7 @@ components:
         descripcion: { type: [string, "null"] }
         marca: { type: [string, "null"] }
         unidad_venta: { type: string }
+        unidad_dian: { type: string }
         precio: { type: [integer, "null"], format: int64 }
         iva_pct: { type: integer }
         stock: { type: integer }
@@ -4652,8 +5039,19 @@ components:
 
     VentaMostrador:
       type: object
-      required: [id, numero, sucursal_id, sucursal, sucursal_whatsapp, turno_id, cliente_id, cliente, cliente_documento, lineas, subtotal, descuento, iva, total, pagos, efectivo_recibido, vueltas, notas, devoluciones, devuelto, anulada, motivo_anulacion, puede_anular, creado_en, cajero]
+      required: [id, numero, sucursal_id, sucursal, sucursal_whatsapp, turno_id, cliente_id, cliente, cliente_documento, lineas, subtotal, descuento, iva, total, pagos, efectivo_recibido, vueltas, notas, devoluciones, devuelto, anulada, motivo_anulacion, puede_anular, factura, nota_pendiente, creado_en, cajero]
       properties:
+        factura:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, numero, estado, ambiente]
+              properties:
+                id: { type: integer, format: int64 }
+                numero: { type: [string, "null"] }
+                estado: { $ref: "#/components/schemas/EstadoDocumentoElectronico" }
+                ambiente: { type: string }
+        nota_pendiente: { type: boolean, description: "Facturada, con devoluciones que esperan su nota crédito" }
         id: { type: integer, format: int64 }
         numero: { type: string, example: VM-0001 }
         sucursal_id: { type: integer, format: int64 }
@@ -4716,6 +5114,323 @@ components:
         anulada: { type: boolean }
         cajero: { type: string }
 
+    ConexionFactus:
+      type: object
+      required: [id, nombre, version, ambiente, client_id, usuario, activa, verificada_en, ultimo_error, sucursales, creado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        version: { type: string, enum: [v2] }
+        ambiente: { type: string, enum: [sandbox, produccion] }
+        client_id: { type: string }
+        usuario: { type: string }
+        activa: { type: boolean }
+        verificada_en: { type: [string, "null"], format: date-time }
+        ultimo_error: { type: [string, "null"] }
+        sucursales: { type: integer, description: "Cuántas sucursales la usan" }
+        creado_en: { type: string, format: date-time }
+
+    DatosConexionFactus:
+      type: object
+      required: [nombre, ambiente, client_id, usuario]
+      properties:
+        nombre: { type: string, maxLength: 60 }
+        version: { type: string, enum: [v2] }
+        ambiente: { type: string, enum: [sandbox, produccion] }
+        client_id: { type: string }
+        client_secret: { type: string, description: "Al crear; al editar, solo si cambia" }
+        usuario: { type: string, description: "El correo de la cuenta de Factus" }
+        password: { type: string, description: "Al crear; al editar, solo si cambia" }
+        activa: { type: [boolean, "null"] }
+
+    RangoFactus:
+      type: object
+      required: [id, documento, prefijo, desde, hasta, actual, resolucion, vence, activo]
+      properties:
+        id: { type: integer, format: int64 }
+        documento: { type: string, example: Factura de Venta }
+        prefijo: { type: string }
+        desde: { type: integer, format: int64 }
+        hasta: { type: integer, format: int64 }
+        actual: { type: integer, format: int64 }
+        resolucion: { type: string }
+        vence: { type: [string, "null"] }
+        activo: { type: boolean }
+
+    ConexionConRangos:
+      type: object
+      required: [conexion, rangos]
+      properties:
+        conexion: { $ref: "#/components/schemas/ConexionFactus" }
+        rangos: { type: array, items: { $ref: "#/components/schemas/RangoFactus" } }
+
+    RangoElegido:
+      type: [object, "null"]
+      required: [id, prefijo]
+      properties:
+        id: { type: integer, format: int64 }
+        prefijo: { type: string }
+
+    ConfigFacturacionSucursal:
+      type: object
+      required: [sucursal_id, sucursal, activa, conexion_id, conexion, ambiente, rango_factura, rango_nota_credito, rango_nota_debito]
+      properties:
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        activa: { type: boolean }
+        conexion_id: { type: [integer, "null"], format: int64 }
+        conexion: { type: [string, "null"] }
+        ambiente: { type: [string, "null"], enum: [sandbox, produccion, null] }
+        rango_factura: { $ref: "#/components/schemas/RangoElegido" }
+        rango_nota_credito: { $ref: "#/components/schemas/RangoElegido" }
+        rango_nota_debito: { $ref: "#/components/schemas/RangoElegido" }
+
+    TipoDocumentoElectronico:
+      type: string
+      enum: [factura, nota_credito, nota_debito]
+
+    EstadoDocumentoElectronico:
+      type: string
+      enum: [enviando, validada, rechazada, descartada]
+
+    ClienteFactura:
+      type: object
+      required: [id, razon_social, tipo_documento, numero, dv, persona, direccion, telefono, email, tributo, responsabilidades, municipio]
+      properties:
+        id: { type: integer, format: int64 }
+        razon_social: { type: string }
+        tipo_documento: { type: string }
+        numero: { type: string }
+        dv: { type: string }
+        persona: { type: string }
+        direccion: { type: string }
+        telefono: { type: string }
+        email: { type: string }
+        tributo: { type: string }
+        responsabilidades: { type: array, items: { type: string } }
+        municipio: { type: string }
+
+    LineaDocumentoElectronico:
+      type: object
+      required: [id, producto_id, codigo, nombre, unidad, cantidad, precio, descuento, iva_pct, base, iva, total, devuelto]
+      properties:
+        id: { type: integer, format: int64 }
+        producto_id: { type: [integer, "null"], format: int64 }
+        codigo: { type: string }
+        nombre: { type: string }
+        unidad: { type: string }
+        cantidad: { type: integer }
+        precio: { type: integer, format: int64, description: "Sin IVA" }
+        descuento: { type: integer, format: int64 }
+        iva_pct: { type: integer }
+        base: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        devuelto: { type: integer, description: "De una factura: lo corregido por notas crédito" }
+
+    DocumentoElectronico:
+      type: object
+      required: [id, sucursal_id, sucursal, ambiente, tipo, estado, origen, factura_id, factura_numero, concepto, venta_mostrador_id, cliente, forma_pago, vence_en, observacion, lineas, subtotal, descuento, iva, total, total_factus, numero, cufe, qr, url_publica, validado_en, errores_dian, ultimo_error, intentos, con_pdf, con_xml, subpedidos, notas, devoluciones_sin_nota, creado_en, creado_por]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        ambiente: { type: string, enum: [sandbox, produccion], description: "sandbox = de prueba" }
+        tipo: { $ref: "#/components/schemas/TipoDocumentoElectronico" }
+        estado: { $ref: "#/components/schemas/EstadoDocumentoElectronico" }
+        origen: { type: [string, "null"], enum: [pedido, mostrador, directa, null] }
+        factura_id: { type: [integer, "null"], format: int64 }
+        factura_numero: { type: [string, "null"] }
+        concepto: { type: [integer, "null"] }
+        venta_mostrador_id: { type: [integer, "null"], format: int64 }
+        cliente: { $ref: "#/components/schemas/ClienteFactura" }
+        forma_pago: { $ref: "#/components/schemas/FormaPago" }
+        vence_en: { type: [string, "null"], format: date }
+        observacion: { type: [string, "null"] }
+        lineas: { type: array, items: { $ref: "#/components/schemas/LineaDocumentoElectronico" } }
+        subtotal: { type: integer, format: int64 }
+        descuento: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        total_factus: { type: [integer, "null"], format: int64, description: "El que calculó Factus" }
+        numero: { type: [string, "null"] }
+        cufe: { type: [string, "null"], description: "CUFE de la factura o CUDE de la nota" }
+        qr: { type: [string, "null"] }
+        url_publica: { type: [string, "null"] }
+        validado_en: { type: [string, "null"], format: date-time }
+        errores_dian: { type: [object, "null"], additionalProperties: true }
+        ultimo_error: { type: [string, "null"] }
+        intentos: { type: integer }
+        con_pdf: { type: boolean }
+        con_xml: { type: boolean }
+        subpedidos:
+          type: array
+          items:
+            type: object
+            required: [subpedido_id, pedido_id]
+            properties:
+              subpedido_id: { type: integer, format: int64 }
+              pedido_id: { type: integer, format: int64 }
+        notas:
+          type: array
+          items:
+            type: object
+            required: [id, tipo, estado, concepto, numero, total, creado_en]
+            properties:
+              id: { type: integer, format: int64 }
+              tipo: { $ref: "#/components/schemas/TipoDocumentoElectronico" }
+              estado: { $ref: "#/components/schemas/EstadoDocumentoElectronico" }
+              concepto: { type: integer }
+              numero: { type: [string, "null"] }
+              total: { type: integer, format: int64 }
+              creado_en: { type: string, format: date-time }
+        devoluciones_sin_nota:
+          type: array
+          description: Devoluciones del mostrador de esta factura que esperan su nota crédito
+          items:
+            type: object
+            required: [id, total, motivo, creado_en]
+            properties:
+              id: { type: integer, format: int64 }
+              total: { type: integer, format: int64 }
+              motivo: { type: string }
+              creado_en: { type: string, format: date-time }
+        creado_en: { type: string, format: date-time }
+        creado_por: { type: string }
+
+    FilaDocumentoElectronico:
+      type: object
+      required: [id, sucursal_id, sucursal, ambiente, tipo, estado, origen, numero, cliente, total, creado_en, factura_numero, aviso_devolucion]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        ambiente: { type: string, enum: [sandbox, produccion] }
+        tipo: { $ref: "#/components/schemas/TipoDocumentoElectronico" }
+        estado: { $ref: "#/components/schemas/EstadoDocumentoElectronico" }
+        origen: { type: [string, "null"] }
+        numero: { type: [string, "null"] }
+        cliente: { type: string }
+        total: { type: integer, format: int64 }
+        creado_en: { type: string, format: date-time }
+        factura_numero: { type: [string, "null"] }
+        aviso_devolucion: { type: boolean, description: "Venta de mostrador facturada con devoluciones sin nota crédito" }
+
+    PedidoPorFacturar:
+      type: object
+      required: [subpedido_id, pedido_id, estado, sucursal_id, cliente_id, cliente, forma_pago, lineas]
+      properties:
+        subpedido_id: { type: integer, format: int64 }
+        pedido_id: { type: integer, format: int64 }
+        estado: { $ref: "#/components/schemas/EstadoPedido" }
+        sucursal_id: { type: integer, format: int64 }
+        cliente_id: { type: integer, format: int64 }
+        cliente: { type: string }
+        forma_pago: { type: [string, "null"] }
+        lineas:
+          type: array
+          items:
+            type: object
+            required: [detalle_id, sku, nombre, cantidad, facturado, pendiente, precio, iva_pct]
+            properties:
+              detalle_id: { type: integer, format: int64 }
+              sku: { type: string }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              facturado: { type: integer }
+              pendiente: { type: integer }
+              precio: { type: integer, format: int64 }
+              iva_pct: { type: integer }
+
+    NuevaFactura:
+      type: object
+      description: Uno de los tres orígenes (pedido, venta_mostrador_id o directa)
+      properties:
+        sucursal_id: { type: [integer, "null"], format: int64, description: "Directa: la sucursal" }
+        pedido:
+          type: array
+          items:
+            type: object
+            required: [detalle_id, cantidad]
+            properties:
+              detalle_id: { type: integer, format: int64 }
+              cantidad: { type: integer, minimum: 1 }
+        venta_mostrador_id: { type: [integer, "null"], format: int64 }
+        directa:
+          type: array
+          items:
+            type: object
+            required: [cantidad]
+            properties:
+              producto_id: { type: [integer, "null"], format: int64, description: "Sin él, un concepto libre" }
+              nombre: { type: string }
+              unidad: { type: string }
+              cantidad: { type: integer, minimum: 1 }
+              precio: { type: [integer, "null"], format: int64, description: "Sin IVA; sin él, el del producto" }
+              iva_pct: { type: [integer, "null"] }
+        cliente_id: { type: [integer, "null"], format: int64 }
+        forma_pago: { type: string, enum: [contado, credito] }
+        pagos: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/PagoCaja" } }
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        observacion: { type: string, maxLength: 500 }
+
+    VistaPreviaFactura:
+      type: object
+      required: [cliente, faltan, forma_pago, vence_en, lineas, subtotal, descuento, iva, total, ambiente]
+      properties:
+        cliente: { $ref: "#/components/schemas/ClienteFactura" }
+        faltan: { type: array, items: { type: string }, description: "Datos fiscales que le faltan al cliente" }
+        forma_pago: { type: string }
+        vence_en: { type: [string, "null"], format: date-time }
+        lineas:
+          type: array
+          items:
+            type: object
+            required: [codigo, nombre, unidad, cantidad, precio, descuento, iva_pct, total]
+            properties:
+              codigo: { type: string }
+              nombre: { type: string }
+              unidad: { type: string }
+              cantidad: { type: integer }
+              precio: { type: integer, format: int64 }
+              descuento: { type: integer, format: int64 }
+              iva_pct: { type: integer }
+              total: { type: integer, format: int64 }
+        subtotal: { type: integer, format: int64 }
+        descuento: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        ambiente: { type: string }
+
+    NuevaNota:
+      type: object
+      required: [concepto, motivo]
+      properties:
+        concepto: { type: integer, description: "Crédito: 1 devolución, 2 anulación, 3 rebaja, 4 ajuste. Débito: 2 gastos, 3 cambio del valor, 4 otros" }
+        motivo: { type: string, maxLength: 500 }
+        lineas:
+          type: array
+          items:
+            type: object
+            properties:
+              detalle_id: { type: integer, format: int64, description: "Nota crédito: la línea de la factura" }
+              cantidad: { type: integer, description: "Devolución" }
+              valor: { type: integer, format: int64, description: "Rebaja, ajuste o nota débito: sin IVA" }
+              nombre: { type: string, description: "Nota débito: el concepto" }
+              iva_pct: { type: integer, description: "Nota débito" }
+
+    FacturaPedido:
+      type: object
+      required: [id, numero, estado, ambiente, total, con_pdf, creado_en]
+      properties:
+        id: { type: integer, format: int64 }
+        numero: { type: [string, "null"] }
+        estado: { $ref: "#/components/schemas/EstadoDocumentoElectronico" }
+        ambiente: { type: string, enum: [sandbox, produccion] }
+        total: { type: integer, format: int64 }
+        con_pdf: { type: boolean }
+        creado_en: { type: string, format: date-time }
+
     MedioPago:
       type: string
       enum: [efectivo, transferencia]
@@ -4730,7 +5445,7 @@ components:
 
     OrigenMovimientoCaja:
       type: string
-      enum: [venta, anulacion_venta, devolucion, recibo, anulacion_recibo, cobro_pedido, ingreso, anulacion_ingreso, egreso, anulacion_egreso, traslado, saldo_inicial]
+      enum: [venta, anulacion_venta, devolucion, recibo, anulacion_recibo, cobro_pedido, ingreso, anulacion_ingreso, egreso, anulacion_egreso, traslado, saldo_inicial, cobro_factura, anulacion_cobro_factura, devolucion_saldo_favor]
 
     TotalTurno:
       type: object

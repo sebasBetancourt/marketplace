@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,6 +80,7 @@ type Producto struct {
 	Descripcion     *string
 	Marca           *string
 	UnidadVenta     string
+	UnidadDian      string // código DIAN de la unidad (fase 6)
 	Precio          *int64 // COP sin IVA; nil = sin precio (se negocia)
 	IvaPct          int16
 	Stock           int32
@@ -150,7 +152,7 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Pr
 			ID: f.ID, ProveedorID: f.ProveedorID, ProveedorNombre: f.ProveedorNombre,
 			SucursalID: f.SucursalID, SucursalNombre: f.SucursalNombre,
 			CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
-			SKU: f.Sku, Nombre: f.Nombre, Marca: ptrTexto(f.Marca), UnidadVenta: f.UnidadVenta,
+			SKU: f.Sku, Nombre: f.Nombre, Marca: ptrTexto(f.Marca), UnidadVenta: f.UnidadVenta, UnidadDian: f.UnidadDian,
 			Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock, StockMinimo: f.StockMinimo,
 			CostoPromedio: ptrInt8(f.CostoPromedio), Activo: f.Activo,
 			BloqueadoEn: ptrTiempo(f.BloqueadoEn), MotivoBloqueo: ptrTexto(f.MotivoBloqueo),
@@ -185,7 +187,7 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Pro
 		SucursalID: f.SucursalID, SucursalNombre: f.SucursalNombre,
 		CategoriaID: ptrInt8(f.CategoriaID), CategoriaNombre: ptrTexto(f.CategoriaNombre),
 		SKU: f.Sku, Nombre: f.Nombre, Slug: f.Slug, Descripcion: ptrTexto(f.Descripcion), Marca: ptrTexto(f.Marca),
-		UnidadVenta: f.UnidadVenta, Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock,
+		UnidadVenta: f.UnidadVenta, UnidadDian: f.UnidadDian, Precio: ptrInt8(f.Precio), IvaPct: f.IvaPct, Stock: f.Stock,
 		StockMinimo: f.StockMinimo, CostoPromedio: ptrInt8(f.CostoPromedio), Activo: f.Activo,
 		BloqueadoEn: ptrTiempo(f.BloqueadoEn), MotivoBloqueo: ptrTexto(f.MotivoBloqueo),
 		CreadoEn: ptrTiempo(f.CreadoEn), ActualizadoEn: f.ActualizadoEn.Time,
@@ -206,6 +208,9 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Pro
 // Cambios
 // ---------------------------------------------------------------------------
 
+// UnidadesDian: los códigos de unidad de medida de Factus (tabla unidades_dian, migración 00015).
+var UnidadesDian = []string{"94", "BX", "CMT", "HUR", "KGM", "LBR", "LTR", "MLT", "MTK", "MTQ", "MTR", "NMP", "NPR", "DAY", "DZN", "GLL", "GRM", "WEE"}
+
 // Datos son los campos que edita el proveedor.
 type Datos struct {
 	Nombre      string
@@ -213,6 +218,7 @@ type Datos struct {
 	Descripcion string
 	Marca       string
 	UnidadVenta string
+	UnidadDian  string
 	CategoriaID *int64
 	Precio      *int64
 	IvaPct      int16
@@ -248,7 +254,7 @@ func (s *Service) Crear(ctx context.Context, actor auth.Sesion, sucursalID *int6
 		id, err = q.CrearProducto(ctx, db.CrearProductoParams{
 			ProveedorID: proveedorID, SucursalID: sucursal, CategoriaID: pgInt8(limpio.CategoriaID), Sku: limpio.SKU,
 			Nombre: limpio.Nombre, Slug: slugLibre, Descripcion: texto(limpio.Descripcion), Marca: texto(limpio.Marca),
-			UnidadVenta: limpio.UnidadVenta, Precio: pgInt8(limpio.Precio), IvaPct: limpio.IvaPct,
+			UnidadVenta: limpio.UnidadVenta, UnidadDian: limpio.UnidadDian, Precio: pgInt8(limpio.Precio), IvaPct: limpio.IvaPct,
 			Stock: stockInicial, Activo: limpio.Activo,
 		})
 		if err != nil {
@@ -282,6 +288,10 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, d Dat
 	if actor.ProveedorID == nil {
 		return Producto{}, ErrSoloProveedores
 	}
+	// Sin unidad DIAN (por ejemplo, una importación sin esa columna) se conserva la que tenía.
+	if d.UnidadDian == "" {
+		d.UnidadDian = p.UnidadDian
+	}
 	limpio, err := validar(d)
 	if err != nil {
 		return Producto{}, err
@@ -290,7 +300,7 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, d Dat
 	err = database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		err := q.ActualizarProducto(ctx, db.ActualizarProductoParams{
 			ID: p.ID, CategoriaID: pgInt8(limpio.CategoriaID), Sku: limpio.SKU, Nombre: limpio.Nombre,
-			Descripcion: texto(limpio.Descripcion), Marca: texto(limpio.Marca), UnidadVenta: limpio.UnidadVenta,
+			Descripcion: texto(limpio.Descripcion), Marca: texto(limpio.Marca), UnidadVenta: limpio.UnidadVenta, UnidadDian: limpio.UnidadDian,
 			Precio: pgInt8(limpio.Precio), IvaPct: limpio.IvaPct, Activo: limpio.Activo,
 		})
 		if err != nil {
@@ -374,6 +384,12 @@ func validar(d Datos) (Datos, error) {
 		d.UnidadVenta = "unidad"
 	}
 	d.UnidadVenta = strings.ToLower(d.UnidadVenta)
+	if d.UnidadDian == "" {
+		d.UnidadDian = "94"
+	}
+	if !slices.Contains(UnidadesDian, d.UnidadDian) {
+		return d, validacion.Nuevo("unidad_dian", "Elige la unidad de la DIAN")
+	}
 	if d.Precio != nil && (*d.Precio < 0 || *d.Precio > maxPrecio) {
 		return d, validacion.Nuevo("precio", "Revisa el precio")
 	}

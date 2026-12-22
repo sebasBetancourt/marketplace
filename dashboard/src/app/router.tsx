@@ -22,6 +22,10 @@ import { MovimientosPage as MovimientosCajaPage } from '@/features/caja/Movimien
 import { TurnoPage } from '@/features/caja/TurnoPage'
 import { DespachosPage } from '@/features/despachos/DespachosPage'
 import { MostradorPage } from '@/features/mostrador/MostradorPage'
+import { DocumentoPage } from '@/features/facturacion/DocumentoPage'
+import { FacturacionPage } from '@/features/facturacion/FacturacionPage'
+import { IntegracionesPage } from '@/features/facturacion/IntegracionesPage'
+import { NuevaFacturaPage } from '@/features/facturacion/NuevaFacturaPage'
 import { VentaPage } from '@/features/mostrador/VentaPage'
 import { VentasPage } from '@/features/mostrador/VentasPage'
 import { GuiaPage } from '@/features/despachos/GuiaPage'
@@ -80,6 +84,10 @@ export const router = createBrowserRouter([
           { path: 'mostrador/ventas', element: <VentasPage /> },
           { path: 'mostrador/ventas/:id', element: <VentaPage /> },
           { path: 'caja', element: <CajaPage /> },
+          { path: 'facturacion', element: <FacturacionPage /> },
+          { path: 'facturacion/nueva', element: <NuevaFacturaPage /> },
+          { path: 'facturacion/:id', element: <DocumentoPage /> },
+          { path: 'integraciones', element: <IntegracionesPage /> },
           { path: 'caja/movimientos', element: <MovimientosCajaPage /> },
           { path: 'caja/turnos/:id', element: <TurnoPage /> },
           { path: 'caja/egresos', element: <EgresosPage /> },

@@ -17,6 +17,7 @@ import {
   useEstadoCuenta,
   type CuentaEstado,
   type EstadoCuentaSucursal,
+  useCuentasBancarias,
 } from '@/features/cartera/api'
 import { RegistrarPago } from '@/features/cartera/RegistrarPago'
 import { formatoDia, nombreCuenta, textoEstadoCuenta, textoMovimientoFavor } from '@/features/cartera/textos'
@@ -307,7 +308,10 @@ function SaldoAFavor({ clienteId, s, gestiona }: { clienteId: number; s: EstadoC
   const devolver = useDevolverSaldoFavor()
   const [monto, setMonto] = useState('')
   const [medio, setMedio] = useState<'efectivo' | 'transferencia'>('efectivo')
+  const [cuenta, setCuenta] = useState('')
   const [motivo, setMotivo] = useState('')
+  const bancarias = useCuentasBancarias(devolviendo)
+  const cuentas = (bancarias.data?.items ?? []).filter((c) => c.activa && (c.sucursal_id === null || c.sucursal_id === s.sucursal_id))
 
   return (
     <Tarjeta className="overflow-hidden text-sm">
@@ -327,7 +331,14 @@ function SaldoAFavor({ clienteId, s, gestiona }: { clienteId: number; s: EstadoC
           onSubmit={(e) => {
             e.preventDefault()
             devolver.mutate(
-              { sucursal_id: s.sucursal_id, cliente_id: clienteId, monto: Number(monto), medio, motivo },
+              {
+                sucursal_id: s.sucursal_id,
+                cliente_id: clienteId,
+                monto: Number(monto),
+                medio,
+                cuenta_bancaria_id: medio === 'transferencia' ? Number(cuenta) || null : null,
+                motivo,
+              },
               { onSuccess: () => setDevolviendo(false) },
             )
           }}
@@ -352,6 +363,20 @@ function SaldoAFavor({ clienteId, s, gestiona }: { clienteId: number; s: EstadoC
             </label>
             <Campo etiqueta="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />
           </div>
+          {medio === 'transferencia' && (
+            <label className="flex flex-col gap-1 sm:w-80">
+              <span className="text-sm font-medium text-zinc-800">Cuenta de donde sale</span>
+              <select value={cuenta} onChange={(e) => setCuenta(e.target.value)} className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm">
+                <option value="">Elige la cuenta</option>
+                {cuentas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.banco} {c.numero.slice(-4).padStart(8, '*')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="text-xs text-zinc-500">El dinero sale de la caja (efectivo, con la caja abierta) o de la cuenta.</p>
           {devolver.isError && <Alerta tipo="error">{devolver.error.message}</Alerta>}
           <div className="flex gap-2">
             <Boton type="submit" cargando={devolver.isPending}>

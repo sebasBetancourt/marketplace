@@ -65,6 +65,7 @@ type productoResponse struct {
 	Descripcion     *string    `json:"descripcion"`
 	Marca           *string    `json:"marca"`
 	UnidadVenta     string     `json:"unidad_venta"`
+	UnidadDian      string     `json:"unidad_dian"`
 	Precio          *int64     `json:"precio"`
 	IvaPct          int16      `json:"iva_pct"`
 	Stock           int32      `json:"stock"`
@@ -160,6 +161,7 @@ type datosRequest struct {
 	Descripcion string `json:"descripcion"`
 	Marca       string `json:"marca"`
 	UnidadVenta string `json:"unidad_venta"`
+	UnidadDian  string `json:"unidad_dian"`
 	CategoriaID *int64 `json:"categoria_id"`
 	Precio      *int64 `json:"precio"`
 	IvaPct      int16  `json:"iva_pct"`

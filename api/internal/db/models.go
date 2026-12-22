@@ -292,6 +292,7 @@ const (
 	MotivoMovimientoStockPerdida        MotivoMovimientoStock = "perdida"
 	MotivoMovimientoStockDevolucion     MotivoMovimientoStock = "devolucion"
 	MotivoMovimientoStockVentaMostrador MotivoMovimientoStock = "venta_mostrador"
+	MotivoMovimientoStockFacturaDirecta MotivoMovimientoStock = "factura_directa"
 )
 
 func (e *MotivoMovimientoStock) Scan(src interface{}) error {
@@ -336,7 +337,8 @@ func (e MotivoMovimientoStock) Valid() bool {
 		MotivoMovimientoStockAjuste,
 		MotivoMovimientoStockPerdida,
 		MotivoMovimientoStockDevolucion,
-		MotivoMovimientoStockVentaMostrador:
+		MotivoMovimientoStockVentaMostrador,
+		MotivoMovimientoStockFacturaDirecta:
 		return true
 	}
 	return false
@@ -451,11 +453,12 @@ func (e RolUsuario) Valid() bool {
 type TipoMovimientoBilletera string
 
 const (
-	TipoMovimientoBilleteraAbono       TipoMovimientoBilletera = "abono"
-	TipoMovimientoBilleteraUso         TipoMovimientoBilletera = "uso"
-	TipoMovimientoBilleteraDevolucion  TipoMovimientoBilletera = "devolucion"
-	TipoMovimientoBilleteraVencimiento TipoMovimientoBilletera = "vencimiento"
-	TipoMovimientoBilleteraAjuste      TipoMovimientoBilletera = "ajuste"
+	TipoMovimientoBilleteraAbono               TipoMovimientoBilletera = "abono"
+	TipoMovimientoBilleteraUso                 TipoMovimientoBilletera = "uso"
+	TipoMovimientoBilleteraDevolucion          TipoMovimientoBilletera = "devolucion"
+	TipoMovimientoBilleteraVencimiento         TipoMovimientoBilletera = "vencimiento"
+	TipoMovimientoBilleteraAjuste              TipoMovimientoBilletera = "ajuste"
+	TipoMovimientoBilleteraReversionDevolucion TipoMovimientoBilletera = "reversion_devolucion"
 )
 
 func (e *TipoMovimientoBilletera) Scan(src interface{}) error {
@@ -499,7 +502,8 @@ func (e TipoMovimientoBilletera) Valid() bool {
 		TipoMovimientoBilleteraUso,
 		TipoMovimientoBilleteraDevolucion,
 		TipoMovimientoBilleteraVencimiento,
-		TipoMovimientoBilleteraAjuste:
+		TipoMovimientoBilleteraAjuste,
+		TipoMovimientoBilleteraReversionDevolucion:
 		return true
 	}
 	return false
@@ -644,6 +648,24 @@ type Cliente struct {
 	FiscalActualizadoPor pgtype.Int8
 }
 
+type ConexionesFactu struct {
+	ID            int64
+	ProveedorID   int64
+	Nombre        string
+	Version       string
+	Ambiente      string
+	ClientID      string
+	ClientSecret  []byte
+	Usuario       string
+	Password      []byte
+	Activa        bool
+	VerificadaEn  pgtype.Timestamptz
+	UltimoError   pgtype.Text
+	CreadoPor     int64
+	CreadoEn      pgtype.Timestamptz
+	ActualizadoEn pgtype.Timestamptz
+}
+
 type Consecutivo struct {
 	SucursalID int64
 	Tipo       string
@@ -678,12 +700,12 @@ type CuentasPorCobrar struct {
 	Descuento         int64
 	Iva               int64
 	Total             int64
-	FacturaID         pgtype.Int8
 	AnuladaEn         pgtype.Timestamptz
 	AnuladaPor        pgtype.Int8
 	MotivoAnulacion   pgtype.Text
 	CreadoPor         pgtype.Int8
 	CreadoEn          pgtype.Timestamptz
+	DocumentoID       pgtype.Int8
 }
 
 type DetalleDevolucionMostrador struct {
@@ -692,6 +714,25 @@ type DetalleDevolucionMostrador struct {
 	DetalleID    int64
 	Cantidad     int32
 	Total        int64
+}
+
+type DetalleDocumentoElectronico struct {
+	ID                      int64
+	DocumentoID             int64
+	DetallePedidoID         pgtype.Int8
+	DetalleVentaMostradorID pgtype.Int8
+	DetalleFacturaID        pgtype.Int8
+	ProductoID              pgtype.Int8
+	Codigo                  string
+	Nombre                  string
+	UnidadDian              string
+	Cantidad                int32
+	Precio                  int64
+	Descuento               int64
+	IvaPct                  int16
+	Base                    int64
+	Iva                     int64
+	Total                   int64
 }
 
 type DetallePedido struct {
@@ -727,14 +768,60 @@ type DetalleVentaMostrador struct {
 }
 
 type DevolucionMostrador struct {
-	ID          int64
-	ProveedorID int64
-	SucursalID  int64
-	VentaID     int64
-	Total       int64
-	Motivo      string
-	CreadoPor   int64
-	CreadoEn    pgtype.Timestamptz
+	ID            int64
+	ProveedorID   int64
+	SucursalID    int64
+	VentaID       int64
+	Total         int64
+	Motivo        string
+	CreadoPor     int64
+	CreadoEn      pgtype.Timestamptz
+	RequiereNota  bool
+	NotaCreditoID pgtype.Int8
+}
+
+type DocumentoSubpedido struct {
+	DocumentoID int64
+	SubpedidoID int64
+}
+
+type DocumentosElectronico struct {
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	ConexionID       int64
+	Ambiente         string
+	Tipo             string
+	Referencia       string
+	Estado           string
+	Intentos         int32
+	ProximoIntentoEn pgtype.Timestamptz
+	Origen           pgtype.Text
+	FacturaID        pgtype.Int8
+	Concepto         pgtype.Int2
+	VentaMostradorID pgtype.Int8
+	ClienteID        int64
+	Cliente          []byte
+	FormaPago        string
+	VenceEn          pgtype.Date
+	Pagos            []byte
+	Observacion      pgtype.Text
+	Subtotal         int64
+	Descuento        int64
+	Iva              int64
+	Total            int64
+	TotalFactus      pgtype.Int8
+	Numero           pgtype.Text
+	Cufe             pgtype.Text
+	Qr               pgtype.Text
+	UrlPublica       pgtype.Text
+	ValidadoEn       pgtype.Timestamptz
+	ErroresDian      []byte
+	UltimoError      pgtype.Text
+	Pdf              pgtype.Text
+	Xml              pgtype.Text
+	CreadoPor        int64
+	CreadoEn         pgtype.Timestamptz
 }
 
 type Egreso struct {
@@ -844,6 +931,8 @@ type MovimientoCaja struct {
 	TrasladoID       pgtype.Int8
 	CreadoPor        int64
 	CreadoEn         pgtype.Timestamptz
+	DocumentoID      pgtype.Int8
+	SaldoFavorID     pgtype.Int8
 }
 
 type MovimientoStock struct {
@@ -877,13 +966,14 @@ type MovimientosBilletera struct {
 }
 
 type MovimientosCartera struct {
-	ID        int64
-	CuentaID  int64
-	Tipo      string
-	Monto     int64
-	ReciboID  pgtype.Int8
-	CreadoPor pgtype.Int8
-	CreadoEn  pgtype.Timestamptz
+	ID          int64
+	CuentaID    int64
+	Tipo        string
+	Monto       int64
+	ReciboID    pgtype.Int8
+	CreadoPor   pgtype.Int8
+	CreadoEn    pgtype.Timestamptz
+	DocumentoID pgtype.Int8
 }
 
 type MovimientosSaldoFavor struct {
@@ -898,6 +988,7 @@ type MovimientosSaldoFavor struct {
 	Nota        pgtype.Text
 	CreadoPor   pgtype.Int8
 	CreadoEn    pgtype.Timestamptz
+	DocumentoID pgtype.Int8
 }
 
 type Municipio struct {
@@ -976,6 +1067,7 @@ type Producto struct {
 	// Promedio ponderado; se recalcula en cada entrada con costo.
 	CostoPromedio pgtype.Int8
 	SucursalID    int64
+	UnidadDian    string
 }
 
 type ProductoImagen struct {
@@ -1075,24 +1167,31 @@ type Sesion struct {
 }
 
 type Sucursale struct {
-	ID                  int64
-	ProveedorID         int64
-	Nombre              string
-	Slug                string
-	Ciudad              string
-	Direccion           pgtype.Text
-	Whatsapp            pgtype.Text
-	Email               pgtype.Text
-	VisibilidadPrecios  VisibilidadPrecios
-	EsPrincipal         bool
-	Activa              bool
-	CreadoEn            pgtype.Timestamptz
-	ActualizadoEn       pgtype.Timestamptz
-	PlazoCreditoDefecto int32
-	PrefijoRecibo       string
-	FechaCorteCartera   pgtype.Date
-	PrefijoGuia         string
-	PrefijoVenta        string
+	ID                      int64
+	ProveedorID             int64
+	Nombre                  string
+	Slug                    string
+	Ciudad                  string
+	Direccion               pgtype.Text
+	Whatsapp                pgtype.Text
+	Email                   pgtype.Text
+	VisibilidadPrecios      VisibilidadPrecios
+	EsPrincipal             bool
+	Activa                  bool
+	CreadoEn                pgtype.Timestamptz
+	ActualizadoEn           pgtype.Timestamptz
+	PlazoCreditoDefecto     int32
+	PrefijoRecibo           string
+	FechaCorteCartera       pgtype.Date
+	PrefijoGuia             string
+	PrefijoVenta            string
+	ConexionFactusID        pgtype.Int8
+	RangoFacturaID          pgtype.Int4
+	RangoFacturaPrefijo     pgtype.Text
+	RangoNotaCreditoID      pgtype.Int4
+	RangoNotaCreditoPrefijo pgtype.Text
+	RangoNotaDebitoID       pgtype.Int4
+	RangoNotaDebitoPrefijo  pgtype.Text
 }
 
 type TrasladoCaja struct {
@@ -1120,6 +1219,11 @@ type TurnoCaja struct {
 	Esperado    pgtype.Int8
 	Contado     pgtype.Int8
 	NotaCierre  pgtype.Text
+}
+
+type UnidadesDian struct {
+	Codigo string
+	Nombre string
 }
 
 type Usuario struct {
@@ -1166,4 +1270,5 @@ type VentaMostrador struct {
 	MotivoAnulacion  pgtype.Text
 	CreadoPor        int64
 	CreadoEn         pgtype.Timestamptz
+	FacturaID        pgtype.Int8
 }

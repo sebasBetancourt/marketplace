@@ -1,4 +1,4 @@
-import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, Truck, Banknote, ShoppingBasket, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
+import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, Truck, Banknote, ShoppingBasket, FileText, Plug, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
 import type { Grupo } from '@/app/grupos'
 import type { Usuario } from '@/features/auth/roles'
 
@@ -33,10 +33,12 @@ export const navegacion: ItemNavegacion[] = [
   // Finanzas
   { ruta: '/cartera', etiqueta: 'Cartera', icono: Wallet, grupo: 'finanzas', permisos: ['cartera:ver'], sinonimos: ['cobros', 'pagos', 'crédito', 'recibos', 'deudas', 'cuentas por cobrar'] },
   { ruta: '/caja', etiqueta: 'Caja', icono: Banknote, grupo: 'finanzas', permisos: ['caja:ver', 'mostrador:ver'], sinonimos: ['efectivo', 'egresos', 'gastos', 'cierre', 'turno', 'consignación', 'bancos'] },
+  { ruta: '/facturacion', etiqueta: 'Facturación', icono: FileText, grupo: 'finanzas', permisos: ['facturacion:ver'], sinonimos: ['factura electrónica', 'DIAN', 'notas crédito', 'notas débito', 'factus', 'CUFE'] },
   // Administración
   { ruta: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, grupo: 'administracion', permisos: ['usuarios:administrar'], sinonimos: ['equipo', 'cuentas', 'roles'] },
   { ruta: '/perfiles', etiqueta: 'Perfiles', icono: ShieldCheck, grupo: 'administracion', permisos: ['usuarios:administrar'], soloCuenta: true, sinonimos: ['permisos', 'equipo', 'accesos'] },
   { ruta: '/sucursales', etiqueta: 'Sucursales', icono: Warehouse, grupo: 'administracion', permisos: ['sucursales:administrar'], sinonimos: ['puntos de venta', 'sedes', 'vendedores', 'configuración'] },
+  { ruta: '/integraciones', etiqueta: 'Integraciones', icono: Plug, grupo: 'administracion', permisos: ['distribuidora:configurar'], soloCuenta: true, sinonimos: ['factus', 'conexiones', 'credenciales', 'API'] },
   { ruta: '/mi-distribuidora', etiqueta: 'Mi distribuidora', icono: Building2, grupo: 'administracion', permisos: ['distribuidora:configurar'], sinonimos: ['configuración', 'precios', 'visibilidad', 'whatsapp'] },
   { ruta: '/proveedores', etiqueta: 'Proveedores', icono: Store, grupo: 'administracion', permisos: ['proveedores:administrar'], sinonimos: ['distribuidoras'] },
 ]

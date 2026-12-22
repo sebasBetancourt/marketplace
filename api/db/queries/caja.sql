@@ -73,11 +73,12 @@ ORDER BY medio, origen;
 -- name: CrearMovimientoCaja :exec
 INSERT INTO movimientos_caja (
     proveedor_id, sucursal_id, medio, turno_id, cuenta_bancaria_id, valor, origen, fecha,
-    venta_id, devolucion_id, recibo_id, subpedido_id, ingreso_id, egreso_id, traslado_id, creado_por
+    venta_id, devolucion_id, recibo_id, subpedido_id, ingreso_id, egreso_id, traslado_id, documento_id, saldo_favor_id, creado_por
 ) VALUES (
     @proveedor_id, @sucursal_id, @medio, sqlc.narg('turno_id'), sqlc.narg('cuenta_bancaria_id'), @valor, @origen, @fecha,
     sqlc.narg('venta_id'), sqlc.narg('devolucion_id'), sqlc.narg('recibo_id'), sqlc.narg('subpedido_id'),
-    sqlc.narg('ingreso_id'), sqlc.narg('egreso_id'), sqlc.narg('traslado_id'), @creado_por
+    sqlc.narg('ingreso_id'), sqlc.narg('egreso_id'), sqlc.narg('traslado_id'), sqlc.narg('documento_id'),
+    sqlc.narg('saldo_favor_id'), @creado_por
 );
 
 -- Un recibo registrado antes de la caja no tiene movimiento: su anulación tampoco lo lleva.

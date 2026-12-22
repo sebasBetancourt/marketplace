@@ -318,3 +318,9 @@ INSERT INTO cuentas_por_cobrar (proveedor_id, sucursal_id, cliente_id, origen, n
 VALUES (@proveedor_id, @sucursal_id, @cliente_id, 'saldo_inicial', @numero_externo, @fecha, @vence_en,
         @saldo, 0, 0, @saldo, @creado_por)
 RETURNING id;
+
+-- La devolución del saldo a favor, con su id para el movimiento de caja (fase 7, hallazgo 4).
+-- name: DevolverSaldoFavorMovimiento :one
+INSERT INTO movimientos_saldo_favor (proveedor_id, sucursal_id, cliente_id, tipo, monto, nota, creado_por)
+VALUES (@proveedor_id, @sucursal_id, @cliente_id, 'devolucion', @monto, sqlc.narg('nota'), @creado_por)
+RETURNING id;

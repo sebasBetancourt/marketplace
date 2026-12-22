@@ -21,7 +21,7 @@ const maxBytesPrivado = 10 << 20 // 10 MiB: un PDF escaneado pesa más que una f
 var (
 	ErrSoporteMuyGrande = errors.New("el archivo pesa más de 10 MB")
 	ErrSoporteTipo      = errors.New("solo se aceptan fotos (JPEG, PNG o WebP) o PDF")
-	nombrePrivadoValido = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|webp|pdf)$`)
+	nombrePrivadoValido = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|webp|pdf|xml)$`)
 )
 
 type Privado struct {
@@ -55,6 +55,10 @@ func (a *Privado) Guardar(r io.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return a.escribir(datos, ext)
+}
+
+func (a *Privado) escribir(datos []byte, ext string) (string, error) {
 	id := make([]byte, 16)
 	if _, err := rand.Read(id); err != nil {
 		return "", err
@@ -69,6 +73,18 @@ func (a *Privado) Guardar(r io.Reader) (string, error) {
 		return "", err
 	}
 	return nombre, nil
+}
+
+// GuardarDocumento guarda un PDF o un XML que la API trajo de un proveedor
+// (Factus), no de un usuario: el tipo lo dice quien llama.
+func (a *Privado) GuardarDocumento(datos []byte, ext string) (string, error) {
+	if ext != ".pdf" && ext != ".xml" {
+		return "", ErrSoporteTipo
+	}
+	if len(datos) > 4*maxBytesPrivado {
+		return "", ErrSoporteMuyGrande
+	}
+	return a.escribir(datos, ext)
 }
 
 // Borrar quita un soporte que no alcanzó a guardarse en la base (la transacción falló).
@@ -103,10 +119,14 @@ func (a *Privado) Servir(w http.ResponseWriter, r *http.Request, nombre, descarg
 		return
 	}
 	ext := filepath.Ext(nombre)
-	if ext == ".pdf" {
+	switch ext {
+	case ".pdf":
 		w.Header().Set("Content-Type", "application/pdf")
 		w.Header().Set("Content-Disposition", `attachment; filename="`+descarga+`.pdf"`)
-	} else {
+	case ".xml":
+		w.Header().Set("Content-Type", "application/xml")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+descarga+`.xml"`)
+	default:
 		w.Header().Set("Content-Type", tipoDeExt(ext))
 		w.Header().Set("Content-Disposition", `inline; filename="`+descarga+ext+`"`)
 	}

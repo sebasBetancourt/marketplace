@@ -14,8 +14,8 @@ import (
 const actualizarProducto = `-- name: ActualizarProducto :exec
 UPDATE productos
 SET categoria_id = $1, sku = $2, nombre = $3, descripcion = $4, marca = $5,
-    unidad_venta = $6, precio = $7, iva_pct = $8, activo = $9, actualizado_en = now()
-WHERE id = $10
+    unidad_venta = $6, unidad_dian = $7, precio = $8, iva_pct = $9, activo = $10, actualizado_en = now()
+WHERE id = $11
 `
 
 type ActualizarProductoParams struct {
@@ -25,6 +25,7 @@ type ActualizarProductoParams struct {
 	Descripcion pgtype.Text
 	Marca       pgtype.Text
 	UnidadVenta string
+	UnidadDian  string
 	Precio      pgtype.Int8
 	IvaPct      int16
 	Activo      bool
@@ -40,6 +41,7 @@ func (q *Queries) ActualizarProducto(ctx context.Context, arg ActualizarProducto
 		arg.Descripcion,
 		arg.Marca,
 		arg.UnidadVenta,
+		arg.UnidadDian,
 		arg.Precio,
 		arg.IvaPct,
 		arg.Activo,
@@ -123,8 +125,8 @@ func (q *Queries) ContarProductos(ctx context.Context, arg ContarProductosParams
 }
 
 const crearProducto = `-- name: CrearProducto :one
-INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, unidad_dian, precio, iva_pct, stock, activo)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING id
 `
 
@@ -138,6 +140,7 @@ type CrearProductoParams struct {
 	Descripcion pgtype.Text
 	Marca       pgtype.Text
 	UnidadVenta string
+	UnidadDian  string
 	Precio      pgtype.Int8
 	IvaPct      int16
 	Stock       int32
@@ -155,6 +158,7 @@ func (q *Queries) CrearProducto(ctx context.Context, arg CrearProductoParams) (i
 		arg.Descripcion,
 		arg.Marca,
 		arg.UnidadVenta,
+		arg.UnidadDian,
 		arg.Precio,
 		arg.IvaPct,
 		arg.Stock,
@@ -293,7 +297,7 @@ func (q *Queries) ListarProductoImagenes(ctx context.Context, ids []int64) ([]Pr
 const listarProductos = `-- name: ListarProductos :many
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
        p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
+       p.sku, p.nombre, p.marca, p.unidad_venta, p.unidad_dian, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -336,6 +340,7 @@ type ListarProductosRow struct {
 	Nombre          string
 	Marca           pgtype.Text
 	UnidadVenta     string
+	UnidadDian      string
 	Precio          pgtype.Int8
 	IvaPct          int16
 	Stock           int32
@@ -380,6 +385,7 @@ func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams
 			&i.Nombre,
 			&i.Marca,
 			&i.UnidadVenta,
+			&i.UnidadDian,
 			&i.Precio,
 			&i.IvaPct,
 			&i.Stock,
@@ -414,7 +420,7 @@ func (q *Queries) MaxOrdenProductoImagen(ctx context.Context, productoID int64) 
 const obtenerProducto = `-- name: ObtenerProducto :one
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
        p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
+       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.unidad_dian, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -437,6 +443,7 @@ type ObtenerProductoRow struct {
 	Descripcion     pgtype.Text
 	Marca           pgtype.Text
 	UnidadVenta     string
+	UnidadDian      string
 	Precio          pgtype.Int8
 	IvaPct          int16
 	Stock           int32
@@ -466,6 +473,7 @@ func (q *Queries) ObtenerProducto(ctx context.Context, id int64) (ObtenerProduct
 		&i.Descripcion,
 		&i.Marca,
 		&i.UnidadVenta,
+		&i.UnidadDian,
 		&i.Precio,
 		&i.IvaPct,
 		&i.Stock,

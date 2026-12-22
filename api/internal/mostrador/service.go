@@ -43,6 +43,7 @@ var (
 	ErrYaAnulada     = errors.New("la venta ya está anulada")
 	ErrFueraDePlazo  = errors.New("la venta tiene más de 2 días")
 	ErrConDevolucion = errors.New("la venta tiene devoluciones")
+	ErrFacturada     = errors.New("la venta está facturada")
 )
 
 type Service struct {
@@ -381,6 +382,13 @@ type Devolucion struct {
 	CreadoPor string    `json:"creado_por"`
 }
 
+type FacturaVenta struct {
+	ID       int64   `json:"id"`
+	Numero   *string `json:"numero"`
+	Estado   string  `json:"estado"`
+	Ambiente string  `json:"ambiente"`
+}
+
 type Venta struct {
 	ID               int64        `json:"id"`
 	Numero           string       `json:"numero"`
@@ -404,10 +412,14 @@ type Venta struct {
 	Devuelto         int64        `json:"devuelto"`
 	Anulada          bool         `json:"anulada"`
 	MotivoAnulacion  *string      `json:"motivo_anulacion"`
-	// Se puede anular: no anulada, sin devoluciones y de hace 2 días o menos.
-	PuedeAnular bool      `json:"puede_anular"`
-	CreadoEn    time.Time `json:"creado_en"`
-	Cajero      string    `json:"cajero"`
+	// Se puede anular: no anulada, sin devoluciones, sin factura y de hace 2 días o menos.
+	PuedeAnular bool `json:"puede_anular"`
+	// La factura electrónica de la venta, si se facturó (fase 6).
+	Factura *FacturaVenta `json:"factura"`
+	// Hay devoluciones de la venta facturada que esperan su nota crédito (D8 de la fase 6).
+	NotaPendiente bool      `json:"nota_pendiente"`
+	CreadoEn      time.Time `json:"creado_en"`
+	Cajero        string    `json:"cajero"`
 }
 
 func enPlazo(creado time.Time) bool {
@@ -486,7 +498,12 @@ func (s *Service) Obtener(ctx context.Context, actor auth.Sesion, id int64) (Ven
 		})
 		res.Devuelto += d.Total
 	}
-	res.PuedeAnular = !res.Anulada && len(res.Devoluciones) == 0 && enPlazo(res.CreadoEn)
+	if v.FacturaID.Valid {
+		res.Factura = &FacturaVenta{ID: v.FacturaID.Int64, Numero: ptrTexto(v.FacturaNumero), Estado: v.FacturaEstado.String, Ambiente: v.FacturaAmbiente.String}
+	}
+	res.NotaPendiente = v.NotaPendiente
+	// Una venta facturada no se anula: se corrige con nota crédito.
+	res.PuedeAnular = !res.Anulada && len(res.Devoluciones) == 0 && res.Factura == nil && enPlazo(res.CreadoEn)
 	return res, nil
 }
 
@@ -622,6 +639,9 @@ func (s *Service) Anular(ctx context.Context, actor auth.Sesion, id int64, motiv
 			return err
 		} else if n > 0 {
 			return ErrConDevolucion
+		}
+		if v.FacturaID.Valid {
+			return ErrFacturada
 		}
 		numero := caja.Numero(v.Prefijo, v.Numero)
 		lineas, err := q.LineasVentaMostrador(ctx, id)
@@ -763,6 +783,12 @@ func (s *Service) Devolver(ctx context.Context, actor auth.Sesion, id int64, in 
 			VentaID: &id, DevolucionID: &devID,
 		}); err != nil {
 			return err
+		}
+		// Facturada: la devolución espera su nota crédito, que se emite a mano (D8 de la fase 6).
+		if v.FacturaID.Valid {
+			if err := q.MarcarDevolucionRequiereNota(ctx, devID); err != nil {
+				return err
+			}
 		}
 		s.evento(ctx, q, actor, auditoria.DevolucionMostrador, id, m, map[string]any{
 			"numero": numero, "total": total, "medio": in.Medio, "motivo": motivo,

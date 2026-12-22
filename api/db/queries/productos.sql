@@ -5,7 +5,7 @@
 -- name: ListarProductos :many
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
        p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
+       p.sku, p.nombre, p.marca, p.unidad_venta, p.unidad_dian, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -43,7 +43,7 @@ WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('
 -- name: ObtenerProducto :one
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,
        p.categoria_id, c.nombre AS categoria_nombre,
-       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
+       p.sku, p.nombre, p.slug, p.descripcion, p.marca, p.unidad_venta, p.unidad_dian, p.precio, p.iva_pct, p.stock, p.stock_minimo, p.costo_promedio, p.activo,
        p.bloqueado_en, p.motivo_bloqueo, p.creado_en, p.actualizado_en
 FROM productos p
 JOIN proveedores pr ON pr.id = p.proveedor_id
@@ -52,15 +52,15 @@ LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE p.id = @id;
 
 -- name: CrearProducto :one
-INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, precio, iva_pct, stock, activo)
-VALUES (@proveedor_id, @sucursal_id, @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @precio, @iva_pct, @stock, @activo)
+INSERT INTO productos (proveedor_id, sucursal_id, categoria_id, sku, nombre, slug, descripcion, marca, unidad_venta, unidad_dian, precio, iva_pct, stock, activo)
+VALUES (@proveedor_id, @sucursal_id, @categoria_id, @sku, @nombre, @slug, @descripcion, @marca, @unidad_venta, @unidad_dian, @precio, @iva_pct, @stock, @activo)
 RETURNING id;
 
 -- El slug no cambia al editar: es la URL pública y la que usan las pautas.
 -- name: ActualizarProducto :exec
 UPDATE productos
 SET categoria_id = @categoria_id, sku = @sku, nombre = @nombre, descripcion = @descripcion, marca = @marca,
-    unidad_venta = @unidad_venta, precio = @precio, iva_pct = @iva_pct, activo = @activo, actualizado_en = now()
+    unidad_venta = @unidad_venta, unidad_dian = @unidad_dian, precio = @precio, iva_pct = @iva_pct, activo = @activo, actualizado_en = now()
 WHERE id = @id;
 
 -- name: BloquearProducto :exec

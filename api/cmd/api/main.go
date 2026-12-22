@@ -27,6 +27,8 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/config"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
+	"github.com/sebasBetancourt/marketplace/api/internal/facturacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/facturacion/factus"
 	"github.com/sebasBetancourt/marketplace/api/internal/mostrador"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
@@ -95,6 +97,12 @@ func run() error {
 	}
 	cajaHandler := caja.NuevoHandler(caja.NuevoService(pool, audit), authHandler, soportes)
 	mostradorHandler := mostrador.NuevoHandler(mostrador.NuevoService(pool, audit), authHandler)
+	cif, err := cifrado.Nuevo(cfg.AuthEncryptionKey)
+	if err != nil {
+		return fmt.Errorf("cifrador: %w", err)
+	}
+	facturacionSvc := facturacion.NuevoService(pool, audit, cif, factus.Nuevo(), cfg.FactusURLSandbox, cfg.FactusURLProduccion, soportes, logger)
+	facturacionHandler := facturacion.NuevoHandler(facturacionSvc, authHandler)
 
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
@@ -104,7 +112,7 @@ func run() error {
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
 			Pedidos:  pedidosHandler,
-			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Archivos: media,
+			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Facturacion: facturacionHandler, Archivos: media,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -115,6 +123,8 @@ func run() error {
 
 	// Registra los bonos vencidos al arrancar y cada hora (docs/bonos.md).
 	bonos.IniciarVencimiento(ctx, pool, logger)
+	// Reintenta los documentos electrónicos que quedaron "enviando" (docs/plan-fase6-7-facturacion.md, D9).
+	go facturacionSvc.Trabajar(ctx)
 
 	serveErr := make(chan error, 1)
 	go func() {

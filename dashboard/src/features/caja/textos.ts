@@ -13,6 +13,9 @@ export const textoOrigen: Record<OrigenMovimiento, string> = {
   anulacion_egreso: 'Egreso anulado',
   traslado: 'Traslado con el banco',
   saldo_inicial: 'Saldo inicial',
+  cobro_factura: 'Cobro de factura',
+  anulacion_cobro_factura: 'Factura descartada',
+  devolucion_saldo_favor: 'Devolución de saldo a favor',
 }
 
 // "-$ 9.000" queda raro: el signo va antes del símbolo.

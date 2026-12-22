@@ -43,6 +43,10 @@ const (
 	OrigenAnulacionEgreso  = "anulacion_egreso"
 	OrigenTraslado         = "traslado"
 	OrigenSaldoInicial     = "saldo_inicial"
+	// Facturación (fases 6 y 7).
+	OrigenCobroFactura          = "cobro_factura"
+	OrigenAnulacionCobroFactura = "anulacion_cobro_factura"
+	OrigenDevolucionSaldoFavor  = "devolucion_saldo_favor"
 )
 
 // ErrCajaCerrada: no hay turno abierto en la sucursal y el movimiento es en efectivo.
@@ -126,7 +130,7 @@ type Movimiento struct {
 	Fecha                   time.Time // día en Colombia
 	UsuarioID               int64
 
-	VentaID, DevolucionID, ReciboID, SubpedidoID, IngresoID, EgresoID, TrasladoID *int64
+	VentaID, DevolucionID, ReciboID, SubpedidoID, IngresoID, EgresoID, TrasladoID, DocumentoID, SaldoFavorID *int64
 }
 
 // Registrar escribe un movimiento dentro de la transacción de quien llama.
@@ -177,7 +181,8 @@ func Registrar(ctx context.Context, q *db.Queries, m Movimiento) (pgtype.Int8, e
 		Valor: m.Valor, Origen: m.Origen, Fecha: pgtype.Date{Time: m.Fecha, Valid: true},
 		VentaID: opcional(m.VentaID), DevolucionID: opcional(m.DevolucionID), ReciboID: opcional(m.ReciboID),
 		SubpedidoID: opcional(m.SubpedidoID), IngresoID: opcional(m.IngresoID), EgresoID: opcional(m.EgresoID),
-		TrasladoID: opcional(m.TrasladoID), CreadoPor: m.UsuarioID,
+		TrasladoID: opcional(m.TrasladoID), DocumentoID: opcional(m.DocumentoID), SaldoFavorID: opcional(m.SaldoFavorID),
+		CreadoPor: m.UsuarioID,
 	})
 	return turno, err
 }

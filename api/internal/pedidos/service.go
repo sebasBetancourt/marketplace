@@ -395,14 +395,16 @@ type SubpedidoCliente struct {
 	SubpedidoResumen
 	Bono BonoSubpedido `json:"bono"`
 	// Con los precios que la ferretería puede ver (los ocultos no cuentan).
-	Totales       Totales       `json:"totales"`
+	Totales Totales `json:"totales"`
 	// La guía de despacho vigente (la ferretería la ve y la descarga); null = sin despachar.
 	Despachado *GuiaPedido `json:"despachado"`
-	MotivoEstado  *string       `json:"motivo_estado"`
-	ActualizadoEn time.Time     `json:"actualizado_en"`
-	PuedeCancelar bool          `json:"puede_cancelar"`
-	Items         []ItemCliente `json:"items"`
-	Eventos       []Evento      `json:"eventos"`
+	// Sus facturas electrónicas validadas (solo las reales, no las de prueba).
+	Facturas      []FacturaPedido `json:"facturas"`
+	MotivoEstado  *string         `json:"motivo_estado"`
+	ActualizadoEn time.Time       `json:"actualizado_en"`
+	PuedeCancelar bool            `json:"puede_cancelar"`
+	Items         []ItemCliente   `json:"items"`
+	Eventos       []Evento        `json:"eventos"`
 }
 
 type PedidoCliente struct {
@@ -521,6 +523,19 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 	}
 	for _, g := range guias {
 		res.Subpedidos[pos[g.SubpedidoID]].Despachado = guiaPedido(g)
+	}
+	for i := range res.Subpedidos {
+		res.Subpedidos[i].Facturas = []FacturaPedido{}
+	}
+	facturas, err := s.q.FacturasDeSubpedidos(ctx, ids)
+	if err != nil {
+		return PedidoCliente{}, err
+	}
+	for _, f := range facturas {
+		if f.Estado == "validada" && f.Ambiente == "produccion" {
+			sp := &res.Subpedidos[pos[f.SubpedidoID]]
+			sp.Facturas = append(sp.Facturas, facturaPedido(f))
+		}
 	}
 	return res, nil
 }
@@ -755,6 +770,8 @@ type SubpedidoPanel struct {
 	Cuenta *cartera.CuentaPedido `json:"cuenta"`
 	// La guía de despacho vigente; null = sin guía.
 	Guia *GuiaPedido `json:"guia"`
+	// Sus facturas electrónicas (también las de prueba y las que no se validaron).
+	Facturas []FacturaPedido `json:"facturas"`
 	// Condición del cliente en la sucursal y su cupo: la sugerencia al confirmar.
 	Condicion cartera.Condicion `json:"condicion"`
 }
@@ -804,6 +821,14 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	}
 	for _, g := range guias {
 		res.Guia = guiaPedido(g)
+	}
+	facturas, err := s.q.FacturasDeSubpedidos(ctx, []int64{p.ID})
+	if err != nil {
+		return SubpedidoPanel{}, err
+	}
+	res.Facturas = []FacturaPedido{}
+	for _, f := range facturas {
+		res.Facturas = append(res.Facturas, facturaPedido(f))
 	}
 	if res.Cuenta, err = cartera.CuentaDe(ctx, s.q, p.ID); err != nil {
 		return SubpedidoPanel{}, err
@@ -1176,6 +1201,22 @@ type GuiaPedido struct {
 	Numero      string    `json:"numero"`
 	Despachador string    `json:"despachador_nombre"`
 	CreadoEn    time.Time `json:"creado_en"`
+}
+
+// FacturaPedido: una factura electrónica de un subpedido (fase 6).
+type FacturaPedido struct {
+	ID       int64     `json:"id"`
+	Numero   *string   `json:"numero"`
+	Estado   string    `json:"estado"`
+	Ambiente string    `json:"ambiente"`
+	Total    int64     `json:"total"`
+	ConPDF   bool      `json:"con_pdf"`
+	CreadoEn time.Time `json:"creado_en"`
+}
+
+func facturaPedido(f db.FacturasDeSubpedidosRow) FacturaPedido {
+	return FacturaPedido{ID: f.ID, Numero: ptrTexto(f.Numero), Estado: f.Estado, Ambiente: f.Ambiente, Total: f.Total,
+		ConPDF: f.ConPdf, CreadoEn: f.CreadoEn.Time}
 }
 
 func guiaPedido(g db.GuiasDeSubpedidosRow) *GuiaPedido {

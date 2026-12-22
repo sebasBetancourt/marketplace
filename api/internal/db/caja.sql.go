@@ -224,11 +224,12 @@ const crearMovimientoCaja = `-- name: CrearMovimientoCaja :exec
 
 INSERT INTO movimientos_caja (
     proveedor_id, sucursal_id, medio, turno_id, cuenta_bancaria_id, valor, origen, fecha,
-    venta_id, devolucion_id, recibo_id, subpedido_id, ingreso_id, egreso_id, traslado_id, creado_por
+    venta_id, devolucion_id, recibo_id, subpedido_id, ingreso_id, egreso_id, traslado_id, documento_id, saldo_favor_id, creado_por
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $12,
-    $13, $14, $15, $16
+    $13, $14, $15, $16,
+    $17, $18
 )
 `
 
@@ -248,6 +249,8 @@ type CrearMovimientoCajaParams struct {
 	IngresoID        pgtype.Int8
 	EgresoID         pgtype.Int8
 	TrasladoID       pgtype.Int8
+	DocumentoID      pgtype.Int8
+	SaldoFavorID     pgtype.Int8
 	CreadoPor        int64
 }
 
@@ -271,6 +274,8 @@ func (q *Queries) CrearMovimientoCaja(ctx context.Context, arg CrearMovimientoCa
 		arg.IngresoID,
 		arg.EgresoID,
 		arg.TrasladoID,
+		arg.DocumentoID,
+		arg.SaldoFavorID,
 		arg.CreadoPor,
 	)
 	return err

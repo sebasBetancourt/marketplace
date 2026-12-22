@@ -49,7 +49,7 @@ INSERT INTO movimientos_stock (producto_id, cantidad, motivo, usuario_id, nota, 
 VALUES (@producto_id, @cantidad, @motivo, @usuario_id, sqlc.narg('nota'), @venta_id, @stock_resultante);
 
 -- name: VentaParaCambio :one
-SELECT id, proveedor_id, sucursal_id, prefijo, numero, total, anulada_en, creado_en
+SELECT id, proveedor_id, sucursal_id, prefijo, numero, total, anulada_en, creado_en, factura_id
 FROM ventas_mostrador WHERE id = @id
 FOR UPDATE;
 
@@ -61,11 +61,14 @@ WHERE id = @id AND anulada_en IS NULL;
 SELECT v.id, v.proveedor_id, v.sucursal_id, s.nombre AS sucursal, s.whatsapp AS sucursal_whatsapp, v.turno_id,
        v.prefijo, v.numero, v.cliente_id, c.razon_social AS cliente, c.tipo_documento, c.nit, c.dv,
        v.subtotal, v.descuento, v.iva, v.total, v.efectivo_recibido, v.notas,
-       v.anulada_en, v.motivo_anulacion, v.creado_en, u.nombre AS cajero
+       v.anulada_en, v.motivo_anulacion, v.creado_en, u.nombre AS cajero,
+       v.factura_id, f.numero AS factura_numero, f.estado AS factura_estado, f.ambiente AS factura_ambiente,
+       EXISTS (SELECT 1 FROM devoluciones_mostrador dm WHERE dm.venta_id = v.id AND dm.requiere_nota AND dm.nota_credito_id IS NULL)::boolean AS nota_pendiente
 FROM ventas_mostrador v
 JOIN sucursales s ON s.id = v.sucursal_id
 JOIN usuarios u ON u.id = v.creado_por
 LEFT JOIN clientes c ON c.id = v.cliente_id
+LEFT JOIN documentos_electronicos f ON f.id = v.factura_id
 WHERE v.id = @id;
 
 -- Las líneas con lo ya devuelto de cada una.

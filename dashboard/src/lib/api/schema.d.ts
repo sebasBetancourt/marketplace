@@ -1828,6 +1828,369 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integraciones/factus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conexiones de Factus de la cuenta (solo el dueño)
+         * @description Nunca devuelve los secretos.
+         */
+        get: operations["listarConexionesFactus"];
+        put?: never;
+        /**
+         * Registrar una conexión de Factus (solo el dueño)
+         * @description Credenciales cifradas con AUTH_ENCRYPTION_KEY. Al guardarla se prueba trayendo los rangos; si falla, queda
+         *     guardada con `ultimo_error` y `rangos` vacío.
+         */
+        post: operations["crearConexionFactus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integraciones/factus/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar una conexión (solo el dueño)
+         * @description Sin client_secret o password se conservan los guardados. Se vuelve a probar.
+         */
+        put: operations["editarConexionFactus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integraciones/factus/{id}/rangos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Probar la conexión y traer los rangos de numeración vigentes (solo el dueño) */
+        get: operations["rangosFactus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integraciones/factus/sucursales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qué conexión y qué rangos usa cada sucursal (solo el dueño) */
+        get: operations["facturacionSucursales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integraciones/factus/sucursales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Elegir la conexión y los rangos de una sucursal (solo el dueño)
+         * @description Varias sucursales pueden compartir una conexión. Pasar a producción pide `confirmo_produccion`.
+         */
+        put: operations["configurarFacturacionSucursal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/unidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unidades de medida de la DIAN (las de Factus) */
+        get: operations["unidadesDian"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facturas y notas (facturacion:ver) */
+        get: operations["listarDocumentos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Una factura o nota (facturacion:ver) */
+        get: operations["obtenerDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** El PDF (privado; si falta, se trae de Factus) */
+        get: operations["pdfDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}/xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** El XML (privado) */
+        get: operations["xmlDocumento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/pendientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos confirmados o entregados con algo por facturar (facturacion:ver) */
+        get: operations["pendientesPorFacturar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/vista-previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arma la factura sin guardarla (facturacion:gestionar)
+         * @description Dice qué datos fiscales le faltan al cliente.
+         */
+        post: operations["vistaPreviaFactura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/facturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emitir una factura (facturacion:gestionar)
+         * @description Desde líneas de pedidos (del mismo cliente y sucursal, completas o una parte), una venta de mostrador o
+         *     directa (productos de la sucursal, que descuentan stock, y conceptos libres; de contado el cobro entra a la
+         *     caja, a crédito nace la cuenta por cobrar al validarse). Se envía a Factus en el momento: queda `validada`,
+         *     `rechazada` (con los mensajes de la DIAN) o `enviando` (Factus no respondió; se reintenta solo).
+         */
+        post: operations["emitirFactura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}/reintentar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reenviar una rechazada con los datos del cliente corregidos (facturacion:gestionar) */
+        post: operations["reintentarDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Descartar una rechazada (facturacion:gestionar)
+         * @description Revierte lo que movió al crearse (stock y cobro de una directa; la venta de mostrador queda sin factura).
+         */
+        post: operations["descartarDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}/notas-credito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nota crédito sobre una factura validada (facturacion:gestionar)
+         * @description Concepto 1 devolución parcial (líneas y cantidades), 2 anulación (todo lo que queda), 3 rebaja y 4 ajuste de
+         *     precio (un valor sin IVA por línea). Al validarse: en 1 y 2 el producto vuelve al inventario y el bono de lo
+         *     devuelto se descuenta; la cuenta por cobrar baja y lo que sobre queda como saldo a favor. Sobre una venta de
+         *     mostrador solo cubre lo fiscal (la devolución del mostrador ya movió stock y dinero).
+         */
+        post: operations["notaCredito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facturacion/documentos/{id}/notas-debito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nota débito sobre una factura validada (facturacion:gestionar)
+         * @description Concepto 2 gastos por cobrar, 3 cambio del valor, 4 otros. Siempre cuenta por cobrar.
+         */
+        post: operations["notaDebito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ferreteria/facturas/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** El PDF de una factura de la ferretería (solo validadas y de producción) */
+        get: operations["miFacturaPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mostrador/productos": {
         parameters: {
             query?: never;
@@ -2904,6 +3267,8 @@ export interface components {
             bono_bp: number | null;
         };
         SubpedidoCliente: components["schemas"]["SubpedidoResumen"] & {
+            /** @description Validadas y de producción */
+            facturas: components["schemas"]["FacturaPedido"][];
             /** @description La guía de despacho vigente (la ferretería la ve en /ferreteria/guias/{id}); null = sin despachar */
             despachado: null | components["schemas"]["GuiaPedido"];
             bono: components["schemas"]["BonoSubpedido"];
@@ -3030,6 +3395,7 @@ export interface components {
             condicion: components["schemas"]["CondicionVenta"];
             /** @description La guía de despacho vigente; null = sin guía */
             guia: null | components["schemas"]["GuiaPedido"];
+            facturas: components["schemas"]["FacturaPedido"][];
         };
         CuentaPedido: {
             /** Format: int64 */
@@ -3635,6 +4001,8 @@ export interface components {
             marca?: string;
             /** @description unidad, caja, paquete, metro… Por defecto: unidad */
             unidad_venta?: string;
+            /** @description Código DIAN (GET /facturacion/unidades). Por defecto 94; al editar, sin él se conserva */
+            unidad_dian?: string;
             /** Format: int64 */
             categoria_id?: number | null;
             /**
@@ -3673,6 +4041,7 @@ export interface components {
             descripcion: string | null;
             marca: string | null;
             unidad_venta: string;
+            unidad_dian: string;
             /** Format: int64 */
             precio: number | null;
             iva_pct: number;
@@ -4207,6 +4576,15 @@ export interface components {
             total_devuelto: number;
         };
         VentaMostrador: {
+            factura: null | {
+                /** Format: int64 */
+                id: number;
+                numero: string | null;
+                estado: components["schemas"]["EstadoDocumentoElectronico"];
+                ambiente: string;
+            };
+            /** @description Facturada, con devoluciones que esperan su nota crédito */
+            nota_pendiente: boolean;
             /** Format: int64 */
             id: number;
             /** @example VM-0001 */
@@ -4286,6 +4664,360 @@ export interface components {
             anulada: boolean;
             cajero: string;
         };
+        ConexionFactus: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            /** @enum {string} */
+            version: "v2";
+            /** @enum {string} */
+            ambiente: "sandbox" | "produccion";
+            client_id: string;
+            usuario: string;
+            activa: boolean;
+            /** Format: date-time */
+            verificada_en: string | null;
+            ultimo_error: string | null;
+            /** @description Cuántas sucursales la usan */
+            sucursales: number;
+            /** Format: date-time */
+            creado_en: string;
+        };
+        DatosConexionFactus: {
+            nombre: string;
+            /** @enum {string} */
+            version?: "v2";
+            /** @enum {string} */
+            ambiente: "sandbox" | "produccion";
+            client_id: string;
+            /** @description Al crear; al editar, solo si cambia */
+            client_secret?: string;
+            /** @description El correo de la cuenta de Factus */
+            usuario: string;
+            /** @description Al crear; al editar, solo si cambia */
+            password?: string;
+            activa?: boolean | null;
+        };
+        RangoFactus: {
+            /** Format: int64 */
+            id: number;
+            /** @example Factura de Venta */
+            documento: string;
+            prefijo: string;
+            /** Format: int64 */
+            desde: number;
+            /** Format: int64 */
+            hasta: number;
+            /** Format: int64 */
+            actual: number;
+            resolucion: string;
+            vence: string | null;
+            activo: boolean;
+        };
+        ConexionConRangos: {
+            conexion: components["schemas"]["ConexionFactus"];
+            rangos: components["schemas"]["RangoFactus"][];
+        };
+        RangoElegido: {
+            /** Format: int64 */
+            id: number;
+            prefijo: string;
+        } | null;
+        ConfigFacturacionSucursal: {
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            activa: boolean;
+            /** Format: int64 */
+            conexion_id: number | null;
+            conexion: string | null;
+            /** @enum {string|null} */
+            ambiente: "sandbox" | "produccion" | null;
+            rango_factura: components["schemas"]["RangoElegido"];
+            rango_nota_credito: components["schemas"]["RangoElegido"];
+            rango_nota_debito: components["schemas"]["RangoElegido"];
+        };
+        /** @enum {string} */
+        TipoDocumentoElectronico: "factura" | "nota_credito" | "nota_debito";
+        /** @enum {string} */
+        EstadoDocumentoElectronico: "enviando" | "validada" | "rechazada" | "descartada";
+        ClienteFactura: {
+            /** Format: int64 */
+            id: number;
+            razon_social: string;
+            tipo_documento: string;
+            numero: string;
+            dv: string;
+            persona: string;
+            direccion: string;
+            telefono: string;
+            email: string;
+            tributo: string;
+            responsabilidades: string[];
+            municipio: string;
+        };
+        LineaDocumentoElectronico: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            producto_id: number | null;
+            codigo: string;
+            nombre: string;
+            unidad: string;
+            cantidad: number;
+            /**
+             * Format: int64
+             * @description Sin IVA
+             */
+            precio: number;
+            /** Format: int64 */
+            descuento: number;
+            iva_pct: number;
+            /** Format: int64 */
+            base: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            /** @description De una factura: lo corregido por notas crédito */
+            devuelto: number;
+        };
+        DocumentoElectronico: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /**
+             * @description sandbox = de prueba
+             * @enum {string}
+             */
+            ambiente: "sandbox" | "produccion";
+            tipo: components["schemas"]["TipoDocumentoElectronico"];
+            estado: components["schemas"]["EstadoDocumentoElectronico"];
+            /** @enum {string|null} */
+            origen: "pedido" | "mostrador" | "directa" | null;
+            /** Format: int64 */
+            factura_id: number | null;
+            factura_numero: string | null;
+            concepto: number | null;
+            /** Format: int64 */
+            venta_mostrador_id: number | null;
+            cliente: components["schemas"]["ClienteFactura"];
+            forma_pago: components["schemas"]["FormaPago"];
+            /** Format: date */
+            vence_en: string | null;
+            observacion: string | null;
+            lineas: components["schemas"]["LineaDocumentoElectronico"][];
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            descuento: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            /**
+             * Format: int64
+             * @description El que calculó Factus
+             */
+            total_factus: number | null;
+            numero: string | null;
+            /** @description CUFE de la factura o CUDE de la nota */
+            cufe: string | null;
+            qr: string | null;
+            url_publica: string | null;
+            /** Format: date-time */
+            validado_en: string | null;
+            errores_dian: {
+                [key: string]: unknown;
+            } | null;
+            ultimo_error: string | null;
+            intentos: number;
+            con_pdf: boolean;
+            con_xml: boolean;
+            subpedidos: {
+                /** Format: int64 */
+                subpedido_id: number;
+                /** Format: int64 */
+                pedido_id: number;
+            }[];
+            notas: {
+                /** Format: int64 */
+                id: number;
+                tipo: components["schemas"]["TipoDocumentoElectronico"];
+                estado: components["schemas"]["EstadoDocumentoElectronico"];
+                concepto: number;
+                numero: string | null;
+                /** Format: int64 */
+                total: number;
+                /** Format: date-time */
+                creado_en: string;
+            }[];
+            /** @description Devoluciones del mostrador de esta factura que esperan su nota crédito */
+            devoluciones_sin_nota: {
+                /** Format: int64 */
+                id: number;
+                /** Format: int64 */
+                total: number;
+                motivo: string;
+                /** Format: date-time */
+                creado_en: string;
+            }[];
+            /** Format: date-time */
+            creado_en: string;
+            creado_por: string;
+        };
+        FilaDocumentoElectronico: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** @enum {string} */
+            ambiente: "sandbox" | "produccion";
+            tipo: components["schemas"]["TipoDocumentoElectronico"];
+            estado: components["schemas"]["EstadoDocumentoElectronico"];
+            origen: string | null;
+            numero: string | null;
+            cliente: string;
+            /** Format: int64 */
+            total: number;
+            /** Format: date-time */
+            creado_en: string;
+            factura_numero: string | null;
+            /** @description Venta de mostrador facturada con devoluciones sin nota crédito */
+            aviso_devolucion: boolean;
+        };
+        PedidoPorFacturar: {
+            /** Format: int64 */
+            subpedido_id: number;
+            /** Format: int64 */
+            pedido_id: number;
+            estado: components["schemas"]["EstadoPedido"];
+            /** Format: int64 */
+            sucursal_id: number;
+            /** Format: int64 */
+            cliente_id: number;
+            cliente: string;
+            forma_pago: string | null;
+            lineas: {
+                /** Format: int64 */
+                detalle_id: number;
+                sku: string;
+                nombre: string;
+                cantidad: number;
+                facturado: number;
+                pendiente: number;
+                /** Format: int64 */
+                precio: number;
+                iva_pct: number;
+            }[];
+        };
+        /** @description Uno de los tres orígenes (pedido, venta_mostrador_id o directa) */
+        NuevaFactura: {
+            /**
+             * Format: int64
+             * @description Directa: la sucursal
+             */
+            sucursal_id?: number | null;
+            pedido?: {
+                /** Format: int64 */
+                detalle_id: number;
+                cantidad: number;
+            }[];
+            /** Format: int64 */
+            venta_mostrador_id?: number | null;
+            directa?: {
+                /**
+                 * Format: int64
+                 * @description Sin él, un concepto libre
+                 */
+                producto_id?: number | null;
+                nombre?: string;
+                unidad?: string;
+                cantidad: number;
+                /**
+                 * Format: int64
+                 * @description Sin IVA; sin él, el del producto
+                 */
+                precio?: number | null;
+                iva_pct?: number | null;
+            }[];
+            /** Format: int64 */
+            cliente_id?: number | null;
+            /** @enum {string} */
+            forma_pago?: "contado" | "credito";
+            pagos?: components["schemas"]["PagoCaja"][];
+            medio?: components["schemas"]["MedioPago"];
+            observacion?: string;
+        };
+        VistaPreviaFactura: {
+            cliente: components["schemas"]["ClienteFactura"];
+            /** @description Datos fiscales que le faltan al cliente */
+            faltan: string[];
+            forma_pago: string;
+            /** Format: date-time */
+            vence_en: string | null;
+            lineas: {
+                codigo: string;
+                nombre: string;
+                unidad: string;
+                cantidad: number;
+                /** Format: int64 */
+                precio: number;
+                /** Format: int64 */
+                descuento: number;
+                iva_pct: number;
+                /** Format: int64 */
+                total: number;
+            }[];
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            descuento: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            ambiente: string;
+        };
+        NuevaNota: {
+            /** @description Crédito: 1 devolución, 2 anulación, 3 rebaja, 4 ajuste. Débito: 2 gastos, 3 cambio del valor, 4 otros */
+            concepto: number;
+            motivo: string;
+            lineas?: {
+                /**
+                 * Format: int64
+                 * @description Nota crédito: la línea de la factura
+                 */
+                detalle_id?: number;
+                /** @description Devolución */
+                cantidad?: number;
+                /**
+                 * Format: int64
+                 * @description Rebaja, ajuste o nota débito: sin IVA
+                 */
+                valor?: number;
+                /** @description Nota débito: el concepto */
+                nombre?: string;
+                /** @description Nota débito */
+                iva_pct?: number;
+            }[];
+        };
+        FacturaPedido: {
+            /** Format: int64 */
+            id: number;
+            numero: string | null;
+            estado: components["schemas"]["EstadoDocumentoElectronico"];
+            /** @enum {string} */
+            ambiente: "sandbox" | "produccion";
+            /** Format: int64 */
+            total: number;
+            con_pdf: boolean;
+            /** Format: date-time */
+            creado_en: string;
+        };
         /** @enum {string} */
         MedioPago: "efectivo" | "transferencia";
         PagoCaja: {
@@ -4299,7 +5031,7 @@ export interface components {
             valor: number;
         };
         /** @enum {string} */
-        OrigenMovimientoCaja: "venta" | "anulacion_venta" | "devolucion" | "recibo" | "anulacion_recibo" | "cobro_pedido" | "ingreso" | "anulacion_ingreso" | "egreso" | "anulacion_egreso" | "traslado" | "saldo_inicial";
+        OrigenMovimientoCaja: "venta" | "anulacion_venta" | "devolucion" | "recibo" | "anulacion_recibo" | "cobro_pedido" | "ingreso" | "anulacion_ingreso" | "egreso" | "anulacion_egreso" | "traslado" | "saldo_inicial" | "cobro_factura" | "anulacion_cobro_factura" | "devolucion_saldo_favor";
         TotalTurno: {
             medio: components["schemas"]["MedioPago"];
             origen: components["schemas"]["OrigenMovimientoCaja"];
@@ -7419,6 +8151,11 @@ export interface operations {
                     monto: number;
                     /** @enum {string} */
                     medio: "efectivo" | "transferencia";
+                    /**
+                     * Format: int64
+                     * @description Por transferencia: de qué cuenta sale
+                     */
+                    cuenta_bancaria_id?: number | null;
                     referencia?: string;
                     motivo: string;
                 };
@@ -7673,6 +8410,507 @@ export interface operations {
                 };
             };
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listarConexionesFactus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConexionFactus"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    crearConexionFactus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosConexionFactus"];
+            };
+        };
+        responses: {
+            /** @description Guardada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConexionConRangos"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    editarConexionFactus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosConexionFactus"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConexionConRangos"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    rangosFactus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RangoFactus"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    facturacionSucursales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConfigFacturacionSucursal"][];
+                    };
+                };
+            };
+        };
+    };
+    configurarFacturacionSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description null = sin facturación
+                     */
+                    conexion_id?: number | null;
+                    rango_factura?: components["schemas"]["RangoElegido"];
+                    rango_nota_credito?: components["schemas"]["RangoElegido"];
+                    rango_nota_debito?: components["schemas"]["RangoElegido"];
+                    confirmo_produccion?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConfigFacturacionSucursal"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    unidadesDian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @example 94 */
+                            codigo: string;
+                            /** @example unidad */
+                            nombre: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    listarDocumentos: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                tipo?: components["schemas"]["TipoDocumentoElectronico"];
+                estado?: components["schemas"]["EstadoDocumentoElectronico"];
+                cliente?: number;
+                /** @description Número o cliente */
+                q?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filas: components["schemas"]["FilaDocumentoElectronico"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    obtenerDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    pdfDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    xmlDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El XML */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    pendientesPorFacturar: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                cliente?: number;
+                subpedido?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PedidoPorFacturar"][];
+                    };
+                };
+            };
+        };
+    };
+    vistaPreviaFactura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaFactura"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaPreviaFactura"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    emitirFactura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaFactura"];
+            };
+        };
+        responses: {
+            /** @description Creada (ver el estado) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    reintentarDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    descartarDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    notaCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaNota"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    notaDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaNota"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    miFacturaPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
             404: components["responses"]["Error"];
         };
     };

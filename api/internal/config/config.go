@@ -34,18 +34,23 @@ type Config struct {
 	// Carpeta en disco para los soportes de egresos (fotos o PDF). Es privada:
 	// nunca se sirve como estática, solo a través de la API con sesión y permiso.
 	SoportesDir string
+	// URLs de Factus por ambiente. Solo se cambian para las pruebas (un Factus simulado).
+	FactusURLSandbox    string
+	FactusURLProduccion string
 }
 
 // Load lee la configuración y devuelve todos los errores juntos, para no
 // tener que arrancar varias veces hasta encontrar cada variable mal puesta.
 func Load() (Config, error) {
 	cfg := Config{
-		Port:               getenv("PORT", "8080"),
-		Env:                getenv("ENV", EnvDevelopment),
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		DefaultCountryCode: getenv("DEFAULT_COUNTRY_CODE", "57"),
-		MediaDir:           getenv("MEDIA_DIR", "data/archivos"),
-		SoportesDir:        getenv("SOPORTES_DIR", "data/soportes"),
+		Port:                getenv("PORT", "8080"),
+		Env:                 getenv("ENV", EnvDevelopment),
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		DefaultCountryCode:  getenv("DEFAULT_COUNTRY_CODE", "57"),
+		MediaDir:            getenv("MEDIA_DIR", "data/archivos"),
+		SoportesDir:         getenv("SOPORTES_DIR", "data/soportes"),
+		FactusURLSandbox:    getenv("FACTUS_URL_SANDBOX", "https://api-sandbox.factus.com.co"),
+		FactusURLProduccion: getenv("FACTUS_URL_PRODUCCION", "https://api.factus.com.co"),
 	}
 
 	var errs []error

@@ -484,11 +484,14 @@ const obtenerVentaMostrador = `-- name: ObtenerVentaMostrador :one
 SELECT v.id, v.proveedor_id, v.sucursal_id, s.nombre AS sucursal, s.whatsapp AS sucursal_whatsapp, v.turno_id,
        v.prefijo, v.numero, v.cliente_id, c.razon_social AS cliente, c.tipo_documento, c.nit, c.dv,
        v.subtotal, v.descuento, v.iva, v.total, v.efectivo_recibido, v.notas,
-       v.anulada_en, v.motivo_anulacion, v.creado_en, u.nombre AS cajero
+       v.anulada_en, v.motivo_anulacion, v.creado_en, u.nombre AS cajero,
+       v.factura_id, f.numero AS factura_numero, f.estado AS factura_estado, f.ambiente AS factura_ambiente,
+       EXISTS (SELECT 1 FROM devoluciones_mostrador dm WHERE dm.venta_id = v.id AND dm.requiere_nota AND dm.nota_credito_id IS NULL)::boolean AS nota_pendiente
 FROM ventas_mostrador v
 JOIN sucursales s ON s.id = v.sucursal_id
 JOIN usuarios u ON u.id = v.creado_por
 LEFT JOIN clientes c ON c.id = v.cliente_id
+LEFT JOIN documentos_electronicos f ON f.id = v.factura_id
 WHERE v.id = $1
 `
 
@@ -516,6 +519,11 @@ type ObtenerVentaMostradorRow struct {
 	MotivoAnulacion  pgtype.Text
 	CreadoEn         pgtype.Timestamptz
 	Cajero           string
+	FacturaID        pgtype.Int8
+	FacturaNumero    pgtype.Text
+	FacturaEstado    pgtype.Text
+	FacturaAmbiente  pgtype.Text
+	NotaPendiente    bool
 }
 
 func (q *Queries) ObtenerVentaMostrador(ctx context.Context, id int64) (ObtenerVentaMostradorRow, error) {
@@ -545,6 +553,11 @@ func (q *Queries) ObtenerVentaMostrador(ctx context.Context, id int64) (ObtenerV
 		&i.MotivoAnulacion,
 		&i.CreadoEn,
 		&i.Cajero,
+		&i.FacturaID,
+		&i.FacturaNumero,
+		&i.FacturaEstado,
+		&i.FacturaAmbiente,
+		&i.NotaPendiente,
 	)
 	return i, err
 }
@@ -658,7 +671,7 @@ func (q *Queries) ProductosParaVenta(ctx context.Context, arg ProductosParaVenta
 }
 
 const ventaParaCambio = `-- name: VentaParaCambio :one
-SELECT id, proveedor_id, sucursal_id, prefijo, numero, total, anulada_en, creado_en
+SELECT id, proveedor_id, sucursal_id, prefijo, numero, total, anulada_en, creado_en, factura_id
 FROM ventas_mostrador WHERE id = $1
 FOR UPDATE
 `
@@ -672,6 +685,7 @@ type VentaParaCambioRow struct {
 	Total       int64
 	AnuladaEn   pgtype.Timestamptz
 	CreadoEn    pgtype.Timestamptz
+	FacturaID   pgtype.Int8
 }
 
 func (q *Queries) VentaParaCambio(ctx context.Context, id int64) (VentaParaCambioRow, error) {
@@ -686,6 +700,7 @@ func (q *Queries) VentaParaCambio(ctx context.Context, id int64) (VentaParaCambi
 		&i.Total,
 		&i.AnuladaEn,
 		&i.CreadoEn,
+		&i.FacturaID,
 	)
 	return i, err
 }

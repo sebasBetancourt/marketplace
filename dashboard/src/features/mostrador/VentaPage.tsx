@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Printer, ReceiptText, Store } from 'lucide-react'
+import { ArrowLeft, FileText, Printer, ReceiptText, Store, TriangleAlert } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { Logo } from '@/components/Logo'
@@ -65,6 +65,7 @@ export function VentaPage() {
         </div>
       )}
       <Recibo v={v} />
+      <Facturacion v={v} />
       {vende && !v.anulada && (
         <div className="mx-auto mt-3 flex max-w-md flex-col gap-3 print:hidden">
           {v.lineas.some((l) => l.devuelto < l.cantidad) && <Devolver v={v} />}
@@ -72,12 +73,58 @@ export function VentaPage() {
             <Anular id={v.id} />
           ) : (
             <p className="text-xs text-zinc-500">
-              {v.devoluciones.length > 0 ? 'Tiene devoluciones: ya no se anula.' : 'Se anula hasta 2 días después; ahora solo se devuelve.'}
+              {v.factura
+                ? 'Está facturada: no se anula, se corrige con una nota crédito.'
+                : v.devoluciones.length > 0
+                  ? 'Tiene devoluciones: ya no se anula.'
+                  : 'Se anula hasta 2 días después; ahora solo se devuelve.'}
             </p>
           )}
         </div>
       )}
     </>
+  )
+}
+
+// La factura electrónica de la venta (fase 6, D8): facturar, verla, y el aviso
+// cuando una devolución espera su nota crédito.
+function Facturacion({ v }: { v: VentaMostrador }) {
+  const usuario = useUsuario()
+  const emite = gestionaEnCuenta(usuario, 'facturacion:gestionar')
+  if (v.anulada || (!v.factura && !emite)) return null
+  return (
+    <div className="mx-auto mt-3 flex max-w-md flex-col gap-2 print:hidden">
+      {v.nota_pendiente && v.factura && (
+        <Alerta tipo="aviso">
+          <span className="inline-flex items-start gap-1.5">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Esta venta está facturada y tiene una devolución: emite la nota crédito en{' '}
+              <Link to={`/facturacion/${v.factura.id}`} className="font-medium underline">
+                su factura
+              </Link>
+              .
+            </span>
+          </span>
+        </Alerta>
+      )}
+      {v.factura ? (
+        <p className="text-sm text-zinc-700">
+          Facturada:{' '}
+          <Link to={`/facturacion/${v.factura.id}`} className="font-medium underline">
+            {v.factura.numero ?? 'ver factura'}
+          </Link>
+          {v.factura.ambiente === 'sandbox' && ' (prueba)'}
+        </p>
+      ) : (
+        <Link
+          to={`/facturacion/nueva?venta=${v.id}`}
+          className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+        >
+          <FileText className="size-4" aria-hidden="true" /> Facturar esta venta
+        </Link>
+      )}
+    </div>
   )
 }
 

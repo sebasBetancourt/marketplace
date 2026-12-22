@@ -22,6 +22,7 @@ import {
   type Producto,
 } from '@/features/productos/api'
 import { useCategorias } from '@/features/categorias/api'
+import { useUnidadesDian } from '@/features/facturacion/api'
 import { ordenarArbol } from '@/features/categorias/arbol'
 import { EstadoInsignia } from '@/features/productos/EstadoInsignia'
 import { FotosProducto } from '@/features/productos/FotosProducto'
@@ -62,6 +63,7 @@ type Valores = {
   sku: string
   marca: string
   unidad_venta: string
+  unidad_dian: string
   categoria_id: string
   precio: string // solo dígitos
   sinPrecio: boolean
@@ -77,6 +79,7 @@ function valoresDe(p?: Producto): Valores {
     sku: p?.sku ?? '',
     marca: p?.marca ?? '',
     unidad_venta: p?.unidad_venta ?? 'unidad',
+    unidad_dian: p?.unidad_dian ?? '94',
     categoria_id: p?.categoria_id ? String(p.categoria_id) : '',
     precio: p?.precio != null ? String(p.precio) : '',
     sinPrecio: p ? p.precio === null : false,
@@ -102,6 +105,7 @@ function Formulario({ producto }: { producto?: Producto }) {
   const [sucursalId, setSucursalId] = useState<number | undefined>(undefined)
 
   const [v, setV] = useState<Valores>(() => valoresDe(producto))
+  const unidadesDian = useUnidadesDian()
   // Base para saber si hay cambios sin guardar; se renueva al guardar.
   const [inicial, setInicial] = useState(v)
   const [errores, setErrores] = useState<Partial<Record<keyof Valores | 'sucursal_id', string>>>({})
@@ -147,6 +151,7 @@ function Formulario({ producto }: { producto?: Producto }) {
       sku: v.sku,
       marca: v.marca,
       unidad_venta: v.unidad_venta,
+      unidad_dian: v.unidad_dian,
       categoria_id: v.categoria_id ? Number(v.categoria_id) : null,
       precio: v.sinPrecio ? null : Number(v.precio),
       iva_pct: Number(v.iva_pct) as DatosProducto['iva_pct'],
@@ -323,6 +328,20 @@ function Formulario({ producto }: { producto?: Producto }) {
                   <option key={u} value={u} />
                 ))}
               </datalist>
+              <Selector
+                etiqueta="Unidad para la factura (DIAN)"
+                name="unidad_dian"
+                value={v.unidad_dian}
+                onChange={(e) => cambiar('unidad_dian', e.target.value)}
+                ayuda="La que exige la factura electrónica."
+                error={errores.unidad_dian}
+              >
+                {(unidadesDian.data?.items ?? [{ codigo: '94', nombre: 'unidad' }]).map((u) => (
+                  <option key={u.codigo} value={u.codigo}>
+                    {u.nombre} ({u.codigo})
+                  </option>
+                ))}
+              </Selector>
             </div>
             {esNuevo && (
               <CampoSucursal

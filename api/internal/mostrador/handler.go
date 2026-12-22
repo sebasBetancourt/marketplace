@@ -41,6 +41,8 @@ func (h *Handler) error(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusConflict, "venta_anulada", "La venta está anulada.")
 	case errors.Is(err, ErrFueraDePlazo):
 		httpx.WriteError(w, http.StatusConflict, "fuera_de_plazo", "Una venta se anula hasta 2 días después. Registra una devolución.")
+	case errors.Is(err, ErrFacturada):
+		httpx.WriteError(w, http.StatusConflict, "facturada", "La venta está facturada: no se anula, se corrige con una nota crédito.")
 	case errors.Is(err, ErrConDevolucion):
 		httpx.WriteError(w, http.StatusConflict, "con_devolucion", "La venta ya tiene devoluciones: devuelve lo que falta.")
 	default:

@@ -16,15 +16,15 @@ SELECT p.id, p.nombre, p.slug, p.ciudad, p.direccion, p.whatsapp, p.email, p.vis
 FROM proveedores p WHERE p.id = @proveedor_id
 RETURNING id;
 
--- Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009, 00012, 00013 y 00014).
+-- Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009, 00012, 00013, 00014 y 00015).
 -- name: CrearPerfilesPartida :exec
 INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
 SELECT @proveedor_id, v.nombre, v.permisos
 FROM (VALUES
     ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver', 'despachos:ver', 'despachos:gestionar']),
     ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver', 'cartera:ver', 'cartera:gestionar']),
-    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar', 'mostrador:ver', 'mostrador:vender', 'caja:ver']),
-    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver', 'mostrador:ver', 'caja:ver'])
+    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar', 'mostrador:ver', 'mostrador:vender', 'caja:ver', 'facturacion:ver', 'facturacion:gestionar']),
+    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver', 'mostrador:ver', 'caja:ver', 'facturacion:ver', 'facturacion:gestionar'])
 ) AS v (nombre, permisos);
 
 -- Categorías de egreso de partida de una cuenta nueva (las mismas que deja la migración 00014).

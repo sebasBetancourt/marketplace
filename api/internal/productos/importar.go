@@ -67,7 +67,7 @@ func (s *Service) ImportarCSV(ctx context.Context, actor auth.Sesion, sucursalID
 		}
 		d := Datos{
 			Nombre: f.nombre, SKU: f.sku, Descripcion: f.descripcion, Marca: f.marca,
-			UnidadVenta: f.unidad, CategoriaID: catID, Precio: f.precio, IvaPct: f.iva, Activo: f.activo,
+			UnidadVenta: f.unidad, UnidadDian: f.unidadDian, CategoriaID: catID, Precio: f.precio, IvaPct: f.iva, Activo: f.activo,
 		}
 		existente, err := s.q.ObtenerProductoPorSKU(ctx, db.ObtenerProductoPorSKUParams{
 			SucursalID: sucursal, Sku: f.sku,
@@ -93,11 +93,11 @@ func (s *Service) ImportarCSV(ctx context.Context, actor auth.Sesion, sucursalID
 }
 
 type filaCSV struct {
-	fila                                               int
-	sku, nombre, descripcion, marca, unidad, categoria string
-	precio                                             *int64
-	iva                                                int16
-	activo                                             bool
+	fila                                                           int
+	sku, nombre, descripcion, marca, unidad, unidadDian, categoria string
+	precio                                                         *int64
+	iva                                                            int16
+	activo                                                         bool
 }
 
 func leerCSV(r io.Reader) ([]filaCSV, error) {
@@ -122,7 +122,7 @@ func leerCSV(r io.Reader) ([]filaCSV, error) {
 		f := filaCSV{
 			fila: n + 2, sku: sku, nombre: nombre,
 			descripcion: t.Campo(rec, "descripcion"), marca: t.Campo(rec, "marca"),
-			unidad: t.Campo(rec, "unidad_venta"), categoria: t.Campo(rec, "categoria"),
+			unidad: t.Campo(rec, "unidad_venta"), unidadDian: strings.ToUpper(t.Campo(rec, "unidad_dian")), categoria: t.Campo(rec, "categoria"),
 			iva: 0, activo: true,
 		}
 		if v := t.Campo(rec, "iva_pct"); v != "" {

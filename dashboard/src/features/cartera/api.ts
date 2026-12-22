@@ -101,6 +101,7 @@ export function useDevolverSaldoFavor() {
       cliente_id: number
       monto: number
       medio: 'efectivo' | 'transferencia'
+      cuenta_bancaria_id?: number | null
       referencia?: string
       motivo: string
     }) => llamar(api.POST('/cartera/saldo-favor/devolver', { body })),

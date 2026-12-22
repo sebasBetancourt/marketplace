@@ -508,6 +508,10 @@ func (s *Service) Movimientos(ctx context.Context, actor auth.Sesion, f FiltroMo
 			mv.Documento = "Retiro del banco"
 		case r.Origen == OrigenSaldoInicial:
 			mv.Documento = "Saldo inicial"
+		case r.Origen == OrigenCobroFactura || r.Origen == OrigenAnulacionCobroFactura:
+			mv.Documento = "Factura directa"
+		case r.Origen == OrigenDevolucionSaldoFavor:
+			mv.Documento = "Saldo a favor"
 		}
 		res.Filas = append(res.Filas, mv)
 	}

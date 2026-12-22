@@ -668,6 +668,36 @@ func (q *Queries) DatosCliente(ctx context.Context, id int64) (DatosClienteRow, 
 	return i, err
 }
 
+const devolverSaldoFavorMovimiento = `-- name: DevolverSaldoFavorMovimiento :one
+INSERT INTO movimientos_saldo_favor (proveedor_id, sucursal_id, cliente_id, tipo, monto, nota, creado_por)
+VALUES ($1, $2, $3, 'devolucion', $4, $5, $6)
+RETURNING id
+`
+
+type DevolverSaldoFavorMovimientoParams struct {
+	ProveedorID int64
+	SucursalID  int64
+	ClienteID   int64
+	Monto       int64
+	Nota        pgtype.Text
+	CreadoPor   pgtype.Int8
+}
+
+// La devolución del saldo a favor, con su id para el movimiento de caja (fase 7, hallazgo 4).
+func (q *Queries) DevolverSaldoFavorMovimiento(ctx context.Context, arg DevolverSaldoFavorMovimientoParams) (int64, error) {
+	row := q.db.QueryRow(ctx, devolverSaldoFavorMovimiento,
+		arg.ProveedorID,
+		arg.SucursalID,
+		arg.ClienteID,
+		arg.Monto,
+		arg.Nota,
+		arg.CreadoPor,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const editarCuentaBancaria = `-- name: EditarCuentaBancaria :execrows
 UPDATE cuentas_bancarias
 SET sucursal_id = $1, banco = $2, tipo = $3, numero = $4, titular = $5,

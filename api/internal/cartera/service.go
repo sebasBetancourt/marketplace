@@ -521,10 +521,12 @@ type DatosDevolverFavor struct {
 	Medio      string `json:"medio"` // efectivo | transferencia
 	Referencia string `json:"referencia"`
 	Motivo     string `json:"motivo"`
+	// Por transferencia: de qué cuenta sale. En efectivo sale de la caja abierta.
+	CuentaBancariaID *int64 `json:"cuenta_bancaria_id"`
 }
 
-// DevolverSaldoFavor registra que se le devolvió dinero al cliente. El egreso
-// de caja llega en la fase 5; aquí solo baja el saldo a favor.
+// DevolverSaldoFavor registra que se le devolvió dinero al cliente: baja el
+// saldo a favor y el dinero sale de la caja o de la cuenta bancaria.
 func (s *Service) DevolverSaldoFavor(ctx context.Context, actor auth.Sesion, in DatosDevolverFavor, m auth.Meta) error {
 	prov, err := cuentaDe(actor)
 	if err != nil {
@@ -560,9 +562,17 @@ func (s *Service) DevolverSaldoFavor(ctx context.Context, actor auth.Sesion, in 
 			return validacion.Nuevof("monto", "El monto debe estar entre $1 y el saldo a favor ($%d)", max(disponible, 0))
 		}
 		nota := strings.Join(strings.Fields(strings.Join([]string{"Devolución en " + in.Medio, ref, motivo}, " · ")), " ")
-		if err := q.CrearMovimientoSaldoFavor(ctx, db.CrearMovimientoSaldoFavorParams{
-			ProveedorID: prov, SucursalID: suc, ClienteID: in.ClienteID, Tipo: "devolucion", Monto: -in.Monto,
+		movID, err := q.DevolverSaldoFavorMovimiento(ctx, db.DevolverSaldoFavorMovimientoParams{
+			ProveedorID: prov, SucursalID: suc, ClienteID: in.ClienteID, Monto: -in.Monto,
 			Nota: texto(nota), CreadoPor: pgtype.Int8{Int64: actor.UsuarioID, Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		// El dinero sale de la caja (efectivo, del turno abierto) o de la cuenta.
+		if _, err := caja.Registrar(ctx, q, caja.Movimiento{
+			ProveedorID: prov, SucursalID: suc, Medio: in.Medio, CuentaBancariaID: in.CuentaBancariaID, Valor: -in.Monto,
+			Origen: caja.OrigenDevolucionSaldoFavor, Fecha: Hoy(), UsuarioID: actor.UsuarioID, SaldoFavorID: &movID,
 		}); err != nil {
 			return err
 		}

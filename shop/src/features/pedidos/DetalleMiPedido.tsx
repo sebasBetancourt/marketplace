@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, ClipboardX, Gift, MessageCircle, Truck } from "lucide-react";
+import { CircleCheck, ClipboardX, FileText, Gift, MessageCircle, Truck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EstadoVacio } from "@/components/EstadoVacio";
@@ -139,6 +139,22 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
           <Link href={`/mis-pedidos/guias/${sub.despachado.id}`} className="font-semibold underline">
             Ver guía
           </Link>
+        </div>
+      )}
+
+      {sub.facturas.length > 0 && (
+        <div className="mb-3 flex flex-col gap-1.5 rounded-lg border border-zinc-200 p-3 text-sm">
+          {sub.facturas.map((f) => (
+            <p key={f.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <FileText className="size-4 shrink-0" aria-hidden="true" />
+                Factura electrónica {f.numero} · {formatoCOP(f.total)}
+              </span>
+              <a href={`/api/ferreteria/facturas/${f.id}/pdf`} className="font-semibold underline">
+                Descargar PDF
+              </a>
+            </p>
+          ))}
         </div>
       )}
 
