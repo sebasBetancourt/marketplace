@@ -40,7 +40,7 @@ exporta para el contador. Ver [Fuera de alcance](#fuera-de-alcance).
 | Bono en la factura | **Descuento comercial antes del IVA**, como ya funciona en los pedidos. No cambia nada de lo construido. |
 | Billetera de bonos | **Una por sucursal**. |
 | Guía de despacho | Recibo con productos, cantidades, descuento, totales, datos del cliente, enlace a Google Maps y dos firmas. Después, foto de entrega para pasar a *entregado*. |
-| Facturación | Al **confirmar** el pedido. Se puede facturar **una parte** o **varios pedidos** del mismo cliente en una factura. |
+| Facturación | Al **entregar** el pedido, o antes a mano (fase 6). Se puede facturar **una parte** o **varios pedidos** del mismo cliente en una factura. |
 | Ventas de mostrador | Cada venta lleva un **mini recibo interno**. Por ahora no van a la DIAN. Sin lector de código de barras ni impresora térmica. |
 | Devolución con nota crédito | El producto **vuelve al inventario** con un **aviso**, y el bono ganado con lo devuelto **se descuenta**. Si el cliente ya lo gastó, **se deja así**. |
 | Documento soporte | Para compras de mercancía **y** para gastos y servicios. |
@@ -432,6 +432,7 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
    primera factura de producción acompañada. Detalle en [`plan-fase6-7-facturacion.md`](plan-fase6-7-facturacion.md).
 8. **Documento soporte** para compras y gastos.
 9. **Informes y exportación.**
+   Plan de las fases 8 y 9 en [`plan-fase8-9-compras-informes.md`](plan-fase8-9-compras-informes.md) (para aprobar).
 10. **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.**
 
 ## Fuera de alcance (por ahora)
