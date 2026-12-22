@@ -114,10 +114,12 @@ Desde la fase 1 de sucursales (`docs/plan-fase1-sucursales.md`), el equipo de un
 el panel muestra como **"Equipo"**) puede tener un **perfil** y una lista de **sucursales**:
 
 - **Perfil** (`/perfiles`, solo el dueño): módulos con nivel *ver* o *gestionar* (Pedidos, Catálogo, Stock, Clientes,
-  Bonos, Cartera, Despachos). Gestionar incluye ver. Con perfil, sus permisos **reemplazan** los fijos del rol; sin
-  perfil, conserva los de siempre (gestiona pedidos y despachos, consulta stock y bonos; no Cartera). Toda cuenta nace
-  con cuatro perfiles editables: Despachador, Cartera, Cajero y Contador (Cartera y Cajero con el módulo Cartera
-  completo; Despachador con Pedidos y Despachos completos y Stock para ver).
+  Bonos, Mostrador, Cartera, Caja, Despachos), agrupados por Ventas, Inventario y Finanzas. Gestionar incluye ver.
+  Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva los de siempre (gestiona pedidos y
+  despachos, consulta stock y bonos; no Cartera, Mostrador ni Caja). Toda cuenta nace con cuatro perfiles editables:
+  Despachador, Cartera, Cajero y Contador (Cartera con el módulo Cartera completo; Cajero con Cartera y Mostrador
+  completos y Caja para ver; Despachador con Pedidos y Despachos completos y Stock para ver; Contador con Mostrador y
+  Caja para ver).
 - **No asignables**: `usuarios:administrar`, `distribuidora:configurar` y `sucursales:administrar`. Son solo del dueño.
 - **Sucursales** (`PUT /usuarios/{id}/permisos`): las que puede ver. Vacío = todas, incluidas las que se creen después.
   Lo de otra sucursal responde **404**, igual que lo de otra cuenta.
@@ -185,7 +187,8 @@ Desde la fase 3 (`docs/plan-fase3-cartera.md`): `cartera:ver` y `cartera:gestion
 
 - Quien confirma pedidos (`pedidos:gestionar`) elige contado o crédito; el **cupo** en el detalle del pedido solo lo ve
   quien tiene `cartera:ver`.
-- Las cuentas bancarias se ven con `cartera:ver`, pero el número completo solo con `sucursales:administrar` (los demás
+- Las cuentas bancarias se ven con `cartera:ver`, `caja:ver`, `mostrador:vender` o `pedidos:gestionar` (para elegir la
+  cuenta de una transferencia), pero el número completo solo con `sucursales:administrar` (los demás
   ven `****1234`).
 
 ### Despachos
@@ -205,6 +208,23 @@ Desde la fase 4 (`docs/plan-fase4-despacho.md`): `despachos:ver` y `despachos:ge
 - Sin `clientes:ver`, la guía sale **sin el documento** del cliente; el teléfono sí, porque hace falta para entregar.
 - El enlace externo es un token de 32 bytes (se guarda solo su hash), uno vigente por guía, con límite de 30 peticiones
   por minuto por IP. Deja de servir a los 7 días, al entregar el pedido, al anular la guía o al generar otro.
+
+### Mostrador y caja
+
+Desde la fase 5 (`docs/plan-fase5-mostrador-caja.md`): `mostrador:ver`, `mostrador:vender`, `caja:ver` y
+`caja:gestionar`.
+
+| Quién | Ve | Hace |
+|---|---|---|
+| Dueño (`proveedor`) | Todo | Todo |
+| Equipo con `mostrador:vender` (perfil *Cajero*) | Sus ventas y el turno abierto (sin los saldos de los bancos) | Vender, anular (hasta 2 días), devolver, abrir y cerrar la caja, registrar egresos |
+| Equipo con `caja:ver` | Movimientos, turnos, egresos, soportes y saldos de las cuentas | — |
+| Equipo con `caja:gestionar` | Lo mismo | Otros ingresos, consignar o retirar, categorías, saldos iniciales, anular egresos e ingresos, abrir y cerrar la caja, registrar egresos |
+| Superadmin | Nada (403): la caja es de cada cuenta | — |
+
+- Quien entrega un pedido de contado (`pedidos:gestionar`) registra su cobro, que entra a la caja.
+- El **soporte** de un egreso solo sale por `GET /caja/egresos/{id}/soporte`, con sesión, `caja:ver` y la sucursal a
+  la vista; sin caché, y los PDF se descargan (no se abren dentro del sitio).
 
 ### Registro de proveedores
 
@@ -239,7 +259,10 @@ IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `produ
 `cliente_condiciones`, `cliente_bloqueado`, `cliente_desbloqueado`, `cliente_invitado` y `clientes_importados`; o las
 de cartera: `cuenta_creada` (con `supera_cupo` si pasó el cupo), `cuenta_anulada`, `recibo_creado`, `recibo_anulado`,
 `saldo_favor_aplicado`, `saldo_favor_devuelto`, `cuenta_bancaria_guardada` y `cartera_importada`; o las de despacho:
-`guia_creada`, `guia_anulada` y `guia_compartida`) se agregan en
+`guia_creada`, `guia_anulada` y `guia_compartida`; o las de caja y mostrador: `turno_abierto`, `turno_cerrado` (con
+la diferencia), `egreso_creado`, `egreso_anulado`, `ingreso_creado`, `ingreso_anulado`, `traslado_caja`,
+`saldo_inicial_cuenta`, `cobro_pedido`, `venta_mostrador`, `venta_mostrador_anulada` y `devolucion_mostrador`) se
+agregan en
 [`auditoria.go`](../api/internal/auditoria/auditoria.go).
 
 ## Proveedores y productos

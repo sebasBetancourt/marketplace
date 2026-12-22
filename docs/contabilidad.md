@@ -306,6 +306,24 @@ documento equivalente electrónico (POS).
   - Archivo adjunto (foto o PDF).
 - Saldo por **caja (efectivo)** y por **cuenta bancaria**.
 
+**Cómo quedó (fase 5):**
+
+- **Una caja por sucursal**, por turnos: se abre con una base y se cierra contando; si no cuadra, la nota es
+  obligatoria. Todo el efectivo pasa por el turno abierto: sin caja abierta no se vende en el mostrador ni se recibe
+  un pago en efectivo.
+- **Registro de solo inserción** (`movimientos_caja`): ventas, recibos, cobros de pedidos, otros ingresos, egresos,
+  devoluciones, anulaciones, traslados (consignar o retirar del banco) y saldos iniciales. El saldo nunca se guarda.
+- **Mostrador**: siempre de contado y sin bonos; precio de la sucursal, negociable solo a la baja; vende aunque el
+  sistema diga que no hay stock (queda anotado el descuadre); pago en uno o dos medios con vueltas; mini recibo
+  `VM-0001` (prefijo configurable), que se imprime si el cliente lo pide. Se anula hasta 2 días después; después, se
+  registran devoluciones parciales.
+- **Pedidos de contado**: al entregarlos se registra el cobro y entra a la caja.
+- **Egresos**: los registra quien vende o maneja la caja; categorías de partida más las que se agreguen; deducible
+  sí/no; el soporte (foto o PDF) se guarda en un almacenamiento **privado** (`SOPORTES_DIR`). El documento soporte
+  emitido llega en la fase 8.
+- Falta: convertir una venta de mostrador en **factura electrónica** (fase 6) y los **informes** de caja y egresos
+  (fase 9).
+
 ## 11. Documento soporte
 
 - Para compras a quien no factura: mercancía, gastos o servicios.
@@ -383,7 +401,8 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 4. ✅ **Guía de despacho** (impresa en dos copias y virtual con Google Maps, enlace externo para el transportista y
    módulo de permisos *Despachos*). Hecha el 22 de diciembre de 2026; detalle en
    [`plan-fase4-despacho.md`](plan-fase4-despacho.md).
-5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja). Plan en
+5. ✅ **Mostrador y caja** (mini recibo, ingresos, egresos con soporte, cierres de caja, saldos por cuenta y cobro de
+   los pedidos de contado al entregar). Hecha el 22 de diciembre de 2026; detalle en
    [`plan-fase5-mostrador-caja.md`](plan-fase5-mostrador-caja.md).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
 7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
@@ -406,5 +425,5 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 Detalles que no cambian el diseño y se resuelven en la fase correspondiente:
 
 - Si el bono perdido por mora **se recupera** cuando el cliente paga (propuesta: no).
-- Formato de numeración de las ventas de mostrador (`VM`). Recibos y guías ya se decidieron: prefijo configurable
-  por sucursal, `RC` y `GD` por defecto.
+- ~~Formato de numeración de las ventas de mostrador~~: decidido en la fase 5, prefijo configurable por sucursal,
+  `VM` por defecto (como `RC` y `GD`).

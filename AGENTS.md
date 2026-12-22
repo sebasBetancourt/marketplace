@@ -113,6 +113,8 @@ Regla clave: **el diseño debe soportar varios proveedores desde el día uno** (
 - **Venta a crédito**: se decide contado o crédito **al confirmar** cada pedido (la condición del cliente es la sugerencia). A crédito nace una **cuenta por cobrar** del pedido (no de la factura: hay ventas que no se facturan electrónicamente) y el plazo corre **desde la entrega**. El contado no crea cuenta por cobrar. Superar el cupo avisa, no bloquea.
 - **Cartera**: recibos de caja numerados por sucursal (prefijo configurable, `RC` por defecto), saldo a favor, anulaciones con motivo, estado de cuenta (también en la tienda, con el cupo) e importación de la cartera inicial de Siscontri. Intereses de mora y pérdida de bonos por mora: fase 10. Facturación electrónica con **Factus**. Ver [`docs/contabilidad.md`](docs/contabilidad.md).
 - **Guía de despacho**: una vigente por subpedido confirmado, numerada por sucursal (prefijo configurable, `GD` por defecto) y con los datos congelados al generarla. **No cambia el estado** del pedido. Se imprime en dos copias; el transportista sin cuenta la abre con un enlace que vence (sin documento del cliente ni precios). La ferretería la ve en *Mis pedidos*.
+- **Mostrador**: venta de contado en el punto de la sucursal, **sin bonos**, con el precio de esa sucursal (el cajero solo lo baja). Descuenta el stock **aunque no alcance** (queda anotado el descuadre). Pago en uno o dos medios. Se anula hasta 2 días después; luego, devoluciones.
+- **Caja**: una por sucursal, por turnos. Todo el efectivo (ventas, recibos, cobro de pedidos de contado al entregar, egresos) pasa por el turno abierto; sin caja abierta no se recibe efectivo. Cualquiera con Mostrador o Caja registra egresos.
 - Moneda: COP. País: Colombia.
 
 ### Pendiente de aclarar con el distribuidor
@@ -138,7 +140,8 @@ Resumen:
 - **Sucursales y permisos por perfil**: hechos (fase 1 de `docs/contabilidad.md`; detalle en `docs/plan-fase1-sucursales.md`).
 - **Datos fiscales, condiciones, bloqueo, importación de clientes e invitaciones**: hechos (fase 2; detalle en `docs/plan-fase2-clientes.md`).
 - **Cartera, recibos de caja y saldo a favor**: hechos (fase 3; detalle en `docs/plan-fase3-cartera.md`).
-- **Guía de despacho**: hecha (fase 4; detalle en `docs/plan-fase4-despacho.md`). Siguiente: fase 5 (mostrador y caja).
+- **Guía de despacho**: hecha (fase 4; detalle en `docs/plan-fase4-despacho.md`).
+- **Mostrador y caja**: hechos (fase 5; detalle en `docs/plan-fase5-mostrador-caja.md`). Siguiente: fase 6 (Factus en pruebas).
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---
@@ -215,7 +218,10 @@ Principios:
 - Una guía de despacho guarda en `datos` (jsonb) la **copia fija** del cliente, la entrega, las líneas y los totales: no se recalcula al mostrarla.
 - El total de un pedido lo calcula **solo la API** (`pedidos.CalcularTotales`); los frontends muestran lo que devuelve. Se congela en la cuenta por cobrar al confirmar a crédito.
 - El **saldo** de una cuenta por cobrar y el saldo a favor **nunca se guardan**: se suman sus movimientos (`movimientos_cartera`, `movimientos_saldo_favor`), que son de **solo inserción** (un trigger rechaza `UPDATE` y `DELETE`). Las escrituras de cartera de un cliente en una sucursal se serializan con `pg_advisory_xact_lock`.
-- Las fechas de cartera (vencimiento, pago, corte) son **días** en hora de Colombia (`cartera.Hoy()`); los frontends las muestran en UTC para que no se corran un día.
+- Las fechas de cartera y caja (vencimiento, pago, corte, movimientos) son **días** en hora de Colombia (`platform/fecha`); los frontends las muestran en UTC para que no se corran un día.
+- El dinero de la caja y de las cuentas bancarias vive en `movimientos_caja`, de **solo inserción**; el saldo se suma. Toda entrada o salida pasa por `caja.Registrar` (en efectivo bloquea el turno abierto y no deja salir más de lo que hay).
+- El stock **solo** puede quedar negativo por el mostrador; `stock.Registrar` sigue sin dejarlo bajar de cero.
+- Los soportes de egresos son **privados** (`archivos.Privado`, `SOPORTES_DIR`): nunca se sirven como estáticos, solo por la API con sesión y permiso.
 
 ---
 

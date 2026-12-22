@@ -91,6 +91,13 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   copias (cliente y distribuidora). Sección **Despachos** con lo que falta entregar. Enlace externo para el
   transportista (7 días, sin documento ni precios). En la tienda, "Despachado" y *Ver guía* en *Mis pedidos*.
   Generar la guía no cambia el estado del pedido. Módulo de permisos *Despachos*.
+- ✅ Mostrador y caja, fase 5 ([`plan-fase5-mostrador-caja.md`](plan-fase5-mostrador-caja.md)): **Mostrador** (venta
+  rápida de contado con buscador de teclado, precio negociable a la baja, pago en uno o dos medios, mini recibo
+  `VM-0001`, anulación hasta 2 días y devoluciones parciales; descuenta el stock aunque no alcance, con la nota del
+  descuadre). **Caja** por sucursal y por turnos (abrir con base, cerrar contando, comprobante), egresos con foto o
+  PDF privados y categorías, otros ingresos, consignar o retirar, saldos por cuenta bancaria. Los recibos en
+  efectivo y el cobro de los pedidos de contado (al entregarlos) entran a la caja. Módulos de permisos *Mostrador* y
+  *Caja*.
 - ✅ Proveedores (superadmin): lista con estado, visibilidad y actividad; detalle para editar datos y visibilidad;
   suspender con motivo (sale de la tienda, no recibe pedidos nuevos, los abiertos siguen) y reactivar. La
   distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
@@ -148,7 +155,7 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   es un vendedor en la tienda), perfiles de permisos y sucursales por usuario del equipo, y selector de sucursal en
   el panel. ✅ Fase 2: datos fiscales, condiciones de crédito y bloqueo por sucursal, importación de clientes e
   invitaciones. ✅ Fase 3: cartera, recibos de caja, saldo a favor y cartera inicial. ✅ Fase 4: guía de despacho.
-  Siguiente: fase 5 (mostrador y caja).
+  ✅ Fase 5: mostrador y caja. Siguiente: fase 6 (Factus en pruebas).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista

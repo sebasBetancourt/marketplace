@@ -1,7 +1,7 @@
 # Plan de implementación — Fase 5: mostrador y caja
 
 Fase 5 de [`contabilidad.md`](contabilidad.md) (secciones 9 y 10). Plan del 22 de diciembre de 2026, con las
-respuestas del desarrollador incorporadas (al final).
+respuestas del desarrollador incorporadas (al final). **Hecha el 22 de diciembre de 2026** (los seis pasos, abajo).
 
 ## Qué entrega esta fase
 
@@ -191,7 +191,8 @@ Cajero gana Mostrador completo y Caja (ver), y el Contador, los dos para ver, si
    retirar, saldos y saldo inicial de las cuentas, movimientos con filtros y egresos (con foto o PDF, categorías y
    anulación). El **cobro al entregar** un pedido de contado, en el pedido y en la guía. Prefijo de las ventas en
    Sucursales. Probado en el navegador, también a 375 px.
-6. **Docs**: `contabilidad.md`, `AGENTS.md`, `auth.md`, `scope.md` y `diseno.md`.
+6. ✅ **Docs**: `contabilidad.md` (fase 5 ✅ y cómo quedó), `AGENTS.md`, `auth.md` (módulos Mostrador y Caja, y
+   auditoría), `scope.md` y `diseno.md` (grupos del menú).
 
 ## 5. Verificación
 
