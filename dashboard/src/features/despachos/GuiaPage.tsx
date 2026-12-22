@@ -10,6 +10,7 @@ import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
 import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
+import { CobroEntrega } from '@/features/caja/CobroEntrega'
 import { generaGuias, useAnularGuia, useCompartirGuia, useGuia, type Guia } from '@/features/despachos/api'
 import { useCambiarEstado } from '@/features/pedidos/api'
 import { esErrorApi } from '@/lib/api/errores'
@@ -214,6 +215,25 @@ function Fila({ texto, valor, fuerte }: { texto: string; valor: number; fuerte?:
 function MarcarEntregado({ g }: { g: Guia }) {
   const cambiar = useCambiarEstado(g.subpedido_id)
   const queryClient = useQueryClient()
+  // De contado: entregar registra el cobro en la caja.
+  const [cobrando, setCobrando] = useState(false)
+  const conCobro = g.datos.forma_pago === 'contado' && g.datos.totales.total > 0
+  const alEntregar = () => {
+    for (const k of ['guia', 'despachos', 'cartera']) void queryClient.invalidateQueries({ queryKey: [k] })
+  }
+  if (cobrando) {
+    return (
+      <Tarjeta className="p-4 text-sm">
+        <CobroEntrega
+          subpedidoId={g.subpedido_id}
+          sucursalId={g.sucursal_id}
+          total={g.datos.totales.total}
+          onListo={alEntregar}
+          onCancelar={() => setCobrando(false)}
+        />
+      </Tarjeta>
+    )
+  }
   return (
     <Tarjeta className="flex flex-col gap-2 p-4 text-sm">
       <p className="text-zinc-700">¿Ya la recibieron? Al marcarlo, la cuenta por cobrar empieza a vencer y el enlace externo deja de servir.</p>
@@ -222,14 +242,8 @@ function MarcarEntregado({ g }: { g: Guia }) {
         className="w-full sm:w-fit"
         cargando={cambiar.isPending}
         onClick={() => {
-          if (confirm(`¿Marcar el pedido #${g.pedido_id} como entregado?`)) cambiar.mutate(
-              { estado: 'entregado' },
-              {
-                onSuccess: () => {
-                  for (const k of ['guia', 'despachos', 'cartera']) void queryClient.invalidateQueries({ queryKey: [k] })
-                },
-              },
-            )
+          if (conCobro) return setCobrando(true)
+          if (confirm(`¿Marcar el pedido #${g.pedido_id} como entregado?`)) cambiar.mutate({ estado: 'entregado' }, { onSuccess: alEntregar })
         }}
       >
         Marcar como entregado

@@ -65,6 +65,8 @@ type Sucursal struct {
 	PrefijoRecibo string `json:"prefijo_recibo"`
 	// Guías de despacho: GD-0001 (docs/plan-fase4-despacho.md, D7).
 	PrefijoGuia string `json:"prefijo_guia"`
+	// Ventas de mostrador: VM-0001 (docs/plan-fase5-mostrador-caja.md, D2).
+	PrefijoVenta string `json:"prefijo_venta"`
 	// Hasta esta fecha la cartera vive en Siscontri.
 	FechaCorteCartera *time.Time `json:"fecha_corte_cartera"`
 	CreadoEn          time.Time  `json:"creado_en"`
@@ -85,6 +87,7 @@ type Datos struct {
 	// mayúsculas o dígitos. Fecha de corte: AAAA-MM-DD; vacía la quita.
 	PrefijoRecibo     *string `json:"prefijo_recibo"`
 	PrefijoGuia       *string `json:"prefijo_guia"`
+	PrefijoVenta      *string `json:"prefijo_venta"`
 	FechaCorteCartera *string `json:"fecha_corte_cartera"`
 }
 
@@ -127,6 +130,7 @@ func desde(f db.ObtenerSucursalRow) Sucursal {
 		PlazoCreditoDefecto: f.PlazoCreditoDefecto,
 		PrefijoRecibo:       f.PrefijoRecibo,
 		PrefijoGuia:         f.PrefijoGuia,
+		PrefijoVenta:        f.PrefijoVenta,
 		FechaCorteCartera:   ptrFecha(f.FechaCorteCartera),
 		CreadoEn:            f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
 	}
@@ -218,7 +222,7 @@ func (s *Service) validar(in *Datos) error {
 	for _, c := range []struct {
 		campo, ejemplo string
 		valor          **string
-	}{{"prefijo_recibo", "RC", &in.PrefijoRecibo}, {"prefijo_guia", "GD", &in.PrefijoGuia}} {
+	}{{"prefijo_recibo", "RC", &in.PrefijoRecibo}, {"prefijo_guia", "GD", &in.PrefijoGuia}, {"prefijo_venta", "VM", &in.PrefijoVenta}} {
 		if *c.valor == nil {
 			continue
 		}
@@ -346,6 +350,10 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 	if in.PrefijoGuia != nil {
 		prefijoGuia = *in.PrefijoGuia
 	}
+	prefijoVenta := antes.PrefijoVenta
+	if in.PrefijoVenta != nil {
+		prefijoVenta = *in.PrefijoVenta
+	}
 	corte := pgtype.Date{}
 	if antes.FechaCorteCartera != nil {
 		corte = pgtype.Date{Time: *antes.FechaCorteCartera, Valid: true}
@@ -360,7 +368,7 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		n, err := q.ActualizarSucursal(ctx, db.ActualizarSucursalParams{
 			ID: id, ProveedorID: prov, Nombre: in.Nombre, Slug: sl, Ciudad: in.Ciudad, Direccion: texto(in.Direccion),
 			Whatsapp: texto(in.WhatsApp), Email: texto(in.Email), VisibilidadPrecios: in.VisibilidadPrecios,
-			PlazoCreditoDefecto: plazo, PrefijoRecibo: prefijo, PrefijoGuia: prefijoGuia, FechaCorteCartera: corte,
+			PlazoCreditoDefecto: plazo, PrefijoRecibo: prefijo, PrefijoGuia: prefijoGuia, PrefijoVenta: prefijoVenta, FechaCorteCartera: corte,
 		})
 		if err != nil {
 			return auth.ErrorDeGuardado(err)
@@ -385,6 +393,9 @@ func (s *Service) Editar(ctx context.Context, actor auth.Sesion, id int64, in Da
 		}
 		if antes.PrefijoGuia != prefijoGuia {
 			cambios["prefijo_guia"] = map[string]any{"antes": antes.PrefijoGuia, "ahora": prefijoGuia}
+		}
+		if antes.PrefijoVenta != prefijoVenta {
+			cambios["prefijo_venta"] = map[string]any{"antes": antes.PrefijoVenta, "ahora": prefijoVenta}
 		}
 		if antes.PlazoCreditoDefecto != plazo {
 			cambios["plazo_credito_defecto"] = map[string]any{"antes": antes.PlazoCreditoDefecto, "ahora": plazo}

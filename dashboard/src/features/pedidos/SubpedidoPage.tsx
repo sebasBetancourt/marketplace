@@ -1,5 +1,6 @@
 import { CamposVenta } from '@/features/cartera/CamposVenta'
 import { CuentaDelPedido } from '@/features/cartera/CuentaDelPedido'
+import { CobroEntrega } from '@/features/caja/CobroEntrega'
 import { GuiaDelPedido } from '@/features/despachos/GuiaDelPedido'
 import { ventaInicial, type Venta } from '@/features/cartera/textos'
 import { useState } from 'react'
@@ -501,6 +502,9 @@ function Acciones({
   const [rechazando, setRechazando] = useState(false)
   // Al confirmar se elige contado o crédito (sugerido por la condición del cliente).
   const [confirmando, setConfirmando] = useState(false)
+  // Entregar uno de contado pide el cobro (entra a la caja).
+  const [cobrando, setCobrando] = useState(false)
+  const conCobro = sub.forma_pago === 'contado' && sub.totales.total > 0
   const [venta, setVenta] = useState<Venta>(() => ventaInicial(sub))
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState<{ mensaje: string; campo?: string } | null>(null)
@@ -540,7 +544,18 @@ function Acciones({
       {preciosSinGuardar && (
         <p className="mb-3 text-xs text-zinc-600">Guarda los precios antes de cambiar el estado.</p>
       )}
-      {confirmando ? (
+      {cobrando ? (
+        <CobroEntrega
+          subpedidoId={sub.id}
+          sucursalId={sub.sucursal.id}
+          total={sub.totales.total}
+          onListo={() => {
+            setCobrando(false)
+            setAviso('Pedido entregado y cobro registrado en la caja.')
+          }}
+          onCancelar={() => setCobrando(false)}
+        />
+      ) : confirmando ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-zinc-700">
             Total: <strong className="tabular-nums">{formatoCOP(sub.totales.total)}</strong>
@@ -562,7 +577,9 @@ function Acciones({
             <Boton
               key={t}
               variante={t === 'en_negociacion' ? 'secundario' : 'primario'}
-              onClick={() => (t === 'confirmado' ? setConfirmando(true) : ir(t))}
+              onClick={() =>
+                t === 'confirmado' ? setConfirmando(true) : t === 'entregado' && conCobro ? setCobrando(true) : ir(t)
+              }
               disabled={preciosSinGuardar || cambiar.isPending}
               className="w-full"
             >

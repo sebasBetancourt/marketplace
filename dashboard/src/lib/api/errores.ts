@@ -43,3 +43,19 @@ export async function llamar<T>(
 export function esErrorApi(e: unknown, status?: number): e is ErrorApi {
   return e instanceof ErrorApi && (status === undefined || e.status === status)
 }
+
+// llamarFetch: lo mismo para un fetch a mano (subir archivos en multipart, que
+// openapi-fetch no arma).
+export async function llamarFetch<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T
+  const cuerpo = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new ErrorApi(
+      res.status,
+      cuerpo?.error?.code ?? 'error_desconocido',
+      cuerpo?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.',
+      cuerpo?.error?.campo,
+    )
+  }
+  return cuerpo as T
+}

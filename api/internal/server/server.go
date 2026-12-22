@@ -13,13 +13,14 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/archivos"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
-	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/caja"
+	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/cartera"
-	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
 	"github.com/sebasBetancourt/marketplace/api/internal/clientes"
+	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
+	"github.com/sebasBetancourt/marketplace/api/internal/mostrador"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
 	"github.com/sebasBetancourt/marketplace/api/internal/productos"
@@ -66,6 +67,7 @@ type Deps struct {
 	Cartera           *cartera.Handler
 	Despachos         *despachos.Handler
 	Caja              *caja.Handler
+	Mostrador         *mostrador.Handler
 	Archivos          *archivos.Almacen
 }
 
@@ -123,6 +125,9 @@ func New(d Deps) http.Handler {
 		}
 		if d.Caja != nil {
 			r.Route("/caja", d.Caja.Routes)
+		}
+		if d.Mostrador != nil {
+			r.Route("/mostrador", d.Mostrador.Routes)
 		}
 		if d.Stock != nil {
 			r.Route("/stock", d.Stock.Routes)

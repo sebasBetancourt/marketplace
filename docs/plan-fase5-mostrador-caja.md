@@ -179,9 +179,18 @@ Cajero gana Mostrador completo y Caja (ver), y el Contador, los dos para ver, si
    en `POST /pedidos/{id}/estado`) pasan por ahí. El día en Colombia pasó a `platform/fecha` (caja no puede
    importar cartera). Pruebas: 65 de punta a punta y siguen pasando bonos, fase 2, confirmar, recibos, permisos,
    tienda y guías (ajustadas para abrir la caja y cobrar al entregar).
-4. **API de mostrador**: búsqueda, venta (stock + caja en una transacción), anulación hasta 2 días y devoluciones.
-5. **Panel**: Mostrador, Caja, egresos, cierre, prefijo, y el **cobro al entregar** un pedido de contado (sin él,
-   el panel no puede entregarlos desde el paso 3).
+4. ✅ **API de mostrador** (`internal/mostrador`): búsqueda (SKU exacto primero), venta (stock + caja en una
+   transacción, precio ≤ el de la sucursal, `sin_stock` con la nota del descuadre), anulación hasta 2 días sin
+   devoluciones y devoluciones parciales (lo devuelto de una línea suma exacto su total). `prefijo_venta` en
+   Sucursales. Las cuentas bancarias se pueden listar también con Caja, Mostrador (vender) o Pedidos (gestionar),
+   para elegir la cuenta de una transferencia. Pruebas: 38 de punta a punta, y siguen pasando todas las anteriores.
+5. ✅ **Panel**: *Mostrador* (Ventas) con buscador de teclado (Enter agrega; no actúa sobre resultados de una
+   búsqueda anterior), precio negociable a la baja, aviso de stock, cliente opcional y cobro en uno o dos medios con
+   vueltas; mini recibo para imprimir si lo piden, anular y devolver; lista de ventas. *Caja* (Finanzas) con abrir,
+   cerrar (diferencia en vivo y nota si no cuadra), comprobante de cierre imprimible, otros ingresos, consignar o
+   retirar, saldos y saldo inicial de las cuentas, movimientos con filtros y egresos (con foto o PDF, categorías y
+   anulación). El **cobro al entregar** un pedido de contado, en el pedido y en la guía. Prefijo de las ventas en
+   Sucursales. Probado en el navegador, también a 375 px.
 6. **Docs**: `contabilidad.md`, `AGENTS.md`, `auth.md`, `scope.md` y `diseno.md`.
 
 ## 5. Verificación

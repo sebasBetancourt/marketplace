@@ -2104,6 +2104,165 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /mostrador/productos:
+    get:
+      tags: [mostrador]
+      summary: Búsqueda rápida por SKU o nombre en la sucursal (mostrador:vender)
+      operationId: buscarMostrador
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 60 } }
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: Hasta 20; el SKU exacto primero
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ProductoMostrador" } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /mostrador/ventas:
+    get:
+      tags: [mostrador]
+      summary: Ventas de mostrador (mostrador:ver)
+      operationId: listarVentasMostrador
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: turno, in: query, schema: { type: integer, format: int64 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: "Número (VM-0001) o cliente" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [filas, total, pagina]
+                properties:
+                  filas: { type: array, items: { $ref: "#/components/schemas/FilaVentaMostrador" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+    post:
+      tags: [mostrador]
+      summary: Vender (mostrador:vender)
+      description: |
+        Siempre de contado y sin bonos. Exige la caja abierta (422 con campo caja). El precio es el de la sucursal o uno
+        menor (negociado); un producto sin precio lo pide. Descuenta el stock aunque no alcance (la línea queda
+        `sin_stock`). Los pagos (uno o dos medios) suman el total y entran a la caja.
+      operationId: venderMostrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lineas, pagos]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64 }
+                cliente_id: { type: [integer, "null"], format: int64, description: "Sin él, consumidor final" }
+                lineas:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [producto_id, cantidad]
+                    properties:
+                      producto_id: { type: integer, format: int64 }
+                      cantidad: { type: integer, minimum: 1 }
+                      precio: { type: [integer, "null"], format: int64, description: "Sin IVA; sin él, el de la sucursal" }
+                pagos: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/PagoCaja" } }
+                efectivo_recibido: { type: [integer, "null"], format: int64, description: "Para las vueltas" }
+                notas: { type: string, maxLength: 300 }
+      responses:
+        "201":
+          description: La venta (el mini recibo)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VentaMostrador" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mostrador/ventas/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [mostrador]
+      summary: Una venta con sus pagos y devoluciones (mostrador:ver)
+      operationId: obtenerVentaMostrador
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VentaMostrador" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /mostrador/ventas/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [mostrador]
+      summary: Anular una venta con motivo (mostrador:vender)
+      description: Hasta 2 días después y sin devoluciones (409 fuera_de_plazo, con_devolucion, venta_anulada). Todo vuelve.
+      operationId: anularVentaMostrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Motivo" }
+      responses:
+        "200":
+          description: La venta anulada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VentaMostrador" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mostrador/ventas/{id}/devoluciones:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [mostrador]
+      summary: Devolver algunas líneas o cantidades (mostrador:vender)
+      description: En cualquier momento. El stock vuelve y el dinero sale de la caja o de la cuenta.
+      operationId: devolverMostrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lineas, motivo, medio]
+              properties:
+                lineas:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [detalle_id, cantidad]
+                    properties:
+                      detalle_id: { type: integer, format: int64 }
+                      cantidad: { type: integer, minimum: 1 }
+                motivo: { type: string, maxLength: 300 }
+                medio: { $ref: "#/components/schemas/MedioPago" }
+                cuenta_bancaria_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "201":
+          description: La venta con la devolución
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VentaMostrador" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /caja:
     get:
       tags: [caja]
@@ -2510,7 +2669,7 @@ paths:
   /cuentas-bancarias:
     get:
       tags: [cartera]
-      summary: Cuentas bancarias de la distribuidora (permiso cartera:ver)
+      summary: Cuentas bancarias de la distribuidora (cartera:ver, caja:ver, mostrador:vender o pedidos:gestionar)
       description: El número completo solo para quien administra las sucursales; para los demás, los últimos 4 dígitos.
       operationId: listarCuentasBancarias
       responses:
@@ -4459,6 +4618,104 @@ components:
                 numero: { type: string }
                 creado_en: { type: string, format: date-time }
 
+    ProductoMostrador:
+      type: object
+      required: [id, sku, nombre, unidad, precio, iva_pct, stock]
+      properties:
+        id: { type: integer, format: int64 }
+        sku: { type: string }
+        nombre: { type: string }
+        unidad: { type: string }
+        precio: { type: [integer, "null"], format: int64, description: "Sin IVA; null = se pone al vender" }
+        iva_pct: { type: integer }
+        stock: { type: integer }
+
+    LineaVentaMostrador:
+      type: object
+      required: [id, producto_id, sku, nombre, unidad, cantidad, precio_lista, precio, iva_pct, base, iva, total, sin_stock, devuelto, total_devuelto]
+      properties:
+        id: { type: integer, format: int64 }
+        producto_id: { type: integer, format: int64 }
+        sku: { type: string }
+        nombre: { type: string }
+        unidad: { type: string }
+        cantidad: { type: integer }
+        precio_lista: { type: [integer, "null"], format: int64 }
+        precio: { type: integer, format: int64, description: "El cobrado, sin IVA" }
+        iva_pct: { type: integer }
+        base: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        sin_stock: { type: boolean }
+        devuelto: { type: integer }
+        total_devuelto: { type: integer, format: int64 }
+
+    VentaMostrador:
+      type: object
+      required: [id, numero, sucursal_id, sucursal, sucursal_whatsapp, turno_id, cliente_id, cliente, cliente_documento, lineas, subtotal, descuento, iva, total, pagos, efectivo_recibido, vueltas, notas, devoluciones, devuelto, anulada, motivo_anulacion, puede_anular, creado_en, cajero]
+      properties:
+        id: { type: integer, format: int64 }
+        numero: { type: string, example: VM-0001 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        sucursal_whatsapp: { type: [string, "null"] }
+        turno_id: { type: integer, format: int64 }
+        cliente_id: { type: [integer, "null"], format: int64 }
+        cliente: { type: [string, "null"], description: "null = consumidor final" }
+        cliente_documento: { type: [string, "null"] }
+        lineas: { type: array, items: { $ref: "#/components/schemas/LineaVentaMostrador" } }
+        subtotal: { type: integer, format: int64 }
+        descuento: { type: integer, format: int64, description: "Lo negociado bajo el precio de la sucursal" }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        pagos:
+          type: array
+          items:
+            type: object
+            required: [medio, cuenta, valor]
+            properties:
+              medio: { $ref: "#/components/schemas/MedioPago" }
+              cuenta: { type: [string, "null"] }
+              valor: { type: integer, format: int64 }
+        efectivo_recibido: { type: [integer, "null"], format: int64 }
+        vueltas: { type: [integer, "null"], format: int64 }
+        notas: { type: [string, "null"] }
+        devoluciones:
+          type: array
+          items:
+            type: object
+            required: [id, total, motivo, medio, creado_en, creado_por]
+            properties:
+              id: { type: integer, format: int64 }
+              total: { type: integer, format: int64 }
+              motivo: { type: string }
+              medio: { $ref: "#/components/schemas/MedioPago" }
+              creado_en: { type: string, format: date-time }
+              creado_por: { type: string }
+        devuelto: { type: integer, format: int64 }
+        anulada: { type: boolean }
+        motivo_anulacion: { type: [string, "null"] }
+        puede_anular: { type: boolean, description: "No anulada, sin devoluciones y de hace 2 días o menos" }
+        creado_en: { type: string, format: date-time }
+        cajero: { type: string }
+
+    FilaVentaMostrador:
+      type: object
+      required: [id, numero, sucursal_id, sucursal, turno_id, creado_en, cliente, total, devuelto, medios, anulada, cajero]
+      properties:
+        id: { type: integer, format: int64 }
+        numero: { type: string }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        turno_id: { type: integer, format: int64 }
+        creado_en: { type: string, format: date-time }
+        cliente: { type: [string, "null"] }
+        total: { type: integer, format: int64 }
+        devuelto: { type: integer, format: int64 }
+        medios: { type: array, items: { $ref: "#/components/schemas/MedioPago" } }
+        anulada: { type: boolean }
+        cajero: { type: string }
+
     MedioPago:
       type: string
       enum: [efectivo, transferencia]
@@ -4658,7 +4915,7 @@ components:
 
     Sucursal:
       type: object
-      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, prefijo_recibo, prefijo_guia, fecha_corte_cartera, creado_en, actualizado_en]
+      required: [id, proveedor_id, nombre, slug, ciudad, direccion, whatsapp, email, visibilidad_precios, es_principal, activa, productos_activos, pedidos, slug_editable, plazo_credito_defecto, prefijo_recibo, prefijo_guia, prefijo_venta, fecha_corte_cartera, creado_en, actualizado_en]
       properties:
         id: { type: integer, format: int64 }
         proveedor_id: { type: integer, format: int64 }
@@ -4677,6 +4934,7 @@ components:
         plazo_credito_defecto: { type: integer, description: "Días que se proponen al pasar un cliente a crédito" }
         prefijo_recibo: { type: string, example: RC, description: "Recibos de caja: RC-0001" }
         prefijo_guia: { type: string, example: GD, description: "Guías de despacho: GD-0001" }
+        prefijo_venta: { type: string, example: VM, description: "Ventas de mostrador: VM-0001" }
         fecha_corte_cartera: { type: [string, "null"], format: date-time, description: "Hasta esta fecha la cartera vive en Siscontri" }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
@@ -4695,6 +4953,7 @@ components:
         plazo_credito_defecto: { type: [integer, "null"], minimum: 1, maximum: 365, description: "Sin él: 30 al crear, el que tenía al editar" }
         prefijo_recibo: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es RC). 1 a 6 letras o dígitos; sin él, se conserva" }
         prefijo_guia: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es GD). 1 a 6 letras o dígitos; sin él, se conserva" }
+        prefijo_venta: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es VM). 1 a 6 letras o dígitos; sin él, se conserva" }
         fecha_corte_cartera: { type: [string, "null"], description: "AAAA-MM-DD; vacía la quita; sin ella, se conserva" }
 
     Modulo:

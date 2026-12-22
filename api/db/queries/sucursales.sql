@@ -3,7 +3,7 @@
 -- Con sucursal_ids, solo esas (las que puede ver un miembro del equipo).
 -- name: ListarSucursales :many
 SELECT s.id, s.proveedor_id, s.nombre, s.slug, s.ciudad, s.direccion, s.whatsapp, s.email,
-       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera, s.prefijo_guia,
+       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera, s.prefijo_guia, s.prefijo_venta,
        (SELECT count(*) FROM productos p WHERE p.sucursal_id = s.id AND p.activo) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.sucursal_id = s.id) AS pedidos
 FROM sucursales s
@@ -13,7 +13,7 @@ ORDER BY s.es_principal DESC, s.nombre, s.id;
 
 -- name: ObtenerSucursal :one
 SELECT s.id, s.proveedor_id, s.nombre, s.slug, s.ciudad, s.direccion, s.whatsapp, s.email,
-       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera, s.prefijo_guia,
+       s.visibilidad_precios, s.es_principal, s.activa, s.creado_en, s.actualizado_en, s.plazo_credito_defecto, s.prefijo_recibo, s.fecha_corte_cartera, s.prefijo_guia, s.prefijo_venta,
        (SELECT count(*) FROM productos p WHERE p.sucursal_id = s.id AND p.activo) AS productos_activos,
        (SELECT count(*) FROM pedidos_proveedor pp WHERE pp.sucursal_id = s.id) AS pedidos
 FROM sucursales s
@@ -30,7 +30,7 @@ RETURNING id;
 UPDATE sucursales
 SET nombre = @nombre, slug = @slug, ciudad = @ciudad, direccion = sqlc.narg('direccion'),
     whatsapp = sqlc.narg('whatsapp'), email = sqlc.narg('email'), visibilidad_precios = @visibilidad_precios,
-    plazo_credito_defecto = @plazo_credito_defecto, prefijo_recibo = @prefijo_recibo, prefijo_guia = @prefijo_guia,
+    plazo_credito_defecto = @plazo_credito_defecto, prefijo_recibo = @prefijo_recibo, prefijo_guia = @prefijo_guia, prefijo_venta = @prefijo_venta,
     fecha_corte_cartera = sqlc.narg('fecha_corte_cartera'), actualizado_en = now()
 WHERE id = @id AND proveedor_id = @proveedor_id;
 

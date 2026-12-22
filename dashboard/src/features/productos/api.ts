@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
-import { ErrorApi, llamar } from '@/lib/api/errores'
+import { llamar, llamarFetch } from '@/lib/api/errores'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type Producto = components['schemas']['Producto']
@@ -83,20 +83,6 @@ export function useBloquearProducto(id: number) {
 
 export type ImagenProducto = components['schemas']['ImagenProducto']
 export type ResultadoImportacion = components['schemas']['ResultadoImportacion']
-
-async function llamarFetch<T>(res: Response): Promise<T> {
-  if (res.status === 204) return undefined as T
-  const cuerpo = await res.json().catch(() => null)
-  if (!res.ok) {
-    throw new ErrorApi(
-      res.status,
-      cuerpo?.error?.code ?? 'error_desconocido',
-      cuerpo?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.',
-      cuerpo?.error?.campo,
-    )
-  }
-  return cuerpo as T
-}
 
 export function useImportarProductos() {
   const queryClient = useQueryClient()

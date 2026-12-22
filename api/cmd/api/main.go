@@ -18,15 +18,16 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
-	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/caja"
+	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
 	"github.com/sebasBetancourt/marketplace/api/internal/cartera"
-	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
 	"github.com/sebasBetancourt/marketplace/api/internal/categorias"
 	"github.com/sebasBetancourt/marketplace/api/internal/clientes"
 	"github.com/sebasBetancourt/marketplace/api/internal/config"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
+	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
+	"github.com/sebasBetancourt/marketplace/api/internal/mostrador"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
@@ -93,6 +94,7 @@ func run() error {
 		return fmt.Errorf("carpeta de soportes: %w", err)
 	}
 	cajaHandler := caja.NuevoHandler(caja.NuevoService(pool, audit), authHandler, soportes)
+	mostradorHandler := mostrador.NuevoHandler(mostrador.NuevoService(pool, audit), authHandler)
 
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
@@ -102,7 +104,7 @@ func run() error {
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
 			Pedidos:  pedidosHandler,
-			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Archivos: media,
+			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Archivos: media,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,

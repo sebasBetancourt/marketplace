@@ -15,7 +15,15 @@ import { EstadoCuentaPage } from '@/features/cartera/EstadoCuentaPage'
 import { ImportarCarteraPage } from '@/features/cartera/ImportarCarteraPage'
 import { PagoFinalPage } from '@/features/cartera/PagoFinalPage'
 import { ReciboPage } from '@/features/cartera/ReciboPage'
+import { CajaPage } from '@/features/caja/CajaPage'
+import { EgresoPage, NuevoEgresoPage } from '@/features/caja/EgresoPage'
+import { EgresosPage } from '@/features/caja/EgresosPage'
+import { MovimientosPage as MovimientosCajaPage } from '@/features/caja/MovimientosPage'
+import { TurnoPage } from '@/features/caja/TurnoPage'
 import { DespachosPage } from '@/features/despachos/DespachosPage'
+import { MostradorPage } from '@/features/mostrador/MostradorPage'
+import { VentaPage } from '@/features/mostrador/VentaPage'
+import { VentasPage } from '@/features/mostrador/VentasPage'
 import { GuiaPage } from '@/features/despachos/GuiaPage'
 import { ImportarClientesPage } from '@/features/clientes/ImportarClientesPage'
 import { NuevoClientePage } from '@/features/clientes/NuevoClientePage'
@@ -68,6 +76,15 @@ export const router = createBrowserRouter([
           { path: 'clientes/importar', element: <ImportarClientesPage /> },
           { path: 'clientes/:id', element: <ClientePage /> },
           { path: 'despachos', element: <DespachosPage /> },
+          { path: 'mostrador', element: <MostradorPage /> },
+          { path: 'mostrador/ventas', element: <VentasPage /> },
+          { path: 'mostrador/ventas/:id', element: <VentaPage /> },
+          { path: 'caja', element: <CajaPage /> },
+          { path: 'caja/movimientos', element: <MovimientosCajaPage /> },
+          { path: 'caja/turnos/:id', element: <TurnoPage /> },
+          { path: 'caja/egresos', element: <EgresosPage /> },
+          { path: 'caja/egresos/nuevo', element: <NuevoEgresoPage /> },
+          { path: 'caja/egresos/:id', element: <EgresoPage /> },
           { path: 'guias/:id', element: <GuiaPage /> },
           { path: 'cartera', element: <CarteraPage /> },
           { path: 'cartera/clientes/:id', element: <EstadoCuentaPage /> },

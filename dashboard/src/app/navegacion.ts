@@ -1,4 +1,4 @@
-import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, Truck, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
+import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, Truck, Banknote, ShoppingBasket, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
 import type { Grupo } from '@/app/grupos'
 import type { Usuario } from '@/features/auth/roles'
 
@@ -25,12 +25,14 @@ export const navegacion: ItemNavegacion[] = [
   { ruta: '/despachos', etiqueta: 'Despachos', icono: Truck, grupo: 'ventas', permisos: ['despachos:ver'], sinonimos: ['guías', 'entregas', 'envíos', 'repartos', 'domicilios'] },
   { ruta: '/clientes', etiqueta: 'Clientes', icono: UserRound, grupo: 'ventas', permisos: ['clientes:ver'], sinonimos: ['ferreterías'] },
   { ruta: '/bonos', etiqueta: 'Bonos', icono: Gift, grupo: 'ventas', permisos: ['bonos:ver'], sinonimos: ['descuentos', 'billetera', 'promociones', 'recompensas'] },
+  { ruta: '/mostrador', etiqueta: 'Mostrador', icono: ShoppingBasket, grupo: 'ventas', permisos: ['mostrador:ver'], sinonimos: ['punto de venta', 'pos', 'vender', 'caja registradora', 'recibo'] },
   // Inventario
   { ruta: '/productos', etiqueta: 'Productos', icono: Tag, grupo: 'inventario', permisos: ['productos:ver', 'productos:editar'], sinonimos: ['catálogo', 'precios'] },
   { ruta: '/stock', etiqueta: 'Stock', icono: Boxes, grupo: 'inventario', permisos: ['stock:ver'], sinonimos: ['inventario', 'existencias'] },
   { ruta: '/categorias', etiqueta: 'Categorías', icono: LayoutGrid, grupo: 'inventario', permisos: ['categorias:administrar'] },
   // Finanzas
   { ruta: '/cartera', etiqueta: 'Cartera', icono: Wallet, grupo: 'finanzas', permisos: ['cartera:ver'], sinonimos: ['cobros', 'pagos', 'crédito', 'recibos', 'deudas', 'cuentas por cobrar'] },
+  { ruta: '/caja', etiqueta: 'Caja', icono: Banknote, grupo: 'finanzas', permisos: ['caja:ver', 'mostrador:ver'], sinonimos: ['efectivo', 'egresos', 'gastos', 'cierre', 'turno', 'consignación', 'bancos'] },
   // Administración
   { ruta: '/usuarios', etiqueta: 'Usuarios', icono: UsersRound, grupo: 'administracion', permisos: ['usuarios:administrar'], sinonimos: ['equipo', 'cuentas', 'roles'] },
   { ruta: '/perfiles', etiqueta: 'Perfiles', icono: ShieldCheck, grupo: 'administracion', permisos: ['usuarios:administrar'], soloCuenta: true, sinonimos: ['permisos', 'equipo', 'accesos'] },

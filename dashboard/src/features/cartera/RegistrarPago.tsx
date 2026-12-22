@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
@@ -208,6 +208,12 @@ export function RegistrarPago({
       )}
       <Campo etiqueta="Notas (opcional)" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={500} />
       {errores.general && <Alerta tipo="error">{errores.general}</Alerta>}
+      {/* El efectivo entra a la caja: sin caja abierta no se registra (fase 5). */}
+      {errores.caja && (
+        <Alerta tipo="error">
+          {errores.caja}. <Link to="/caja" className="font-medium underline">Ir a Caja</Link>
+        </Alerta>
+      )}
       <div className="flex gap-2">
         <Boton type="submit" cargando={crear.isPending}>
           Registrar pago

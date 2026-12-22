@@ -35,6 +35,7 @@ const vacio: Valores = {
   // Al crear: RC y sin fecha de corte (se cambian al editar).
   prefijo_recibo: null,
   prefijo_guia: null,
+  prefijo_venta: null,
   fecha_corte_cartera: null,
 }
 
@@ -50,6 +51,7 @@ function desde(s: Sucursal): Valores {
     plazo_credito_defecto: s.plazo_credito_defecto,
     prefijo_recibo: s.prefijo_recibo,
     prefijo_guia: s.prefijo_guia,
+    prefijo_venta: s.prefijo_venta,
     fecha_corte_cartera: s.fecha_corte_cartera?.slice(0, 10) ?? '',
   }
 }
@@ -277,6 +279,13 @@ function Formulario({ sucursal }: { sucursal?: Sucursal }) {
                 onChange={(e) => cambiar('prefijo_guia', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
                 ayuda={`Las guías quedan ${v.prefijo_guia || 'GD'}-0001, ${v.prefijo_guia || 'GD'}-0002… La numeración sigue aunque lo cambies.`}
                 error={errores.prefijo_guia}
+              />
+              <Campo
+                etiqueta="Prefijo de las ventas de mostrador"
+                value={v.prefijo_venta ?? ''}
+                onChange={(e) => cambiar('prefijo_venta', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                ayuda={`Los mini recibos quedan ${v.prefijo_venta || 'VM'}-0001, ${v.prefijo_venta || 'VM'}-0002… La numeración sigue aunque lo cambies.`}
+                error={errores.prefijo_venta}
               />
               <Campo
                 etiqueta="Fecha de corte con Siscontri (opcional)"

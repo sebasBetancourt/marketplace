@@ -1828,6 +1828,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mostrador/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Búsqueda rápida por SKU o nombre en la sucursal (mostrador:vender) */
+        get: operations["buscarMostrador"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mostrador/ventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ventas de mostrador (mostrador:ver) */
+        get: operations["listarVentasMostrador"];
+        put?: never;
+        /**
+         * Vender (mostrador:vender)
+         * @description Siempre de contado y sin bonos. Exige la caja abierta (422 con campo caja). El precio es el de la sucursal o uno
+         *     menor (negociado); un producto sin precio lo pide. Descuenta el stock aunque no alcance (la línea queda
+         *     `sin_stock`). Los pagos (uno o dos medios) suman el total y entran a la caja.
+         */
+        post: operations["venderMostrador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mostrador/ventas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Una venta con sus pagos y devoluciones (mostrador:ver) */
+        get: operations["obtenerVentaMostrador"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mostrador/ventas/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular una venta con motivo (mostrador:vender)
+         * @description Hasta 2 días después y sin devoluciones (409 fuera_de_plazo, con_devolucion, venta_anulada). Todo vuelve.
+         */
+        post: operations["anularVentaMostrador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mostrador/ventas/{id}/devoluciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Devolver algunas líneas o cantidades (mostrador:vender)
+         * @description En cualquier momento. El stock vuelve y el dinero sale de la caja o de la cuenta.
+         */
+        post: operations["devolverMostrador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/caja": {
         parameters: {
             query?: never;
@@ -2136,7 +2239,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Cuentas bancarias de la distribuidora (permiso cartera:ver)
+         * Cuentas bancarias de la distribuidora (cartera:ver, caja:ver, mostrador:vender o pedidos:gestionar)
          * @description El número completo solo para quien administra las sucursales; para los demás, los últimos 4 dígitos.
          */
         get: operations["listarCuentasBancarias"];
@@ -4061,6 +4164,128 @@ export interface components {
                 creado_en: string;
             };
         };
+        ProductoMostrador: {
+            /** Format: int64 */
+            id: number;
+            sku: string;
+            nombre: string;
+            unidad: string;
+            /**
+             * Format: int64
+             * @description Sin IVA; null = se pone al vender
+             */
+            precio: number | null;
+            iva_pct: number;
+            stock: number;
+        };
+        LineaVentaMostrador: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            producto_id: number;
+            sku: string;
+            nombre: string;
+            unidad: string;
+            cantidad: number;
+            /** Format: int64 */
+            precio_lista: number | null;
+            /**
+             * Format: int64
+             * @description El cobrado, sin IVA
+             */
+            precio: number;
+            iva_pct: number;
+            /** Format: int64 */
+            base: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            sin_stock: boolean;
+            devuelto: number;
+            /** Format: int64 */
+            total_devuelto: number;
+        };
+        VentaMostrador: {
+            /** Format: int64 */
+            id: number;
+            /** @example VM-0001 */
+            numero: string;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            sucursal_whatsapp: string | null;
+            /** Format: int64 */
+            turno_id: number;
+            /** Format: int64 */
+            cliente_id: number | null;
+            /** @description null = consumidor final */
+            cliente: string | null;
+            cliente_documento: string | null;
+            lineas: components["schemas"]["LineaVentaMostrador"][];
+            /** Format: int64 */
+            subtotal: number;
+            /**
+             * Format: int64
+             * @description Lo negociado bajo el precio de la sucursal
+             */
+            descuento: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            pagos: {
+                medio: components["schemas"]["MedioPago"];
+                cuenta: string | null;
+                /** Format: int64 */
+                valor: number;
+            }[];
+            /** Format: int64 */
+            efectivo_recibido: number | null;
+            /** Format: int64 */
+            vueltas: number | null;
+            notas: string | null;
+            devoluciones: {
+                /** Format: int64 */
+                id: number;
+                /** Format: int64 */
+                total: number;
+                motivo: string;
+                medio: components["schemas"]["MedioPago"];
+                /** Format: date-time */
+                creado_en: string;
+                creado_por: string;
+            }[];
+            /** Format: int64 */
+            devuelto: number;
+            anulada: boolean;
+            motivo_anulacion: string | null;
+            /** @description No anulada, sin devoluciones y de hace 2 días o menos */
+            puede_anular: boolean;
+            /** Format: date-time */
+            creado_en: string;
+            cajero: string;
+        };
+        FilaVentaMostrador: {
+            /** Format: int64 */
+            id: number;
+            numero: string;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            turno_id: number;
+            /** Format: date-time */
+            creado_en: string;
+            cliente: string | null;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            devuelto: number;
+            medios: components["schemas"]["MedioPago"][];
+            anulada: boolean;
+            cajero: string;
+        };
         /** @enum {string} */
         MedioPago: "efectivo" | "transferencia";
         PagoCaja: {
@@ -4333,6 +4558,11 @@ export interface components {
              */
             prefijo_guia: string;
             /**
+             * @description Ventas de mostrador: VM-0001
+             * @example VM
+             */
+            prefijo_venta: string;
+            /**
              * Format: date-time
              * @description Hasta esta fecha la cartera vive en Siscontri
              */
@@ -4358,6 +4588,8 @@ export interface components {
             prefijo_recibo?: string | null;
             /** @description Solo al editar (al crear es GD). 1 a 6 letras o dígitos; sin él, se conserva */
             prefijo_guia?: string | null;
+            /** @description Solo al editar (al crear es VM). 1 a 6 letras o dígitos; sin él, se conserva */
+            prefijo_venta?: string | null;
             /** @description AAAA-MM-DD; vacía la quita; sin ella, se conserva */
             fecha_corte_cartera?: string | null;
         };
@@ -7442,6 +7674,204 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    buscarMostrador: {
+        parameters: {
+            query: {
+                q: string;
+                sucursal?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 20; el SKU exacto primero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ProductoMostrador"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    listarVentasMostrador: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                turno?: number;
+                /** @description Número (VM-0001) o cliente */
+                q?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filas: components["schemas"]["FilaVentaMostrador"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+        };
+    };
+    venderMostrador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id?: number | null;
+                    /**
+                     * Format: int64
+                     * @description Sin él, consumidor final
+                     */
+                    cliente_id?: number | null;
+                    lineas: {
+                        /** Format: int64 */
+                        producto_id: number;
+                        cantidad: number;
+                        /**
+                         * Format: int64
+                         * @description Sin IVA; sin él, el de la sucursal
+                         */
+                        precio?: number | null;
+                    }[];
+                    pagos: components["schemas"]["PagoCaja"][];
+                    /**
+                     * Format: int64
+                     * @description Para las vueltas
+                     */
+                    efectivo_recibido?: number | null;
+                    notas?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description La venta (el mini recibo) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VentaMostrador"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerVentaMostrador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VentaMostrador"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    anularVentaMostrador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description La venta anulada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VentaMostrador"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    devolverMostrador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lineas: {
+                        /** Format: int64 */
+                        detalle_id: number;
+                        cantidad: number;
+                    }[];
+                    motivo: string;
+                    medio: components["schemas"]["MedioPago"];
+                    /** Format: int64 */
+                    cuenta_bancaria_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description La venta con la devolución */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VentaMostrador"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     resumenCaja: {

@@ -41,10 +41,12 @@ func (h *Handler) Routes(r chi.Router) {
 	})
 }
 
-// RoutesCuentasBancarias se monta en /cuentas-bancarias: las ve quien registra
-// pagos; las crea y edita el dueño (quien administra las sucursales).
+// RoutesCuentasBancarias se monta en /cuentas-bancarias: las ve quien recibe
+// dinero (cartera, caja, mostrador o quien entrega un pedido de contado, para
+// elegir la cuenta de una transferencia); las crea y edita el dueño (quien
+// administra las sucursales). El número completo, solo él.
 func (h *Handler) RoutesCuentasBancarias(r chi.Router) {
-	r.With(h.auth.RequerirPermiso(auth.PermCarteraVer)).Get("/", h.cuentasBancarias)
+	r.With(h.auth.RequerirAlgunPermiso(auth.PermCarteraVer, auth.PermCajaVer, auth.PermMostradorVender, auth.PermPedidosGestionar)).Get("/", h.cuentasBancarias)
 	r.Group(func(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermSucursalesAdministrar))
 		r.Post("/", h.crearCuentaBancaria)
