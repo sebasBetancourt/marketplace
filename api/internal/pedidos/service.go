@@ -926,6 +926,9 @@ func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64
 			if err := cartera.FijarEntrega(ctx, q, sp.ID, cartera.Hoy()); err != nil {
 				return err
 			}
+			if err := cobrarAlEntregar(ctx, q, actor, sp, venta.Pagos, m, s.audit); err != nil {
+				return err
+			}
 		}
 		return s.cambiar(ctx, q, actor, sp, nuevo, motivo, auditoria.PedidoEstado, m, true)
 	})

@@ -41,6 +41,11 @@ const (
 
 	PermDespachosVer       Permiso = "despachos:ver"       // lista de despachos y guías
 	PermDespachosGestionar Permiso = "despachos:gestionar" // generar, anular y compartir guías
+
+	PermMostradorVer    Permiso = "mostrador:ver"    // ventas de mostrador y mini recibos
+	PermMostradorVender Permiso = "mostrador:vender" // vender, anular, devolver, abrir y cerrar la caja, registrar egresos
+	PermCajaVer         Permiso = "caja:ver"         // turnos, movimientos, saldos y soportes
+	PermCajaGestionar   Permiso = "caja:gestionar"   // otros ingresos, traslados, categorías, saldos iniciales y anulaciones
 )
 
 var permisosPorRol = map[db.RolUsuario][]Permiso{
@@ -55,7 +60,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 		PermProductosVer, PermProductosEditar, PermStockAjustar, PermStockVer, PermBonosVer, PermBonosAdministrar,
 		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
 		PermDistribuidoraConfigurar, PermSucursalesAdministrar, PermCarteraVer, PermCarteraGestionar,
-		PermDespachosVer, PermDespachosGestionar,
+		PermDespachosVer, PermDespachosGestionar, PermMostradorVer, PermMostradorVender, PermCajaVer, PermCajaGestionar,
 	},
 	db.RolUsuarioOperadorPedidos: {
 		PermPedidosVer, PermPedidosGestionar, PermStockVer, PermBonosVer, PermDespachosVer, PermDespachosGestionar,
@@ -67,7 +72,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 
 // Módulo de permisos que el dueño puede asignar a su equipo con un perfil.
 // "Gestionar" incluye "ver". Debe coincidir con el CHECK de perfiles_permiso
-// (migraciones 00009, 00012 y 00013); cada fase que agregue módulos amplía ambos.
+// (migraciones 00009, 00012, 00013 y 00014); cada fase que agregue módulos amplía ambos.
 type Modulo struct {
 	Clave     string  `json:"clave"`
 	Nombre    string  `json:"nombre"`
@@ -79,9 +84,9 @@ type Modulo struct {
 // Grupos de módulos, por lo que hace cada uno (el panel arma el menú y los
 // perfiles con ellos; docs/contabilidad.md, sección 2). Un módulo nuevo entra
 // en uno de estos:
-//   - ventas: pedidos, despachos, clientes y bonos (después, mostrador).
+//   - ventas: pedidos, despachos, clientes, bonos y mostrador.
 //   - inventario: catálogo y stock.
-//   - finanzas: cartera (después, facturación, caja y egresos, compras e informes).
+//   - finanzas: cartera y caja (después, facturación, compras e informes).
 //
 // La administración (usuarios, perfiles, sucursales y la distribuidora) no va
 // en perfiles: es solo del dueño.
@@ -96,9 +101,11 @@ var Modulos = []Modulo{
 	{"despachos", "Despachos", GrupoVentas, PermDespachosVer, PermDespachosGestionar},
 	{"clientes", "Clientes", GrupoVentas, PermClientesVer, PermClientesAdministrar},
 	{"bonos", "Bonos", GrupoVentas, PermBonosVer, PermBonosAdministrar},
+	{"mostrador", "Mostrador", GrupoVentas, PermMostradorVer, PermMostradorVender},
 	{"catalogo", "Catálogo", GrupoInventario, PermProductosVer, PermProductosEditar},
 	{"stock", "Stock", GrupoInventario, PermStockVer, PermStockAjustar},
 	{"cartera", "Cartera", GrupoFinanzas, PermCarteraVer, PermCarteraGestionar},
+	{"caja", "Caja", GrupoFinanzas, PermCajaVer, PermCajaGestionar},
 }
 
 // Asignable dice si un permiso puede ir en un perfil. Usuarios, configuración

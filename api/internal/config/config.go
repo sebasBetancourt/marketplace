@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -29,6 +31,9 @@ type Config struct {
 	// Carpeta en disco para las fotos de producto. Las URLs públicas son
 	// /archivos/<nombre>; el nombre lo elige la API (no el cliente).
 	MediaDir string
+	// Carpeta en disco para los soportes de egresos (fotos o PDF). Es privada:
+	// nunca se sirve como estática, solo a través de la API con sesión y permiso.
+	SoportesDir string
 }
 
 // Load lee la configuración y devuelve todos los errores juntos, para no
@@ -40,6 +45,7 @@ func Load() (Config, error) {
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		DefaultCountryCode: getenv("DEFAULT_COUNTRY_CODE", "57"),
 		MediaDir:           getenv("MEDIA_DIR", "data/archivos"),
+		SoportesDir:        getenv("SOPORTES_DIR", "data/soportes"),
 	}
 
 	var errs []error
@@ -72,7 +78,24 @@ func Load() (Config, error) {
 		errs = append(errs, fmt.Errorf("DEFAULT_COUNTRY_CODE debe tener de 1 a 3 dígitos sin '+', llegó %q", cfg.DefaultCountryCode))
 	}
 
+	// Los soportes son privados: si quedaran dentro de la carpeta de fotos, una
+	// configuración de estáticos los podría servir sin sesión.
+	if dentroDe(cfg.SoportesDir, cfg.MediaDir) {
+		errs = append(errs, errors.New("SOPORTES_DIR no puede ser MEDIA_DIR ni estar dentro de ella"))
+	}
+
 	return cfg, errors.Join(errs...)
+}
+
+// dentroDe: la carpeta a es b o está dentro de b.
+func dentroDe(a, b string) bool {
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	rel, err := filepath.Rel(absB, absA)
+	return err == nil && (rel == "." || !strings.HasPrefix(rel, ".."))
 }
 
 func (c Config) IsProduction() bool {

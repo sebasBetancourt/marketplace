@@ -1,8 +1,7 @@
 # Plan de implementación — Fase 5: mostrador y caja
 
-Fase 5 de [`contabilidad.md`](contabilidad.md) (secciones 9 y 10). **Borrador del 22 de diciembre de 2026**, para
-revisar con la distribuidora antes de escribir código. Las preguntas están al final; las decisiones marcadas como
-*propuesta* dependen de esas respuestas.
+Fase 5 de [`contabilidad.md`](contabilidad.md) (secciones 9 y 10). Plan del 22 de diciembre de 2026, con las
+respuestas del desarrollador incorporadas (al final).
 
 ## Qué entrega esta fase
 
@@ -60,69 +59,60 @@ revisar con la distribuidora antes de escribir código. Las preguntas están al 
 |---|---|---|
 | D1 | La **venta de mostrador es un documento propio** (`ventas_mostrador` y sus líneas), no un pedido. Copia SKU, nombre, precio, IVA y descuento por línea, como `detalle_pedido`. | El pedido tiene negociación, estados y avisos que el mostrador no necesita. La facturación (fase 6) aceptará los dos orígenes. |
 | D2 | **Numeración** `VM-0001` por sucursal, prefijo configurable (`VM` por defecto), sin huecos. | Igual que recibos y guías. |
-| D3 | La venta **descuenta el stock al guardarse**, en la misma transacción, con un motivo nuevo `venta_mostrador`. Con stock insuficiente: *propuesta* avisar y dejar vender (el stock queda negativo y aparece en *Agotados* para corregirlo con un conteo). | El producto está en el mostrador. Pregunta 2. |
-| D4 | **Precio**: el de la sucursal (sin IVA) más el IVA del producto. *Propuesta*: el cajero puede poner un **descuento por línea** (valor o %), que queda en la venta y en la auditoría. Los productos sin precio (se negocian) piden el precio al venderlos. | Pregunta 1. |
-| D5 | **Cliente opcional**: sin cliente es *Consumidor final*. Con cliente, se elige uno de la sucursal o se registra rápido con nombre y documento (se completa después). | Prepara la factura de la fase 6, que lo necesita. |
-| D6 | **Pago**: efectivo, transferencia (con la cuenta de entrada) o **mixto** (las dos, sumando el total). En efectivo, el cajero escribe cuánto recibió y el sistema calcula las **vueltas**. *Propuesta*: el mostrador es **solo de contado**. | Pregunta 3 (crédito) y 4 (mixto). |
-| D7 | **Anular una venta** con motivo: devuelve el stock (movimiento `devolucion`) y saca el ingreso del turno con un movimiento en contra. *Propuesta*: el cajero anula ventas del **turno abierto**; después solo quien tiene *Caja (gestionar)*. Sin devoluciones parciales en esta fase (llegan con las notas crédito, fase 7). | Pregunta 9. |
-| D8 | **Caja = el efectivo de una sucursal.** *Propuesta*: **una caja por sucursal** en el piloto; la tabla `cajas` permite varias después. | Pregunta 6. |
+| D3 | La venta **descuenta el stock al guardarse**, en la misma transacción, con un motivo nuevo `venta_mostrador`. Con stock insuficiente **deja vender**: la línea queda marcada *sin stock*, el movimiento lleva la nota "Vendido sin stock suficiente: descuadre de inventario" y el stock queda negativo hasta corregirlo con un conteo. | Respuesta 2. |
+| D4 | **Precio**: el del producto **en la sucursal** que vende (la *Ferretería* tiene sus precios; los de la *Distribuidora* no se mezclan) más el IVA del producto. El cajero puede **negociar a la baja** en cada línea (nunca por encima del precio de la sucursal); la venta guarda el precio de lista y el cobrado. Un producto sin precio pide el precio al venderlo. | Respuesta 1. |
+| D5 | **Cliente opcional**: sin cliente es *Consumidor final*. Con cliente, uno de la sucursal. **Sin bonos** en el mostrador: ni se ganan ni se usan. | Respuesta 5. Prepara la factura de la fase 6. |
+| D6 | **Siempre de contado.** Pago en efectivo, transferencia (con la cuenta de entrada) o **los dos a la vez** ("pago total con dos medios"): se registran los dos pagos y deben sumar el total. En efectivo, el cajero escribe cuánto recibió y el sistema calcula las **vueltas**. | Respuestas 3 y 4. |
+| D7 | **Anular una venta** con motivo, hasta **2 días** después, quien vende: devuelve todo el stock y saca el dinero (el efectivo, del turno abierto). Después de 2 días, solo **devolución**. **Devoluciones parciales** (algunas líneas o cantidades) en cualquier momento: el stock vuelve y el dinero sale de la caja o de la cuenta. | Respuesta 9. Las notas crédito (fase 7) llegarán cuando la venta esté facturada. |
+| D8 | **Una caja por sucursal** (sin tabla de cajas: el turno es de la sucursal). | Respuesta 6. |
 | D9 | **Turno**: se abre con una **base** (efectivo inicial) y se cierra **contando** el efectivo. El sistema muestra el esperado (base + entradas en efectivo − salidas en efectivo) y la **diferencia** (sobrante o faltante), con una nota obligatoria si no cuadra. Un turno cerrado no se edita. Vender en mostrador exige turno abierto. | Es el cierre de caja de la sección 9. |
 | D10 | **Movimientos de caja de solo inserción** (`movimientos_caja`, con trigger como la cartera): cada entrada o salida dice su origen (venta, recibo, cobro de pedido, ingreso, egreso, anulación) y su medio. El **saldo nunca se guarda**: se suma. Las escrituras de una caja se serializan con `pg_advisory_xact_lock`. | Mismo patrón que la cartera: no hay saldos que se descuadren. |
 | D11 | **Transferencias** no tocan el efectivo: suman o restan al **saldo de la cuenta bancaria**, que arranca con un **saldo inicial** a una fecha. | Sección 10: "saldo por caja y por cuenta bancaria". Pregunta 8. |
-| D12 | **Recibos de caja en efectivo** (fase 3) entran al **turno abierto** de su sucursal. Sin turno abierto, *propuesta*: no se puede registrar un pago en efectivo hasta abrir la caja (el de transferencia sí). | Así todo el efectivo pasa por un turno y el cierre cuadra. |
-| D13 | **Egresos**: sucursal, fecha, valor, medio (efectivo sale del turno; transferencia sale de una cuenta), **categoría** (lista por cuenta, con unas de partida, editable), **deducible** sí/no, proveedor o beneficiario (texto, con NIT opcional), concepto y **soporte adjunto** (foto o PDF, privado). Se anulan con motivo; no se borran. | Sección 10. El documento soporte se enlaza en la fase 8. |
+| D12 | **Recibos de caja en efectivo** (fase 3) entran al **turno abierto** de su sucursal. Sin turno abierto no se registra un pago en efectivo hasta abrir la caja (el de transferencia sí). Anular un recibo en efectivo saca el dinero del turno abierto. | Así todo el efectivo pasa por un turno y el cierre cuadra. |
+| D12b | **Pedidos de contado**: al marcarlos *entregado* se piden los datos del cobro (efectivo, transferencia o los dos) y el dinero **entra a la caja** de la sucursal. | Respuesta 7. |
+| D13 | **Egresos**, que **registra cualquiera** con Mostrador o Caja: sucursal, fecha, valor, medio (efectivo sale del turno; transferencia sale de una cuenta), **categoría** (de partida: arriendo, servicios públicos, transporte, nómina, compras de mercancía, pagos a proveedores, mantenimiento, papelería y aseo, impuestos y otros; se pueden **agregar** más), **deducible** sí/no, proveedor o beneficiario (texto, con NIT opcional), concepto y **soporte adjunto** (foto o PDF, privado). Se anulan con motivo; no se borran. | Sección 10. El documento soporte se enlaza en la fase 8. |
 | D14 | **Otros ingresos** con concepto (por ejemplo, un préstamo de un socio o un reintegro), en efectivo o transferencia. | Sección 10. |
-| D15 | **Permisos**: dos módulos nuevos. *Mostrador* (grupo Ventas): `mostrador:vender`. *Caja* (grupo Finanzas): `caja:ver` y `caja:gestionar` (abrir y cerrar turnos, egresos, ingresos, saldos iniciales y anular ventas de turnos cerrados). El perfil de partida **Cajero** gana los dos, solo si nadie lo editó (como en las fases 3 y 4). | Mismo esquema de módulos y grupos. |
-| D16 | **Mini recibo** imprimible desde el navegador (media carta o tirilla en una hoja), con sucursal, número, fecha, cajero, líneas, totales con IVA, medio de pago, vueltas y "Documento interno, no es factura". | Sección 9 y la decisión de no usar impresora térmica. |
+| D15 | **Permisos**: dos módulos nuevos. *Mostrador* (grupo Ventas): `mostrador:ver` y `mostrador:vender` (vender, anular, devolver, abrir y cerrar la caja, registrar egresos). *Caja* (grupo Finanzas): `caja:ver` (movimientos, turnos, saldos y soportes) y `caja:gestionar` (todo lo anterior más otros ingresos, traslados al banco, categorías, saldos iniciales y anular egresos e ingresos). El perfil de partida **Cajero** gana los dos, solo si nadie lo editó (como en las fases 3 y 4). | Mismo esquema de módulos y grupos. |
+| D16 | **Mini recibo** (se imprime **solo si el cliente lo pide**) imprimible desde el navegador (media carta o tirilla en una hoja), con sucursal, número, fecha, cajero, líneas, totales con IVA, medio de pago, vueltas y "Documento interno, no es factura". | Sección 9 y la decisión de no usar impresora térmica. |
+
+| D17 | **Traslados** entre la caja y una cuenta (consignar el efectivo o retirarlo): dos movimientos, uno en cada lado. | Sin esto el saldo del efectivo y el del banco no cuadran nunca. |
 
 ## 1. Base de datos (`00014_mostrador_caja.sql`)
 
 ```
 sucursales: + prefijo_venta text NOT NULL DEFAULT 'VM' (mismo CHECK que los otros prefijos)
 consecutivos: el CHECK de tipo admite 'venta_mostrador'
-motivo_movimiento_stock: + 'venta_mostrador'
+productos: sin el CHECK stock >= 0 (D3); stock.Registrar sigue sin dejarlo negativo
+motivo_movimiento_stock: + 'venta_mostrador'; movimientos_stock: + venta_mostrador_id
 
-cajas
-  id, proveedor_id, sucursal_id, nombre, activa
-  (una por sucursal al crear la migración y al crear una sucursal)
-
-turnos_caja
-  id, caja_id, abierto_por, abierto_en, base (efectivo inicial)
-  cerrado_por, cerrado_en, contado, nota_cierre
-  UNIQUE parcial: un turno abierto por caja
+turnos_caja  (una caja por sucursal: el turno es de la sucursal)
+  id, proveedor_id, sucursal_id, base, abierto_por/en
+  cerrado_por/en, esperado (copia del cálculo al cerrar), contado, nota_cierre
+  UNIQUE parcial: un turno abierto por sucursal
 
 ventas_mostrador
-  id, proveedor_id, sucursal_id, turno_id, prefijo, numero (UNIQUE por sucursal)
-  cliente_id NULL (consumidor final), subtotal, descuento, iva, total
-  anulada_en, anulada_por, motivo_anulacion, creado_por, creado_en
-  FK compuesta (sucursal_id, proveedor_id)
-
+  id, proveedor_id, sucursal_id, turno_id, prefijo, numero (UNIQUE por sucursal), cliente_id NULL
+  subtotal, descuento (lo negociado, informativo), iva, total, efectivo_recibido (vueltas), notas, anulación
 detalle_venta_mostrador
-  venta_id, producto_id, sku, nombre, cantidad, precio (sin IVA), descuento, iva_pct, iva, total
-
-pagos_venta_mostrador
-  venta_id, medio (efectivo | transferencia), cuenta_bancaria_id, valor, recibido (efectivo), vueltas
+  venta_id, producto_id, sku, nombre, unidad, cantidad, precio_lista, precio (≤ lista), iva_pct, base, iva, total,
+  sin_stock
+devoluciones_mostrador / detalle_devolucion_mostrador
+  la venta, el total devuelto, el motivo y las líneas con su cantidad y total
 
 movimientos_caja  (solo inserción, trigger)
-  id, proveedor_id, sucursal_id, turno_id NULL, cuenta_bancaria_id NULL
-  medio, valor (+ entra, − sale), origen (venta | anulacion_venta | recibo | anulacion_recibo |
-  cobro_pedido | ingreso | egreso | anulacion_egreso | saldo_inicial)
-  venta_id / recibo_id / subpedido_id / egreso_id / ingreso_id (el que corresponda), creado_por, creado_en
-  CHECK: efectivo lleva turno y no cuenta; transferencia lleva cuenta
+  proveedor_id, sucursal_id, medio, turno_id, cuenta_bancaria_id, valor (+ entra, − sale), origen, fecha
+  venta_id / devolucion_id / recibo_id / subpedido_id / ingreso_id / egreso_id / traslado_id
+  CHECK: efectivo lleva turno y no cuenta; transferencia lleva cuenta; cada origen su documento y su signo
+  UNIQUE parcial: un saldo inicial por cuenta bancaria
+  (los pagos de una venta o de un pedido son sus movimientos: no hay tabla de pagos aparte)
 
-categorias_egreso
-  id, proveedor_id, nombre, activa  (unas de partida por cuenta)
+categorias_egreso  (las diez de partida por cuenta; se agregan más)
+egresos            (categoría, deducible, beneficiario, concepto, adjunto privado, anulación)
+ingresos_caja      (concepto, anulación)
+traslados_caja     (consignación o retiro entre la caja y una cuenta)
 
-egresos
-  id, proveedor_id, sucursal_id, fecha, valor, medio, cuenta_bancaria_id, turno_id
-  categoria_id, deducible, beneficiario, beneficiario_nit, concepto, adjunto (clave del archivo privado)
-  anulado_en, anulado_por, motivo_anulacion, creado_por, creado_en
-
-ingresos_caja
-  id, proveedor_id, sucursal_id, fecha, valor, medio, cuenta_bancaria_id, turno_id, concepto, anulación, creado_*
-
-perfiles_permiso: el CHECK admite 'mostrador:vender', 'caja:ver' y 'caja:gestionar'; el perfil Cajero los gana
-si nadie lo editó
+perfiles_permiso: el CHECK admite 'mostrador:ver', 'mostrador:vender', 'caja:ver' y 'caja:gestionar'; el perfil
+Cajero gana Mostrador completo y Caja (ver), y el Contador, los dos para ver, si nadie los editó
 ```
 
 ## 2. API
@@ -142,13 +132,14 @@ si nadie lo editó
 |---|---|
 | `GET /caja?sucursal=` | Turno abierto (o el último cerrado), sus totales por medio y origen, y saldos de caja y cuentas. |
 | `POST /caja/turnos` y `POST /caja/turnos/{id}/cerrar` | Abrir con base; cerrar con lo contado y la nota. |
+| `POST /caja/traslados` | Consignar o retirar entre la caja y una cuenta (D17). |
 | `GET /caja/turnos/{id}` | El cierre, imprimible. |
 | `GET /caja/movimientos?desde=&hasta=&medio=&origen=` | Todo lo que entró y salió, paginado. |
 | `POST /caja/egresos`, `POST /caja/egresos/{id}/anular` | Egreso con adjunto privado (multipart). |
 | `POST /caja/ingresos`, `POST /caja/ingresos/{id}/anular` | Otros ingresos. |
 | `GET/PUT /caja/categorias` | Categorías de egreso de la cuenta. |
-| `PUT /cuentas-bancarias/{id}/saldo-inicial` | Saldo inicial a una fecha (D11). |
-| `GET /caja/adjuntos/{clave}` | El soporte, solo con sesión y `caja:ver` en esa sucursal. |
+| `PUT /caja/cuentas/{id}/saldo-inicial` | Saldo inicial a una fecha (D11), una vez por cuenta. |
+| `GET /caja/egresos/{id}/soporte` | El soporte, solo con sesión y `caja:ver` en esa sucursal. |
 
 ### Cambios en lo que existe
 
@@ -177,11 +168,20 @@ si nadie lo editó
 
 ## 4. Orden de trabajo
 
-1. **Base de datos**: `00014_mostrador_caja.sql`, sqlc y cajas para las sucursales que ya existen.
-2. **Almacenamiento privado** para soportes (imagen o PDF, con sesión y permiso).
-3. **API de caja**: turnos, movimientos, egresos, ingresos, categorías, saldos y el ajuste de los recibos en efectivo.
-4. **API de mostrador**: búsqueda, venta (stock + caja en una transacción) y anulación.
-5. **Panel**: Mostrador, Caja, egresos, cierre y prefijo.
+1. ✅ **Base de datos**: `00014_mostrador_caja.sql` y sqlc. Probada arriba, abajo y arriba sobre la semilla. Las
+   categorías de partida se crean para las cuentas que existen y al registrar una cuenta nueva.
+2. ✅ **Almacenamiento privado** (`archivos.Privado`, `SOPORTES_DIR`): foto o PDF de hasta 10 MB, tipo por el
+   contenido, nombre opaco, permisos 0600, sin caché; las fotos se ven y los PDF se descargan. La API no arranca si
+   la carpeta queda dentro de la de fotos públicas.
+3. ✅ **API de caja** (`internal/caja`): turnos, resumen, movimientos, egresos con soporte, otros ingresos,
+   traslados, categorías y saldos iniciales. `caja.Registrar` es la única entrada al registro: los **recibos** de la
+   cartera (efectivo al turno, con la caja abierta) y el **cobro de los pedidos de contado** al entregarlos (`pagos`
+   en `POST /pedidos/{id}/estado`) pasan por ahí. El día en Colombia pasó a `platform/fecha` (caja no puede
+   importar cartera). Pruebas: 65 de punta a punta y siguen pasando bonos, fase 2, confirmar, recibos, permisos,
+   tienda y guías (ajustadas para abrir la caja y cobrar al entregar).
+4. **API de mostrador**: búsqueda, venta (stock + caja en una transacción), anulación hasta 2 días y devoluciones.
+5. **Panel**: Mostrador, Caja, egresos, cierre, prefijo, y el **cobro al entregar** un pedido de contado (sin él,
+   el panel no puede entregarlos desde el paso 3).
 6. **Docs**: `contabilidad.md`, `AGENTS.md`, `auth.md`, `scope.md` y `diseno.md`.
 
 ## 5. Verificación
@@ -230,3 +230,17 @@ si nadie lo editó
 9. **Anulaciones**: ¿hasta cuándo se puede anular una venta de mostrador y quién? ¿Hacen devoluciones de una parte de
    la venta?
 10. **Mini recibo**: ¿`VM` les sirve como prefijo? ¿Lo imprimen siempre o solo si el cliente lo pide?
+
+## Respuestas del desarrollador (22 de diciembre de 2026)
+
+1. El precio del mostrador es el de la sucursal (la *Ferretería* no se mezcla con la *Distribuidora*); el cajero
+   puede negociar a la baja (D4).
+2. Con stock insuficiente se deja vender, con una anotación del descuadre de inventario (D3).
+3. El mostrador es siempre de contado (D6).
+4. Se puede pagar con dos medios a la vez; se registran los dos pagos (D6).
+5. Sin bonos en el mostrador (D5).
+6. Una caja por sucursal (D8).
+7. El cobro de los pedidos de contado entra a la caja, con los datos del pago al entregar (D12b).
+8. Cualquiera registra egresos; las categorías son las de la lista y se pueden agregar más (D13).
+9. Anular hasta 2 días después, cualquiera; también devoluciones (D7).
+10. El mini recibo se imprime solo si el cliente lo pide (D16).

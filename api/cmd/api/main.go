@@ -19,6 +19,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/carrito"
+	"github.com/sebasBetancourt/marketplace/api/internal/caja"
 	"github.com/sebasBetancourt/marketplace/api/internal/cartera"
 	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
 	"github.com/sebasBetancourt/marketplace/api/internal/catalogo"
@@ -87,6 +88,11 @@ func run() error {
 	sucursalesHandler := sucursales.NuevoHandler(sucursales.NuevoService(pool, authSvc, audit), authHandler)
 	carteraHandler := cartera.NuevoHandler(cartera.NuevoService(pool, audit, authSvc.NormalizarTelefono), authHandler)
 	despachosHandler := despachos.NuevoHandler(despachos.NuevoService(pool, audit), authHandler)
+	soportes, err := archivos.NuevoPrivado(cfg.SoportesDir)
+	if err != nil {
+		return fmt.Errorf("carpeta de soportes: %w", err)
+	}
+	cajaHandler := caja.NuevoHandler(caja.NuevoService(pool, audit), authHandler, soportes)
 
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
@@ -96,7 +102,7 @@ func run() error {
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
 			Pedidos:  pedidosHandler,
-			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Archivos: media,
+			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Archivos: media,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,

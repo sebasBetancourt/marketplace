@@ -987,11 +987,14 @@ func (s *Service) RegistrarProveedor(ctx context.Context, in RegistroProveedor, 
 		if err != nil {
 			return ErrorDeGuardado(err)
 		}
-		// Toda cuenta nace con su sucursal principal y los perfiles de permisos de partida.
+		// Toda cuenta nace con su sucursal principal, los perfiles de permisos y las categorías de egreso de partida.
 		if _, err := q.CrearSucursalPrincipal(ctx, proveedorID); err != nil {
 			return err
 		}
 		if err := q.CrearPerfilesPartida(ctx, proveedorID); err != nil {
+			return err
+		}
+		if err := q.CrearCategoriasEgresoPartida(ctx, proveedorID); err != nil {
 			return err
 		}
 		usuarioID, err = s.CrearUsuarioCon(ctx, q, NuevoUsuario{

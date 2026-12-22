@@ -1166,6 +1166,8 @@ export interface paths {
          *     Al confirmar se fija contado o crédito (sin `forma_pago`, la condición del cliente en la sucursal); a crédito
          *     nace la cuenta por cobrar con los totales congelados y sin vencimiento. Superar el cupo no bloquea. Al
          *     entregar, la cuenta vence en la fecha de entrega + el plazo.
+         *     Al entregar uno **de contado** se registra el cobro en `pagos` (uno o dos medios que suman el total): el
+         *     dinero entra a la caja de la sucursal; el efectivo exige la caja abierta (422 con `campo: caja`).
          */
         post: operations["cambiarEstadoSubpedido"];
         delete?: never;
@@ -1819,6 +1821,306 @@ export interface paths {
         /** Una guía de la ferretería con sesión (con precios) */
         get: operations["miGuia"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumen de la caja de una sucursal (caja:ver o mostrador:ver)
+         * @description El turno abierto (o el último cerrado) con el efectivo esperado y lo movido por medio y origen, la base
+         *     sugerida para abrir y, solo con caja:ver, el saldo de cada cuenta bancaria. Sin `sucursal`, la principal.
+         */
+        get: operations["resumenCaja"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/turnos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Turnos de caja, del más reciente (caja:ver o mostrador:ver) */
+        get: operations["listarTurnos"];
+        put?: never;
+        /**
+         * Abrir la caja (mostrador:vender o caja:gestionar)
+         * @description Un turno abierto por sucursal (409 caja_abierta).
+         */
+        post: operations["abrirTurno"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/turnos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Un turno con sus totales (caja:ver o mostrador:ver) */
+        get: operations["obtenerTurno"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/turnos/{id}/cerrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cerrar la caja contando el efectivo (mostrador:vender o caja:gestionar)
+         * @description Si lo contado no es lo esperado, la nota es obligatoria (422 con campo nota). 409 turno_cerrado.
+         */
+        post: operations["cerrarTurno"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todo lo que entró y salió (caja:ver) */
+        get: operations["movimientosCaja"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categorías de egreso de la cuenta (caja:ver o mostrador:vender) */
+        get: operations["categoriasEgreso"];
+        put?: never;
+        /** Agregar una categoría (caja:gestionar) */
+        post: operations["crearCategoriaEgreso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/categorias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Renombrar o desactivar una categoría (caja:gestionar) */
+        put: operations["editarCategoriaEgreso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/egresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egresos (caja:ver) */
+        get: operations["listarEgresos"];
+        put?: never;
+        /**
+         * Registrar un egreso (mostrador:vender o caja:gestionar)
+         * @description JSON, o multipart con `datos` (el mismo JSON) y `soporte` (foto JPEG/PNG/WebP o PDF de hasta 10 MB, privado).
+         *     En efectivo sale del turno abierto y no puede superar lo que hay.
+         */
+        post: operations["crearEgreso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/egresos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Un egreso (caja:ver) */
+        get: operations["obtenerEgreso"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/egresos/{id}/soporte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * El soporte del egreso (caja:ver)
+         * @description Privado, sin caché. Las fotos se ven en el navegador; los PDF se descargan.
+         */
+        get: operations["soporteEgreso"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/egresos/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular un egreso con motivo (caja:gestionar)
+         * @description El dinero vuelve (el efectivo, al turno abierto). 409 ya_anulado.
+         */
+        post: operations["anularEgreso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/ingresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar otro ingreso con concepto (caja:gestionar) */
+        post: operations["crearIngresoCaja"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/ingresos/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anular otro ingreso (caja:gestionar) */
+        post: operations["anularIngresoCaja"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/traslados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consignar el efectivo en una cuenta o retirarlo (caja:gestionar)
+         * @description Dos movimientos, uno en la caja y el contrario en la cuenta. Exige la caja abierta.
+         */
+        post: operations["trasladoCaja"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caja/cuentas/{id}/saldo-inicial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Saldo inicial de una cuenta bancaria (caja:gestionar)
+         * @description Una vez por cuenta (409 ya_tiene_saldo_inicial); después se corrige con un ingreso o un egreso.
+         */
+        put: operations["saldoInicialCuenta"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3758,6 +4060,217 @@ export interface components {
                 /** Format: date-time */
                 creado_en: string;
             };
+        };
+        /** @enum {string} */
+        MedioPago: "efectivo" | "transferencia";
+        PagoCaja: {
+            medio: components["schemas"]["MedioPago"];
+            /**
+             * Format: int64
+             * @description Solo por transferencia
+             */
+            cuenta_bancaria_id?: number | null;
+            /** Format: int64 */
+            valor: number;
+        };
+        /** @enum {string} */
+        OrigenMovimientoCaja: "venta" | "anulacion_venta" | "devolucion" | "recibo" | "anulacion_recibo" | "cobro_pedido" | "ingreso" | "anulacion_ingreso" | "egreso" | "anulacion_egreso" | "traslado" | "saldo_inicial";
+        TotalTurno: {
+            medio: components["schemas"]["MedioPago"];
+            origen: components["schemas"]["OrigenMovimientoCaja"];
+            cantidad: number;
+            /** Format: int64 */
+            valor: number;
+        };
+        TurnoCaja: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            base: number;
+            /** Format: date-time */
+            abierto_en: string;
+            abierto_por: string;
+            abierto: boolean;
+            /** Format: date-time */
+            cerrado_en: string | null;
+            cerrado_por: string | null;
+            /**
+             * Format: int64
+             * @description Abierto: el efectivo que debería haber ahora. Cerrado: el que debía haber al cerrar.
+             */
+            esperado: number;
+            /** Format: int64 */
+            contado: number | null;
+            /**
+             * Format: int64
+             * @description contado − esperado: + sobra, − falta
+             */
+            diferencia: number | null;
+            nota_cierre: string | null;
+            totales: components["schemas"]["TotalTurno"][];
+        };
+        FilaTurno: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            base: number;
+            /** Format: date-time */
+            abierto_en: string;
+            abierto_por: string;
+            /** Format: date-time */
+            cerrado_en: string | null;
+            cerrado_por: string | null;
+            /** Format: int64 */
+            esperado: number | null;
+            /** Format: int64 */
+            contado: number | null;
+            /** Format: int64 */
+            diferencia: number | null;
+        };
+        CuentaSaldo: {
+            /** Format: int64 */
+            id: number;
+            banco: string;
+            /** @enum {string} */
+            tipo: "ahorros" | "corriente";
+            /** @example ****1234 */
+            numero: string;
+            compartida: boolean;
+            activa: boolean;
+            /** Format: int64 */
+            saldo: number;
+            /**
+             * Format: date
+             * @description null = sin saldo inicial: el saldo es solo lo movido desde la caja
+             */
+            saldo_inicial_desde: string | null;
+        };
+        ResumenCaja: {
+            /** Format: int64 */
+            sucursal_id: number;
+            /** @description El abierto o, si no hay, el último cerrado; null si la caja nunca se abrió */
+            turno: null | components["schemas"]["TurnoCaja"];
+            /**
+             * Format: int64
+             * @description Lo contado al cerrar el último turno
+             */
+            base_sugerida: number;
+            /** @description Vacío sin caja:ver */
+            cuentas: components["schemas"]["CuentaSaldo"][];
+        };
+        MovimientoCaja: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            medio: components["schemas"]["MedioPago"];
+            /** Format: int64 */
+            turno_id: number | null;
+            /** @example Bancolombia ****1234 */
+            cuenta: string | null;
+            /**
+             * Format: int64
+             * @description + entra, − sale
+             */
+            valor: number;
+            origen: components["schemas"]["OrigenMovimientoCaja"];
+            /** Format: date */
+            fecha: string;
+            /** Format: date-time */
+            creado_en: string;
+            creado_por: string;
+            /** @description VM-0001, RC-0003, Pedido #12, el concepto… */
+            documento: string;
+            /** Format: int64 */
+            venta_id: number | null;
+            /** Format: int64 */
+            recibo_id: number | null;
+            /** Format: int64 */
+            subpedido_id: number | null;
+            /** Format: int64 */
+            egreso_id: number | null;
+            /** Format: int64 */
+            ingreso_id: number | null;
+        };
+        CategoriaEgreso: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            activa: boolean;
+        };
+        NuevoEgreso: {
+            /** Format: int64 */
+            sucursal_id?: number | null;
+            /**
+             * Format: date
+             * @description Vacía = hoy; hasta un mes atrás
+             */
+            fecha?: string;
+            /** Format: int64 */
+            valor: number;
+            medio: components["schemas"]["MedioPago"];
+            /** Format: int64 */
+            cuenta_bancaria_id?: number | null;
+            /** Format: int64 */
+            categoria_id: number;
+            deducible?: boolean;
+            beneficiario: string;
+            beneficiario_documento?: string;
+            concepto: string;
+        };
+        Egreso: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: date */
+            fecha: string;
+            /** Format: int64 */
+            valor: number;
+            medio: components["schemas"]["MedioPago"];
+            cuenta: string | null;
+            /** Format: int64 */
+            turno_id: number | null;
+            /** Format: int64 */
+            categoria_id: number;
+            categoria: string;
+            deducible: boolean;
+            beneficiario: string;
+            beneficiario_documento: string | null;
+            concepto: string;
+            con_soporte: boolean;
+            anulado: boolean;
+            motivo_anulacion: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            creado_por: string;
+        };
+        FilaEgreso: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: date */
+            fecha: string;
+            /** Format: int64 */
+            valor: number;
+            medio: components["schemas"]["MedioPago"];
+            categoria: string;
+            deducible: boolean;
+            beneficiario: string;
+            concepto: string;
+            con_soporte: boolean;
+            anulado: boolean;
+            creado_por: string;
         };
         CuentaBancaria: {
             /** Format: int64 */
@@ -5930,6 +6443,8 @@ export interface operations {
                     forma_pago?: components["schemas"]["FormaPago"];
                     /** @description Solo a crédito; sin él, el del cliente o el de la sucursal */
                     plazo_dias?: number | null;
+                    /** @description Solo al entregar un pedido de contado */
+                    pagos?: components["schemas"]["PagoCaja"][];
                 };
             };
         };
@@ -6927,6 +7442,543 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    resumenCaja: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenCaja"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    listarTurnos: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FilaTurno"][];
+                    };
+                };
+            };
+        };
+    };
+    abrirTurno: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id?: number | null;
+                    /**
+                     * Format: int64
+                     * @description Efectivo con que se abre
+                     */
+                    base: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Turno abierto */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnoCaja"];
+                };
+            };
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerTurno: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnoCaja"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    cerrarTurno: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    contado: number;
+                    nota?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnoCaja"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    movimientosCaja: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                turno?: number;
+                cuenta?: number;
+                medio?: components["schemas"]["MedioPago"];
+                origen?: components["schemas"]["OrigenMovimientoCaja"];
+                desde?: string;
+                hasta?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filas: components["schemas"]["MovimientoCaja"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    categoriasEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CategoriaEgreso"][];
+                    };
+                };
+            };
+        };
+    };
+    crearCategoriaEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nombre: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaEgreso"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    editarCategoriaEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nombre: string;
+                    activa: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaEgreso"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarEgresos: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                categoria?: number;
+                deducible?: "si" | "no";
+                desde?: string;
+                hasta?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filas: components["schemas"]["FilaEgreso"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+        };
+    };
+    crearEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoEgreso"];
+                "multipart/form-data": {
+                    /** @description NuevoEgreso en JSON */
+                    datos: string;
+                    /** Format: binary */
+                    soporte?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Egreso"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Egreso"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    soporteEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El archivo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    anularEgreso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Egreso"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    crearIngresoCaja: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id?: number | null;
+                    /**
+                     * Format: date
+                     * @description Vacía = hoy; hasta un mes atrás
+                     */
+                    fecha?: string;
+                    /** Format: int64 */
+                    valor: number;
+                    medio: components["schemas"]["MedioPago"];
+                    /** Format: int64 */
+                    cuenta_bancaria_id?: number | null;
+                    concepto: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        id: number;
+                    };
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    anularIngresoCaja: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Anulado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    trasladoCaja: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id?: number | null;
+                    /** Format: int64 */
+                    cuenta_bancaria_id: number;
+                    /** @enum {string} */
+                    sentido: "consignacion" | "retiro";
+                    /** Format: int64 */
+                    valor: number;
+                    nota?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        id: number;
+                    };
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    saldoInicialCuenta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description De una cuenta compartida: dónde queda anotado
+                     */
+                    sucursal_id?: number | null;
+                    /** Format: date */
+                    fecha: string;
+                    /**
+                     * Format: int64
+                     * @description Puede ser negativo (sobregiro)
+                     */
+                    valor: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Registrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listarCuentasBancarias: {

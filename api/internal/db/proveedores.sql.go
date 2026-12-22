@@ -94,18 +94,31 @@ func (q *Queries) ContarProveedoresPorEstado(ctx context.Context) ([]ContarProve
 	return items, nil
 }
 
+const crearCategoriasEgresoPartida = `-- name: CrearCategoriasEgresoPartida :exec
+INSERT INTO categorias_egreso (proveedor_id, nombre)
+SELECT $1, c.nombre
+FROM (VALUES ('Arriendo'), ('Servicios públicos'), ('Transporte'), ('Nómina'), ('Compras de mercancía'),
+             ('Pagos a proveedores'), ('Mantenimiento'), ('Papelería y aseo'), ('Impuestos'), ('Otros')) AS c (nombre)
+`
+
+// Categorías de egreso de partida de una cuenta nueva (las mismas que deja la migración 00014).
+func (q *Queries) CrearCategoriasEgresoPartida(ctx context.Context, proveedorID int64) error {
+	_, err := q.db.Exec(ctx, crearCategoriasEgresoPartida, proveedorID)
+	return err
+}
+
 const crearPerfilesPartida = `-- name: CrearPerfilesPartida :exec
 INSERT INTO perfiles_permiso (proveedor_id, nombre, permisos)
 SELECT $1, v.nombre, v.permisos
 FROM (VALUES
     ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver', 'despachos:ver', 'despachos:gestionar']),
     ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver', 'cartera:ver', 'cartera:gestionar']),
-    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar']),
-    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver'])
+    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar', 'mostrador:ver', 'mostrador:vender', 'caja:ver']),
+    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver', 'mostrador:ver', 'caja:ver'])
 ) AS v (nombre, permisos)
 `
 
-// Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009, 00012 y 00013).
+// Perfiles de permisos de partida de una cuenta nueva (los mismos que dejan las migraciones 00009, 00012, 00013 y 00014).
 func (q *Queries) CrearPerfilesPartida(ctx context.Context, proveedorID int64) error {
 	_, err := q.db.Exec(ctx, crearPerfilesPartida, proveedorID)
 	return err

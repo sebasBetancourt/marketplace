@@ -1304,6 +1304,8 @@ paths:
         Al confirmar se fija contado o crédito (sin `forma_pago`, la condición del cliente en la sucursal); a crédito
         nace la cuenta por cobrar con los totales congelados y sin vencimiento. Superar el cupo no bloquea. Al
         entregar, la cuenta vence en la fecha de entrega + el plazo.
+        Al entregar uno **de contado** se registra el cobro en `pagos` (uno o dos medios que suman el total): el
+        dinero entra a la caja de la sucursal; el efectivo exige la caja abierta (422 con `campo: caja`).
       operationId: cambiarEstadoSubpedido
       requestBody:
         required: true
@@ -1317,6 +1319,11 @@ paths:
                 motivo: { type: string, maxLength: 500 }
                 forma_pago: { $ref: "#/components/schemas/FormaPago", description: "Solo al confirmar" }
                 plazo_dias: { type: [integer, "null"], minimum: 1, maximum: 365, description: "Solo a crédito; sin él, el del cliente o el de la sucursal" }
+                pagos:
+                  type: array
+                  maxItems: 2
+                  description: Solo al entregar un pedido de contado
+                  items: { $ref: "#/components/schemas/PagoCaja" }
       responses:
         "200":
           description: El subpedido actualizado
@@ -2096,6 +2103,409 @@ paths:
               schema: { $ref: "#/components/schemas/Guia" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+
+  /caja:
+    get:
+      tags: [caja]
+      summary: Resumen de la caja de una sucursal (caja:ver o mostrador:ver)
+      description: |
+        El turno abierto (o el último cerrado) con el efectivo esperado y lo movido por medio y origen, la base
+        sugerida para abrir y, solo con caja:ver, el saldo de cada cuenta bancaria. Sin `sucursal`, la principal.
+      operationId: resumenCaja
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResumenCaja" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /caja/turnos:
+    get:
+      tags: [caja]
+      summary: Turnos de caja, del más reciente (caja:ver o mostrador:ver)
+      operationId: listarTurnos
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/FilaTurno" } }
+    post:
+      tags: [caja]
+      summary: Abrir la caja (mostrador:vender o caja:gestionar)
+      description: Un turno abierto por sucursal (409 caja_abierta).
+      operationId: abrirTurno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [base]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64 }
+                base: { type: integer, format: int64, minimum: 0, description: "Efectivo con que se abre" }
+      responses:
+        "201":
+          description: Turno abierto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TurnoCaja" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/turnos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [caja]
+      summary: Un turno con sus totales (caja:ver o mostrador:ver)
+      operationId: obtenerTurno
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TurnoCaja" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /caja/turnos/{id}/cerrar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [caja]
+      summary: Cerrar la caja contando el efectivo (mostrador:vender o caja:gestionar)
+      description: Si lo contado no es lo esperado, la nota es obligatoria (422 con campo nota). 409 turno_cerrado.
+      operationId: cerrarTurno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [contado]
+              properties:
+                contado: { type: integer, format: int64, minimum: 0 }
+                nota: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TurnoCaja" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/movimientos:
+    get:
+      tags: [caja]
+      summary: Todo lo que entró y salió (caja:ver)
+      operationId: movimientosCaja
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: turno, in: query, schema: { type: integer, format: int64 } }
+        - { name: cuenta, in: query, schema: { type: integer, format: int64 } }
+        - { name: medio, in: query, schema: { $ref: "#/components/schemas/MedioPago" } }
+        - { name: origen, in: query, schema: { $ref: "#/components/schemas/OrigenMovimientoCaja" } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [filas, total, pagina]
+                properties:
+                  filas: { type: array, items: { $ref: "#/components/schemas/MovimientoCaja" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /caja/categorias:
+    get:
+      tags: [caja]
+      summary: Categorías de egreso de la cuenta (caja:ver o mostrador:vender)
+      operationId: categoriasEgreso
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/CategoriaEgreso" } }
+    post:
+      tags: [caja]
+      summary: Agregar una categoría (caja:gestionar)
+      operationId: crearCategoriaEgreso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, maxLength: 60 }
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CategoriaEgreso" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/categorias/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [caja]
+      summary: Renombrar o desactivar una categoría (caja:gestionar)
+      operationId: editarCategoriaEgreso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [nombre, activa]
+              properties:
+                nombre: { type: string, maxLength: 60 }
+                activa: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CategoriaEgreso" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/egresos:
+    get:
+      tags: [caja]
+      summary: Egresos (caja:ver)
+      operationId: listarEgresos
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: categoria, in: query, schema: { type: integer, format: int64 } }
+        - { name: deducible, in: query, schema: { type: string, enum: [si, "no"] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [filas, total, pagina]
+                properties:
+                  filas: { type: array, items: { $ref: "#/components/schemas/FilaEgreso" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+    post:
+      tags: [caja]
+      summary: Registrar un egreso (mostrador:vender o caja:gestionar)
+      description: |
+        JSON, o multipart con `datos` (el mismo JSON) y `soporte` (foto JPEG/PNG/WebP o PDF de hasta 10 MB, privado).
+        En efectivo sale del turno abierto y no puede superar lo que hay.
+      operationId: crearEgreso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevoEgreso" }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [datos]
+              properties:
+                datos: { type: string, description: "NuevoEgreso en JSON" }
+                soporte: { type: string, format: binary }
+      responses:
+        "201":
+          description: Registrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Egreso" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/egresos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [caja]
+      summary: Un egreso (caja:ver)
+      operationId: obtenerEgreso
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Egreso" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /caja/egresos/{id}/soporte:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [caja]
+      summary: El soporte del egreso (caja:ver)
+      description: Privado, sin caché. Las fotos se ven en el navegador; los PDF se descargan.
+      operationId: soporteEgreso
+      responses:
+        "200":
+          description: El archivo
+          content:
+            image/*: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /caja/egresos/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [caja]
+      summary: Anular un egreso con motivo (caja:gestionar)
+      description: El dinero vuelve (el efectivo, al turno abierto). 409 ya_anulado.
+      operationId: anularEgreso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Motivo" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Egreso" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/ingresos:
+    post:
+      tags: [caja]
+      summary: Registrar otro ingreso con concepto (caja:gestionar)
+      operationId: crearIngresoCaja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [valor, medio, concepto]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64 }
+                fecha: { type: string, format: date, description: "Vacía = hoy; hasta un mes atrás" }
+                valor: { type: integer, format: int64, minimum: 1 }
+                medio: { $ref: "#/components/schemas/MedioPago" }
+                cuenta_bancaria_id: { type: [integer, "null"], format: int64 }
+                concepto: { type: string, maxLength: 200 }
+      responses:
+        "201":
+          description: Registrado
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [id]
+                properties:
+                  id: { type: integer, format: int64 }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/ingresos/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [caja]
+      summary: Anular otro ingreso (caja:gestionar)
+      operationId: anularIngresoCaja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Motivo" }
+      responses:
+        "204": { description: Anulado }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/traslados:
+    post:
+      tags: [caja]
+      summary: Consignar el efectivo en una cuenta o retirarlo (caja:gestionar)
+      description: Dos movimientos, uno en la caja y el contrario en la cuenta. Exige la caja abierta.
+      operationId: trasladoCaja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [cuenta_bancaria_id, sentido, valor]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64 }
+                cuenta_bancaria_id: { type: integer, format: int64 }
+                sentido: { type: string, enum: [consignacion, retiro] }
+                valor: { type: integer, format: int64, minimum: 1 }
+                nota: { type: string, maxLength: 500 }
+      responses:
+        "201":
+          description: Registrado
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [id]
+                properties:
+                  id: { type: integer, format: int64 }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /caja/cuentas/{id}/saldo-inicial:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [caja]
+      summary: Saldo inicial de una cuenta bancaria (caja:gestionar)
+      description: Una vez por cuenta (409 ya_tiene_saldo_inicial); después se corrige con un ingreso o un egreso.
+      operationId: saldoInicialCuenta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: 
+              type: object
+              required: [fecha, valor]
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64, description: "De una cuenta compartida: dónde queda anotado" }
+                fecha: { type: string, format: date }
+                valor: { type: integer, format: int64, description: "Puede ser negativo (sobregiro)" }
+      responses:
+        "204": { description: Registrado }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
 
   /cuentas-bancarias:
     get:
@@ -4048,6 +4458,179 @@ components:
                 id: { type: integer, format: int64 }
                 numero: { type: string }
                 creado_en: { type: string, format: date-time }
+
+    MedioPago:
+      type: string
+      enum: [efectivo, transferencia]
+
+    PagoCaja:
+      type: object
+      required: [medio, valor]
+      properties:
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        cuenta_bancaria_id: { type: [integer, "null"], format: int64, description: "Solo por transferencia" }
+        valor: { type: integer, format: int64, minimum: 1 }
+
+    OrigenMovimientoCaja:
+      type: string
+      enum: [venta, anulacion_venta, devolucion, recibo, anulacion_recibo, cobro_pedido, ingreso, anulacion_ingreso, egreso, anulacion_egreso, traslado, saldo_inicial]
+
+    TotalTurno:
+      type: object
+      required: [medio, origen, cantidad, valor]
+      properties:
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        origen: { $ref: "#/components/schemas/OrigenMovimientoCaja" }
+        cantidad: { type: integer }
+        valor: { type: integer, format: int64 }
+
+    TurnoCaja:
+      type: object
+      required: [id, sucursal_id, sucursal, base, abierto_en, abierto_por, abierto, cerrado_en, cerrado_por, esperado, contado, diferencia, nota_cierre, totales]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        base: { type: integer, format: int64 }
+        abierto_en: { type: string, format: date-time }
+        abierto_por: { type: string }
+        abierto: { type: boolean }
+        cerrado_en: { type: [string, "null"], format: date-time }
+        cerrado_por: { type: [string, "null"] }
+        esperado: { type: integer, format: int64, description: "Abierto: el efectivo que debería haber ahora. Cerrado: el que debía haber al cerrar." }
+        contado: { type: [integer, "null"], format: int64 }
+        diferencia: { type: [integer, "null"], format: int64, description: "contado − esperado: + sobra, − falta" }
+        nota_cierre: { type: [string, "null"] }
+        totales: { type: array, items: { $ref: "#/components/schemas/TotalTurno" } }
+
+    FilaTurno:
+      type: object
+      required: [id, sucursal_id, sucursal, base, abierto_en, abierto_por, cerrado_en, cerrado_por, esperado, contado, diferencia]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        base: { type: integer, format: int64 }
+        abierto_en: { type: string, format: date-time }
+        abierto_por: { type: string }
+        cerrado_en: { type: [string, "null"], format: date-time }
+        cerrado_por: { type: [string, "null"] }
+        esperado: { type: [integer, "null"], format: int64 }
+        contado: { type: [integer, "null"], format: int64 }
+        diferencia: { type: [integer, "null"], format: int64 }
+
+    CuentaSaldo:
+      type: object
+      required: [id, banco, tipo, numero, compartida, activa, saldo, saldo_inicial_desde]
+      properties:
+        id: { type: integer, format: int64 }
+        banco: { type: string }
+        tipo: { type: string, enum: [ahorros, corriente] }
+        numero: { type: string, example: "****1234" }
+        compartida: { type: boolean }
+        activa: { type: boolean }
+        saldo: { type: integer, format: int64 }
+        saldo_inicial_desde: { type: [string, "null"], format: date, description: "null = sin saldo inicial: el saldo es solo lo movido desde la caja" }
+
+    ResumenCaja:
+      type: object
+      required: [sucursal_id, turno, base_sugerida, cuentas]
+      properties:
+        sucursal_id: { type: integer, format: int64 }
+        turno:
+          description: El abierto o, si no hay, el último cerrado; null si la caja nunca se abrió
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/TurnoCaja"
+        base_sugerida: { type: integer, format: int64, description: "Lo contado al cerrar el último turno" }
+        cuentas: { type: array, items: { $ref: "#/components/schemas/CuentaSaldo" }, description: "Vacío sin caja:ver" }
+
+    MovimientoCaja:
+      type: object
+      required: [id, sucursal_id, sucursal, medio, turno_id, cuenta, valor, origen, fecha, creado_en, creado_por, documento, venta_id, recibo_id, subpedido_id, egreso_id, ingreso_id]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        turno_id: { type: [integer, "null"], format: int64 }
+        cuenta: { type: [string, "null"], example: "Bancolombia ****1234" }
+        valor: { type: integer, format: int64, description: "+ entra, − sale" }
+        origen: { $ref: "#/components/schemas/OrigenMovimientoCaja" }
+        fecha: { type: string, format: date }
+        creado_en: { type: string, format: date-time }
+        creado_por: { type: string }
+        documento: { type: string, description: "VM-0001, RC-0003, Pedido #12, el concepto…" }
+        venta_id: { type: [integer, "null"], format: int64 }
+        recibo_id: { type: [integer, "null"], format: int64 }
+        subpedido_id: { type: [integer, "null"], format: int64 }
+        egreso_id: { type: [integer, "null"], format: int64 }
+        ingreso_id: { type: [integer, "null"], format: int64 }
+
+    CategoriaEgreso:
+      type: object
+      required: [id, nombre, activa]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        activa: { type: boolean }
+
+    NuevoEgreso:
+      type: object
+      required: [valor, medio, categoria_id, beneficiario, concepto]
+      properties:
+        sucursal_id: { type: [integer, "null"], format: int64 }
+        fecha: { type: string, format: date, description: "Vacía = hoy; hasta un mes atrás" }
+        valor: { type: integer, format: int64, minimum: 1 }
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        cuenta_bancaria_id: { type: [integer, "null"], format: int64 }
+        categoria_id: { type: integer, format: int64 }
+        deducible: { type: boolean }
+        beneficiario: { type: string, maxLength: 120 }
+        beneficiario_documento: { type: string, maxLength: 20 }
+        concepto: { type: string, maxLength: 200 }
+
+    Egreso:
+      type: object
+      required: [id, sucursal_id, sucursal, fecha, valor, medio, cuenta, turno_id, categoria_id, categoria, deducible, beneficiario, beneficiario_documento, concepto, con_soporte, anulado, motivo_anulacion, creado_en, creado_por]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        fecha: { type: string, format: date }
+        valor: { type: integer, format: int64 }
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        cuenta: { type: [string, "null"] }
+        turno_id: { type: [integer, "null"], format: int64 }
+        categoria_id: { type: integer, format: int64 }
+        categoria: { type: string }
+        deducible: { type: boolean }
+        beneficiario: { type: string }
+        beneficiario_documento: { type: [string, "null"] }
+        concepto: { type: string }
+        con_soporte: { type: boolean }
+        anulado: { type: boolean }
+        motivo_anulacion: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        creado_por: { type: string }
+
+    FilaEgreso:
+      type: object
+      required: [id, sucursal_id, sucursal, fecha, valor, medio, categoria, deducible, beneficiario, concepto, con_soporte, anulado, creado_por]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        fecha: { type: string, format: date }
+        valor: { type: integer, format: int64 }
+        medio: { $ref: "#/components/schemas/MedioPago" }
+        categoria: { type: string }
+        deducible: { type: boolean }
+        beneficiario: { type: string }
+        concepto: { type: string }
+        con_soporte: { type: boolean }
+        anulado: { type: boolean }
+        creado_por: { type: string }
 
     CuentaBancaria:
       type: object

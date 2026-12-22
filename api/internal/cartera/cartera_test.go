@@ -69,6 +69,10 @@ func TestHoyEsFechaDeColombia(t *testing.T) {
 	if h.Hour() != 0 || h.Location() != time.UTC {
 		t.Errorf("Hoy() debe ser una fecha sin hora: %v", h)
 	}
+	bogota, err := time.LoadLocation("America/Bogota")
+	if err != nil {
+		t.Fatal(err)
+	}
 	y, m, d := time.Now().In(bogota).Date()
 	if h.Year() != y || h.Month() != m || h.Day() != d {
 		t.Errorf("Hoy() = %v, en Bogotá es %d-%d-%d", h, y, m, d)

@@ -9,12 +9,12 @@ package cartera
 import (
 	"context"
 	"time"
-	_ "time/tzdata" // la fecha de Colombia no depende de la zona del servidor
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
+	"github.com/sebasBetancourt/marketplace/api/internal/platform/fecha"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
@@ -23,22 +23,11 @@ const (
 	Credito = "credito"
 )
 
-var bogota = func() *time.Location {
-	loc, err := time.LoadLocation("America/Bogota")
-	if err != nil {
-		panic(err) // time/tzdata viene en el binario
-	}
-	return loc
-}()
-
 // Hoy: la fecha en Colombia (D4). Vencida, por entregar y edades dependen de ella.
-func Hoy() time.Time { return Dia(time.Now()) }
+func Hoy() time.Time { return fecha.Hoy() }
 
 // Dia: el día en Colombia de un instante, como fecha sin hora (medianoche UTC).
-func Dia(t time.Time) time.Time {
-	y, m, d := t.In(bogota).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-}
+func Dia(t time.Time) time.Time { return fecha.Dia(t) }
 
 func Fecha(t time.Time) pgtype.Date { return pgtype.Date{Time: t, Valid: true} }
 

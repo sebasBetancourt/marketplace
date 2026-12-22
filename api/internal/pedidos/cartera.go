@@ -2,7 +2,8 @@ package pedidos
 
 // Enlace con la cartera (docs/plan-fase3-cartera.md, paso 3): al confirmar se
 // decide contado o crédito y, a crédito, nace la cuenta por cobrar con los
-// totales congelados; al entregar empieza a correr el plazo.
+// totales congelados; al entregar empieza a correr el plazo. Un pedido de
+// contado se cobra al entregarlo y el dinero entra a la caja (fase 5, D12b).
 
 import (
 	"context"
@@ -13,16 +14,19 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/caja"
 	"github.com/sebasBetancourt/marketplace/api/internal/cartera"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
 )
 
-// VentaPedida: lo que elige quien confirma. Vacío = la condición del cliente.
+// VentaPedida: lo que elige quien confirma (vacío = la condición del cliente)
+// y, al entregar un pedido de contado, cómo lo pagaron.
 type VentaPedida struct {
 	FormaPago string
 	PlazoDias *int32
+	Pagos     []caja.Pago
 }
 
 var ErrYaEnCartera = errors.New("el subpedido ya tiene su forma de pago")
@@ -45,6 +49,42 @@ func totalesDe(ctx context.Context, q *db.Queries, subID int64) (Totales, error)
 		}
 	}
 	return CalcularTotales(lineas, b.BonoAplicado.Int64), nil
+}
+
+// cobrarAlEntregar: un pedido de contado se cobra completo al entregarlo, con
+// uno o dos medios, y el dinero entra a la caja de la sucursal. A crédito se
+// cobra con recibos de caja; un pedido de antes de la cartera no se cobra aquí.
+func cobrarAlEntregar(ctx context.Context, q *db.Queries, actor auth.Sesion, sp db.SubpedidoParaCambioRow,
+	pagos []caja.Pago, m auth.Meta, audit *auditoria.Registrador) error {
+	if !sp.FormaPago.Valid || sp.FormaPago.String != cartera.Contado {
+		if len(pagos) > 0 {
+			return validacion.Nuevo("pagos", "Este pedido no es de contado: sus pagos se registran en Cartera")
+		}
+		return nil
+	}
+	t, err := totalesDe(ctx, q, sp.ID)
+	if err != nil {
+		return err
+	}
+	if err := caja.ValidarPagos(pagos, t.Total); err != nil {
+		return err
+	}
+	if err := caja.RegistrarPagos(ctx, q, caja.Movimiento{
+		ProveedorID: sp.ProveedorID, SucursalID: sp.SucursalID, Valor: t.Total, Origen: caja.OrigenCobroPedido,
+		Fecha: cartera.Hoy(), UsuarioID: actor.UsuarioID, SubpedidoID: &sp.ID,
+	}, pagos); err != nil {
+		return err
+	}
+	medios := make([]string, len(pagos))
+	for i, p := range pagos {
+		medios[i] = p.Medio
+	}
+	audit.RegistrarCon(ctx, q, auditoria.Evento{
+		UsuarioID: &actor.UsuarioID, ProveedorID: &sp.ProveedorID, Accion: auditoria.CobroPedido,
+		Entidad: "pedido_proveedor", EntidadID: &sp.ID, IP: m.IP, UserAgent: m.UserAgent,
+		Datos: map[string]any{"total": t.Total, "medios": medios},
+	})
+	return nil
 }
 
 // registrarVenta fija la forma de pago del subpedido y, a crédito, crea su

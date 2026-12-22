@@ -131,7 +131,7 @@ SELECT coalesce(sum(monto), 0)::bigint FROM movimientos_saldo_favor
 WHERE sucursal_id = @sucursal_id AND cliente_id = @cliente_id;
 
 -- name: ReciboParaAnular :one
-SELECT r.id, r.proveedor_id, r.sucursal_id, r.cliente_id, r.prefijo, r.numero, r.valor, r.anulado_en
+SELECT r.id, r.proveedor_id, r.sucursal_id, r.cliente_id, r.prefijo, r.numero, r.valor, r.medio, r.cuenta_bancaria_id, r.anulado_en
 FROM recibos_caja r WHERE r.id = @id;
 
 -- name: MovimientosDeRecibo :many

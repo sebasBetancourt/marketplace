@@ -3,6 +3,10 @@ package cartera
 // Escrituras de cartera (docs/plan-fase3-cartera.md, paso 4): recibos de caja,
 // anulaciones, saldo a favor y cuentas bancarias.
 //
+// El dinero de cada recibo entra a la caja (fase 5, D12): el efectivo al turno
+// abierto de la sucursal (sin turno abierto no se registra) y la transferencia
+// a su cuenta. Un recibo de antes de la caja no tiene movimiento que revertir.
+//
 // Cada escritura sobre un cliente en una sucursal toma un bloqueo de
 // transacción (pg_advisory_xact_lock) antes de leer saldos: dos pagos o
 // anulaciones simultáneos se aplican uno detrás del otro y ningún saldo queda
@@ -20,6 +24,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auditoria"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
+	"github.com/sebasBetancourt/marketplace/api/internal/caja"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/database"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/validacion"
@@ -265,6 +270,12 @@ func (s *Service) CrearRecibo(ctx context.Context, actor auth.Sesion, in NuevoRe
 		if err != nil {
 			return err
 		}
+		if _, err := caja.Registrar(ctx, q, caja.Movimiento{
+			ProveedorID: prov, SucursalID: suc, Medio: in.Medio, CuentaBancariaID: in.CuentaBancariaID, Valor: in.Valor,
+			Origen: caja.OrigenRecibo, Fecha: fecha, UsuarioID: actor.UsuarioID, ReciboID: &reciboID,
+		}); err != nil {
+			return err
+		}
 		recibo := pgtype.Int8{Int64: reciboID, Valid: true}
 		for _, a := range aplicaciones {
 			if err := q.CrearMovimientoCartera(ctx, db.CrearMovimientoCarteraParams{
@@ -360,6 +371,20 @@ func (s *Service) AnularRecibo(ctx context.Context, actor auth.Sesion, id int64,
 			if err := q.CrearMovimientoSaldoFavor(ctx, db.CrearMovimientoSaldoFavorParams{
 				ProveedorID: r.ProveedorID, SucursalID: r.SucursalID, ClienteID: r.ClienteID, Tipo: "reversion",
 				Monto: -favorDelRecibo, ReciboID: recibo, Nota: texto("Recibo anulado: " + motivo), CreadoPor: usuario,
+			}); err != nil {
+				return err
+			}
+		}
+		if conCaja, err := q.ReciboTieneMovimientoCaja(ctx, recibo); err != nil {
+			return err
+		} else if conCaja {
+			var cuenta *int64
+			if r.CuentaBancariaID.Valid {
+				cuenta = &r.CuentaBancariaID.Int64
+			}
+			if _, err := caja.Registrar(ctx, q, caja.Movimiento{
+				ProveedorID: r.ProveedorID, SucursalID: r.SucursalID, Medio: r.Medio, CuentaBancariaID: cuenta, Valor: -r.Valor,
+				Origen: caja.OrigenAnulacionRecibo, Fecha: Hoy(), UsuarioID: actor.UsuarioID, ReciboID: &id,
 			}); err != nil {
 				return err
 			}

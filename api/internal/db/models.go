@@ -286,11 +286,12 @@ func (e EstadoProveedor) Valid() bool {
 type MotivoMovimientoStock string
 
 const (
-	MotivoMovimientoStockIngreso      MotivoMovimientoStock = "ingreso"
-	MotivoMovimientoStockSalidaPedido MotivoMovimientoStock = "salida_pedido"
-	MotivoMovimientoStockAjuste       MotivoMovimientoStock = "ajuste"
-	MotivoMovimientoStockPerdida      MotivoMovimientoStock = "perdida"
-	MotivoMovimientoStockDevolucion   MotivoMovimientoStock = "devolucion"
+	MotivoMovimientoStockIngreso        MotivoMovimientoStock = "ingreso"
+	MotivoMovimientoStockSalidaPedido   MotivoMovimientoStock = "salida_pedido"
+	MotivoMovimientoStockAjuste         MotivoMovimientoStock = "ajuste"
+	MotivoMovimientoStockPerdida        MotivoMovimientoStock = "perdida"
+	MotivoMovimientoStockDevolucion     MotivoMovimientoStock = "devolucion"
+	MotivoMovimientoStockVentaMostrador MotivoMovimientoStock = "venta_mostrador"
 )
 
 func (e *MotivoMovimientoStock) Scan(src interface{}) error {
@@ -334,7 +335,8 @@ func (e MotivoMovimientoStock) Valid() bool {
 		MotivoMovimientoStockSalidaPedido,
 		MotivoMovimientoStockAjuste,
 		MotivoMovimientoStockPerdida,
-		MotivoMovimientoStockDevolucion:
+		MotivoMovimientoStockDevolucion,
+		MotivoMovimientoStockVentaMostrador:
 		return true
 	}
 	return false
@@ -608,6 +610,14 @@ type Categoria struct {
 	Activa  bool
 }
 
+type CategoriaEgreso struct {
+	ID          int64
+	ProveedorID int64
+	Nombre      string
+	Activa      bool
+	CreadoEn    pgtype.Timestamptz
+}
+
 type Cliente struct {
 	ID                   int64
 	RazonSocial          string
@@ -676,6 +686,14 @@ type CuentasPorCobrar struct {
 	CreadoEn          pgtype.Timestamptz
 }
 
+type DetalleDevolucionMostrador struct {
+	ID           int64
+	DevolucionID int64
+	DetalleID    int64
+	Cantidad     int32
+	Total        int64
+}
+
 type DetallePedido struct {
 	ID                int64
 	PedidoProveedorID int64
@@ -689,6 +707,56 @@ type DetallePedido struct {
 	IvaPct            int16
 	BonoReglaID       pgtype.Int8
 	BonoBp            pgtype.Int4
+}
+
+type DetalleVentaMostrador struct {
+	ID          int64
+	VentaID     int64
+	ProductoID  int64
+	Sku         string
+	Nombre      string
+	Unidad      string
+	Cantidad    int32
+	PrecioLista pgtype.Int8
+	Precio      int64
+	IvaPct      int16
+	Base        int64
+	Iva         int64
+	Total       int64
+	SinStock    bool
+}
+
+type DevolucionMostrador struct {
+	ID          int64
+	ProveedorID int64
+	SucursalID  int64
+	VentaID     int64
+	Total       int64
+	Motivo      string
+	CreadoPor   int64
+	CreadoEn    pgtype.Timestamptz
+}
+
+type Egreso struct {
+	ID                    int64
+	ProveedorID           int64
+	SucursalID            int64
+	Fecha                 pgtype.Date
+	Valor                 int64
+	Medio                 string
+	CuentaBancariaID      pgtype.Int8
+	TurnoID               pgtype.Int8
+	CategoriaID           int64
+	Deducible             bool
+	Beneficiario          string
+	BeneficiarioDocumento pgtype.Text
+	Concepto              string
+	Adjunto               pgtype.Text
+	AnuladoEn             pgtype.Timestamptz
+	AnuladoPor            pgtype.Int8
+	MotivoAnulacion       pgtype.Text
+	CreadoPor             int64
+	CreadoEn              pgtype.Timestamptz
 }
 
 type EnlaceGuia struct {
@@ -719,6 +787,23 @@ type GuiaDespacho struct {
 	CreadoEn          pgtype.Timestamptz
 }
 
+type IngresoCaja struct {
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	Fecha            pgtype.Date
+	Valor            int64
+	Medio            string
+	CuentaBancariaID pgtype.Int8
+	TurnoID          pgtype.Int8
+	Concepto         string
+	AnuladoEn        pgtype.Timestamptz
+	AnuladoPor       pgtype.Int8
+	MotivoAnulacion  pgtype.Text
+	CreadoPor        int64
+	CreadoEn         pgtype.Timestamptz
+}
+
 type IntentoLogin struct {
 	ID            int64
 	Identificador string
@@ -740,6 +825,27 @@ type InvitacionesCliente struct {
 	CreadoEn    pgtype.Timestamptz
 }
 
+type MovimientoCaja struct {
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	Medio            string
+	TurnoID          pgtype.Int8
+	CuentaBancariaID pgtype.Int8
+	Valor            int64
+	Origen           string
+	Fecha            pgtype.Date
+	VentaID          pgtype.Int8
+	DevolucionID     pgtype.Int8
+	ReciboID         pgtype.Int8
+	SubpedidoID      pgtype.Int8
+	IngresoID        pgtype.Int8
+	EgresoID         pgtype.Int8
+	TrasladoID       pgtype.Int8
+	CreadoPor        int64
+	CreadoEn         pgtype.Timestamptz
+}
+
 type MovimientoStock struct {
 	ID                int64
 	ProductoID        int64
@@ -752,7 +858,8 @@ type MovimientoStock struct {
 	// Costo de compra, solo en entradas (ingreso).
 	CostoUnitario pgtype.Int8
 	// Stock después del movimiento; el historial no lo recalcula.
-	StockResultante int32
+	StockResultante  int32
+	VentaMostradorID pgtype.Int8
 }
 
 type MovimientosBilletera struct {
@@ -985,6 +1092,34 @@ type Sucursale struct {
 	PrefijoRecibo       string
 	FechaCorteCartera   pgtype.Date
 	PrefijoGuia         string
+	PrefijoVenta        string
+}
+
+type TrasladoCaja struct {
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	TurnoID          int64
+	CuentaBancariaID int64
+	Sentido          string
+	Valor            int64
+	Nota             pgtype.Text
+	CreadoPor        int64
+	CreadoEn         pgtype.Timestamptz
+}
+
+type TurnoCaja struct {
+	ID          int64
+	ProveedorID int64
+	SucursalID  int64
+	Base        int64
+	AbiertoPor  int64
+	AbiertoEn   pgtype.Timestamptz
+	CerradoPor  pgtype.Int8
+	CerradoEn   pgtype.Timestamptz
+	Esperado    pgtype.Int8
+	Contado     pgtype.Int8
+	NotaCierre  pgtype.Text
 }
 
 type Usuario struct {
@@ -1010,4 +1145,25 @@ type Usuario struct {
 type UsuarioSucursale struct {
 	UsuarioID  int64
 	SucursalID int64
+}
+
+type VentaMostrador struct {
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	TurnoID          int64
+	Prefijo          string
+	Numero           int32
+	ClienteID        pgtype.Int8
+	Subtotal         int64
+	Descuento        int64
+	Iva              int64
+	Total            int64
+	EfectivoRecibido pgtype.Int8
+	Notas            pgtype.Text
+	AnuladaEn        pgtype.Timestamptz
+	AnuladaPor       pgtype.Int8
+	MotivoAnulacion  pgtype.Text
+	CreadoPor        int64
+	CreadoEn         pgtype.Timestamptz
 }

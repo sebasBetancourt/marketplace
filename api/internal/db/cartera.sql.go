@@ -1141,19 +1141,21 @@ func (q *Queries) Recaudado(ctx context.Context, arg RecaudadoParams) (int64, er
 }
 
 const reciboParaAnular = `-- name: ReciboParaAnular :one
-SELECT r.id, r.proveedor_id, r.sucursal_id, r.cliente_id, r.prefijo, r.numero, r.valor, r.anulado_en
+SELECT r.id, r.proveedor_id, r.sucursal_id, r.cliente_id, r.prefijo, r.numero, r.valor, r.medio, r.cuenta_bancaria_id, r.anulado_en
 FROM recibos_caja r WHERE r.id = $1
 `
 
 type ReciboParaAnularRow struct {
-	ID          int64
-	ProveedorID int64
-	SucursalID  int64
-	ClienteID   int64
-	Prefijo     string
-	Numero      int32
-	Valor       int64
-	AnuladoEn   pgtype.Timestamptz
+	ID               int64
+	ProveedorID      int64
+	SucursalID       int64
+	ClienteID        int64
+	Prefijo          string
+	Numero           int32
+	Valor            int64
+	Medio            string
+	CuentaBancariaID pgtype.Int8
+	AnuladoEn        pgtype.Timestamptz
 }
 
 func (q *Queries) ReciboParaAnular(ctx context.Context, id int64) (ReciboParaAnularRow, error) {
@@ -1167,6 +1169,8 @@ func (q *Queries) ReciboParaAnular(ctx context.Context, id int64) (ReciboParaAnu
 		&i.Prefijo,
 		&i.Numero,
 		&i.Valor,
+		&i.Medio,
+		&i.CuentaBancariaID,
 		&i.AnuladoEn,
 	)
 	return i, err

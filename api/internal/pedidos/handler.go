@@ -9,6 +9,7 @@ import (
 
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
+	"github.com/sebasBetancourt/marketplace/api/internal/caja"
 	"github.com/sebasBetancourt/marketplace/api/internal/db"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/httpx"
 )
@@ -292,6 +293,8 @@ type estadoRequest struct {
 	// Solo al confirmar. Sin ellos, la condición del cliente en la sucursal.
 	FormaPago string `json:"forma_pago"`
 	PlazoDias *int32 `json:"plazo_dias"`
+	// Solo al entregar un pedido de contado: cómo lo pagaron (entra a la caja).
+	Pagos []caja.Pago `json:"pagos"`
 }
 
 func (h *Handler) cambiarEstado(w http.ResponseWriter, r *http.Request) {
@@ -309,7 +312,7 @@ func (h *Handler) cambiarEstado(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "estado inválido")
 		return
 	}
-	venta := VentaPedida{FormaPago: req.FormaPago, PlazoDias: req.PlazoDias}
+	venta := VentaPedida{FormaPago: req.FormaPago, PlazoDias: req.PlazoDias, Pagos: req.Pagos}
 	if err := h.svc.CambiarEstado(r.Context(), s, id, req.Estado, req.Motivo, venta, auth.MetaDe(r)); err != nil {
 		h.responderError(w, r, err)
 		return
@@ -372,7 +375,7 @@ func (h *Handler) registrarEnCartera(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
 		return
 	}
-	if err := h.svc.RegistrarEnCartera(r.Context(), s, id, VentaPedida(req), auth.MetaDe(r)); err != nil {
+	if err := h.svc.RegistrarEnCartera(r.Context(), s, id, VentaPedida{FormaPago: req.FormaPago, PlazoDias: req.PlazoDias}, auth.MetaDe(r)); err != nil {
 		h.responderError(w, r, err)
 		return
 	}
