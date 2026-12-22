@@ -406,6 +406,7 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
    [`plan-fase5-mostrador-caja.md`](plan-fase5-mostrador-caja.md).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
 7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
+   Plan de las fases 6 y 7 en [`plan-fase6-7-facturacion.md`](plan-fase6-7-facturacion.md).
 8. **Documento soporte** para compras y gastos.
 9. **Informes y exportación.**
 10. **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.**
