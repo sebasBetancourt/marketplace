@@ -263,6 +263,20 @@ Un documento por subpedido (o por factura parcial) que sirve de recibo de entreg
 **Versión virtual** para quien reparte: la misma guía en el celular, con el botón de Google Maps para navegar hasta
 la entrega. Es un enlace, no un mapa incrustado, así que la CSP no cambia.
 
+**Cómo quedó (fase 4):**
+
+- Una guía **vigente** por subpedido **confirmado**. Generarla **no cambia el estado**: el pedido sigue *confirmado*
+  hasta que alguien lo marca *entregado*. Si algo cambia, se **anula** con motivo y se genera otra con número nuevo.
+- Es un **documento fijo**: al generarla se copian el cliente, la dirección, el enlace de Maps, las líneas (con el
+  descuento del bono que le tocó a cada una) y los totales. Imprimirla otro día da lo mismo.
+- Numeración por sucursal con **prefijo configurable** (`GD` por defecto), sin huecos.
+- **Enlace externo** para un transportista sin cuenta (`/guia/{token}` en la tienda): sin el documento del cliente ni
+  los precios por línea, con el total a cobrar si es de contado. Deja de servir a los 7 días, al entregar el pedido,
+  al anular la guía o al generar otro.
+- **Despachos** en el panel: lo confirmado sin entregar, con su guía, Maps y antigüedad. La ferretería ve
+  "Despachado" y su guía en *Mis pedidos*.
+- Falta confirmar con la distribuidora si el formato impreso (dos copias en una hoja) le sirve tal cual.
+
 **Prueba de entrega (fase posterior)**: quien entrega sube una **foto** de la guía firmada o de la mercancía recibida,
 y con eso el pedido pasa a **entregado**. Las fotos usan el almacenamiento de imágenes que ya existe.
 
@@ -363,7 +377,9 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
    [`plan-fase2-clientes.md`](plan-fase2-clientes.md).
 3. ✅ **Cartera, recibos de caja y saldo a favor**, con la importación de la cartera inicial (plantilla propia).
    Hecha el 21 de diciembre de 2026; detalle en [`plan-fase3-cartera.md`](plan-fase3-cartera.md).
-4. **Guía de despacho** (impresa y virtual con Google Maps). Plan en [`plan-fase4-despacho.md`](plan-fase4-despacho.md).
+4. ✅ **Guía de despacho** (impresa en dos copias y virtual con Google Maps, enlace externo para el transportista y
+   módulo de permisos *Despachos*). Hecha el 22 de diciembre de 2026; detalle en
+   [`plan-fase4-despacho.md`](plan-fase4-despacho.md).
 5. **Mostrador y caja** (mini recibo, ingresos, egresos y cierres de caja).
 6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
 7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).

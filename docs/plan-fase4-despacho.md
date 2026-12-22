@@ -1,7 +1,7 @@
 # Plan de implementación — Fase 4: guía de despacho
 
-Fase 4 de [`contabilidad.md`](contabilidad.md) (sección 8). **Borrador del 21 de diciembre de 2026**, con las
-respuestas del desarrollador incorporadas (al final).
+Fase 4 de [`contabilidad.md`](contabilidad.md) (sección 8). Plan del 21 de diciembre de 2026, con las respuestas del
+desarrollador incorporadas (al final). **Hecha el 22 de diciembre de 2026** (los seis pasos, abajo).
 
 ## Qué entrega esta fase
 
@@ -145,7 +145,8 @@ Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
    precios, para imprimir o guardar como PDF en dos copias); página pública `/guia/{token}` sin índice, para el
    celular, que se pide desde el navegador (el límite cuenta por la IP de quien la abre) y, si no sirve, dice "Este
    enlace ya no está disponible". Probado en el navegador a 375 px, panel y tienda.
-6. **Docs**: `contabilidad.md` (fase 4 ✅ y lo que quede por confirmar), `AGENTS.md`, `auth.md` y `scope.md`.
+6. ✅ **Docs**: `contabilidad.md` (fase 4 ✅, cómo quedó y lo que falta confirmar), `AGENTS.md`, `auth.md` (módulo
+   *Despachos* y auditoría) y `scope.md`.
 
 ## 6. Verificación
 
@@ -154,7 +155,8 @@ Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
 2. **Copia fija**: cambiar la dirección o el teléfono del cliente después no cambia la guía.
 3. **Totales**: las líneas suman los totales del pedido; con bono, el descuento por línea coincide con el reparto.
 4. **Maps**: con ubicación usa las coordenadas; sin ella, la dirección con el municipio.
-5. **Permisos**: otra cuenta u otra sucursal → 404; sin *Clientes (ver)*, la guía sale sin teléfono ni documento; un
+5. **Permisos**: otra cuenta u otra sucursal → 404; sin *Clientes (ver)*, la guía sale sin documento (el teléfono
+   sí, para entregar); un
    usuario con solo *Despachos (ver)* ve la lista y las guías pero no la bandeja de pedidos; la ferretería solo ve
    las guías de sus pedidos.
 6. **Enlace externo**: sirve sin sesión; no trae documento ni precios por línea; deja de servir al entregar, al

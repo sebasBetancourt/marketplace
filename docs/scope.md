@@ -86,6 +86,11 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   Sección **Cartera** con edades y recaudo del mes; estado de cuenta por cliente; registrar pagos con reparto
   sugerido, recibos de caja numerados por sucursal y recibo de pago final (imprimibles); saldo a favor; anulaciones
   con motivo; cuentas bancarias; importación de la cartera inicial de Siscontri. Módulo de permisos *Cartera*.
+- ✅ Guía de despacho, fase 4 ([`plan-fase4-despacho.md`](plan-fase4-despacho.md)): guía por subpedido confirmado,
+  numerada por sucursal (`GD-0001`), con los datos congelados, enlace a Google Maps y dos firmas; se imprime en dos
+  copias (cliente y distribuidora). Sección **Despachos** con lo que falta entregar. Enlace externo para el
+  transportista (7 días, sin documento ni precios). En la tienda, "Despachado" y *Ver guía* en *Mis pedidos*.
+  Generar la guía no cambia el estado del pedido. Módulo de permisos *Despachos*.
 - ✅ Proveedores (superadmin): lista con estado, visibilidad y actividad; detalle para editar datos y visibilidad;
   suspender con motivo (sale de la tienda, no recibe pedidos nuevos, los abiertos siguen) y reactivar. La
   distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
@@ -142,8 +147,8 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   electrónica con Factus). ✅ Fase 1: sucursales (catálogo, stock, pedidos, clientes y bonos por sucursal; cada una
   es un vendedor en la tienda), perfiles de permisos y sucursales por usuario del equipo, y selector de sucursal en
   el panel. ✅ Fase 2: datos fiscales, condiciones de crédito y bloqueo por sucursal, importación de clientes e
-  invitaciones. ✅ Fase 3: cartera, recibos de caja, saldo a favor y cartera inicial. Siguiente: fase 4 (guía de
-  despacho).
+  invitaciones. ✅ Fase 3: cartera, recibos de caja, saldo a favor y cartera inicial. ✅ Fase 4: guía de despacho.
+  Siguiente: fase 5 (mostrador y caja).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista

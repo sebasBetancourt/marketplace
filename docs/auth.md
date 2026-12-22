@@ -114,9 +114,10 @@ Desde la fase 1 de sucursales (`docs/plan-fase1-sucursales.md`), el equipo de un
 el panel muestra como **"Equipo"**) puede tener un **perfil** y una lista de **sucursales**:
 
 - **Perfil** (`/perfiles`, solo el dueño): módulos con nivel *ver* o *gestionar* (Pedidos, Catálogo, Stock, Clientes,
-  Bonos, Cartera). Gestionar incluye ver. Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva
-  los de siempre (gestiona pedidos, consulta stock y bonos; no Cartera). Toda cuenta nace con cuatro perfiles
-  editables: Despachador, Cartera, Cajero y Contador (Cartera y Cajero con el módulo Cartera completo).
+  Bonos, Cartera, Despachos). Gestionar incluye ver. Con perfil, sus permisos **reemplazan** los fijos del rol; sin
+  perfil, conserva los de siempre (gestiona pedidos y despachos, consulta stock y bonos; no Cartera). Toda cuenta nace
+  con cuatro perfiles editables: Despachador, Cartera, Cajero y Contador (Cartera y Cajero con el módulo Cartera
+  completo; Despachador con Pedidos y Despachos completos y Stock para ver).
 - **No asignables**: `usuarios:administrar`, `distribuidora:configurar` y `sucursales:administrar`. Son solo del dueño.
 - **Sucursales** (`PUT /usuarios/{id}/permisos`): las que puede ver. Vacío = todas, incluidas las que se creen después.
   Lo de otra sucursal responde **404**, igual que lo de otra cuenta.
@@ -187,6 +188,24 @@ Desde la fase 3 (`docs/plan-fase3-cartera.md`): `cartera:ver` y `cartera:gestion
 - Las cuentas bancarias se ven con `cartera:ver`, pero el número completo solo con `sucursales:administrar` (los demás
   ven `****1234`).
 
+### Despachos
+
+Desde la fase 4 (`docs/plan-fase4-despacho.md`): `despachos:ver` y `despachos:gestionar`.
+
+| Quién | Ve | Gestiona |
+|---|---|---|
+| Dueño (`proveedor`) | Todo | Todo |
+| Equipo con perfil *Despachador* (o sin perfil) | Despachos y guías de sus sucursales | Generar, anular y compartir guías |
+| Equipo con `pedidos:gestionar` | Las guías desde el pedido (`pedidos:ver`) | Generar, anular y compartir guías desde el pedido |
+| Superadmin | Todas las cuentas | Nada (403) |
+| Ferretería (tienda) | La guía vigente de sus pedidos, con precios (`/ferreteria/guias/{id}`) | — |
+| Sin sesión | La guía del enlace externo (`/guias/publica/{token}`), sin documento ni precios por línea | — |
+
+- Con solo `despachos:ver`, un repartidor ve la lista de despachos y las guías, pero no la bandeja de pedidos.
+- Sin `clientes:ver`, la guía sale **sin el documento** del cliente; el teléfono sí, porque hace falta para entregar.
+- El enlace externo es un token de 32 bytes (se guarda solo su hash), uno vigente por guía, con límite de 30 peticiones
+  por minuto por IP. Deja de servir a los 7 días, al entregar el pedido, al anular la guía o al generar otro.
+
 ### Registro de proveedores
 
 `POST /auth/registro-proveedor` crea la distribuidora (`proveedores`, con su slug para la URL pública) y su primer
@@ -219,7 +238,8 @@ desde la aplicación. Se registra `login`, `login_fallido`, `login_bloqueado`, `
 IP, navegador y datos extra en JSON. Las acciones de negocio (por ejemplo `producto_bloqueado`, o las de clientes: `cliente_fiscal_editado`,
 `cliente_condiciones`, `cliente_bloqueado`, `cliente_desbloqueado`, `cliente_invitado` y `clientes_importados`; o las
 de cartera: `cuenta_creada` (con `supera_cupo` si pasó el cupo), `cuenta_anulada`, `recibo_creado`, `recibo_anulado`,
-`saldo_favor_aplicado`, `saldo_favor_devuelto`, `cuenta_bancaria_guardada` y `cartera_importada`) se agregan en
+`saldo_favor_aplicado`, `saldo_favor_devuelto`, `cuenta_bancaria_guardada` y `cartera_importada`; o las de despacho:
+`guia_creada`, `guia_anulada` y `guia_compartida`) se agregan en
 [`auditoria.go`](../api/internal/auditoria/auditoria.go).
 
 ## Proveedores y productos
