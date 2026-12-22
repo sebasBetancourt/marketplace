@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, ClipboardX, Gift, MessageCircle } from "lucide-react";
+import { CircleCheck, ClipboardX, Gift, MessageCircle, Truck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EstadoVacio } from "@/components/EstadoVacio";
@@ -127,6 +127,20 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
         </div>
         <InsigniaEstado estado={sub.estado} />
       </header>
+
+      {sub.despachado && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-100 p-3 text-sm">
+          <p className="flex items-center gap-2">
+            <Truck className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Despachado el {formatoFechaHora(sub.despachado.creado_en)} · Guía {sub.despachado.numero}
+            </span>
+          </p>
+          <Link href={`/mis-pedidos/guias/${sub.despachado.id}`} className="font-semibold underline">
+            Ver guía
+          </Link>
+        </div>
+      )}
 
       <ul className="divide-y divide-zinc-100">
         {sub.items.map((it) => (

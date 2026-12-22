@@ -1,4 +1,4 @@
-import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
+import { Boxes, Building2, Gift, House, Inbox, LayoutGrid, ShieldCheck, Store, Tag, Truck, UserRound, UsersRound, Wallet, Warehouse, type LucideIcon } from 'lucide-react'
 import type { Usuario } from '@/features/auth/roles'
 
 export type ItemNavegacion = {
@@ -18,6 +18,7 @@ export type ItemNavegacion = {
 export const navegacion: ItemNavegacion[] = [
   { ruta: '/', etiqueta: 'Inicio', icono: House },
   { ruta: '/pedidos', etiqueta: 'Pedidos', icono: Inbox, permisos: ['pedidos:ver'], sinonimos: ['ventas', 'órdenes'] },
+  { ruta: '/despachos', etiqueta: 'Despachos', icono: Truck, permisos: ['despachos:ver'], sinonimos: ['guías', 'entregas', 'envíos', 'repartos', 'domicilios'] },
   { ruta: '/productos', etiqueta: 'Productos', icono: Tag, permisos: ['productos:ver', 'productos:editar'], sinonimos: ['catálogo', 'precios'] },
   { ruta: '/stock', etiqueta: 'Stock', icono: Boxes, permisos: ['stock:ver'], sinonimos: ['inventario', 'existencias'] },
   { ruta: '/bonos', etiqueta: 'Bonos', icono: Gift, permisos: ['bonos:ver'], sinonimos: ['descuentos', 'billetera', 'promociones', 'recompensas'] },

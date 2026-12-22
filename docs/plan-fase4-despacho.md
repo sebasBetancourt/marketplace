@@ -134,9 +134,17 @@ Auditoría: `guia_creada`, `guia_anulada`, `guia_compartida` (enlace generado).
    oculta el documento del cliente pero deja el teléfono (hace falta para entregar); el rol fijo `operador_pedidos`
    también tiene los dos permisos de despachos. Pruebas: 41 de punta a punta, y siguen pasando bonos, fase 2,
    confirmar, recibos, permisos y tienda.
-4. **Panel**: botón y formulario, guía imprimible en dos copias y vista para el celular, compartir enlace, Despachos,
-   prefijo en Sucursales.
-5. **Tienda**: "Despachado" y *Ver guía* en *Mis pedidos*; página pública `/guia/{token}`.
+4. ✅ **Panel** (`features/despachos`): tarjeta *Despacho* en el subpedido (generar con el nombre del usuario
+   prellenado, o "Despachado el … · GD-0001" con *Ver guía*); guía en `/guias/:id` con Maps, Llamar y WhatsApp
+   arriba, dos copias al imprimir ("Original — cliente" y "Copia — distribuidora", con línea de corte), *Marcar como
+   entregado* (con `pedidos:gestionar`), *Compartir enlace* (WhatsApp o copiar, con la fecha de vencimiento) y
+   *Anular* con motivo; página *Despachos* en el menú (`despachos:ver`) con pestañas *Sin guía* y *Con guía*, Maps,
+   "Cobrar al entregar", "Sin ubicación" y la antigüedad, donde quien tiene Despachos (gestionar) también genera la
+   guía sin entrar al pedido; prefijo de la guía en Sucursales.
+5. ✅ **Tienda**: en *Mis pedidos*, "Despachado el … · Guía GD-0012" con *Ver guía* (`/mis-pedidos/guias/{id}`, con
+   precios, para imprimir o guardar como PDF en dos copias); página pública `/guia/{token}` sin índice, para el
+   celular, que se pide desde el navegador (el límite cuenta por la IP de quien la abre) y, si no sirve, dice "Este
+   enlace ya no está disponible". Probado en el navegador a 375 px, panel y tienda.
 6. **Docs**: `contabilidad.md` (fase 4 ✅ y lo que quede por confirmar), `AGENTS.md`, `auth.md` y `scope.md`.
 
 ## 6. Verificación

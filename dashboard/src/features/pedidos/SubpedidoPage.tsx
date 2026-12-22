@@ -1,5 +1,6 @@
 import { CamposVenta } from '@/features/cartera/CamposVenta'
 import { CuentaDelPedido } from '@/features/cartera/CuentaDelPedido'
+import { GuiaDelPedido } from '@/features/despachos/GuiaDelPedido'
 import { ventaInicial, type Venta } from '@/features/cartera/textos'
 import { useState } from 'react'
 import { ArrowLeft, Gift, Inbox, MessageCircle, Phone, TriangleAlert } from 'lucide-react'
@@ -300,6 +301,7 @@ function Detalle({
 
         <div className="flex min-w-0 flex-col gap-4">
           <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
+          <GuiaDelPedido sub={sub} />
           <CuentaDelPedido sub={sub} />
           <BonoSubpedido sub={sub} precios={precios} />
           {(sub.estado === 'confirmado' || sub.estado === 'entregado') && gestionaEnCuenta(usuario, 'stock:ajustar') && (

@@ -272,6 +272,13 @@ function Formulario({ sucursal }: { sucursal?: Sucursal }) {
                 error={errores.prefijo_recibo}
               />
               <Campo
+                etiqueta="Prefijo de las guías de despacho"
+                value={v.prefijo_guia ?? ''}
+                onChange={(e) => cambiar('prefijo_guia', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                ayuda={`Las guías quedan ${v.prefijo_guia || 'GD'}-0001, ${v.prefijo_guia || 'GD'}-0002… La numeración sigue aunque lo cambies.`}
+                error={errores.prefijo_guia}
+              />
+              <Campo
                 etiqueta="Fecha de corte con Siscontri (opcional)"
                 type="date"
                 value={v.fecha_corte_cartera ?? ''}
