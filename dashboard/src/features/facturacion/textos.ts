@@ -4,6 +4,8 @@ export const textoTipo: Record<TipoDocumento, string> = {
   factura: 'Factura',
   nota_credito: 'Nota crédito',
   nota_debito: 'Nota débito',
+  documento_soporte: 'Documento soporte',
+  nota_ajuste: 'Nota de ajuste',
 }
 
 export const textoEstado: Record<EstadoDocumento, { texto: string; tono: 'verde' | 'gris' | 'rojo' | 'amarillo' }> = {
@@ -27,7 +29,16 @@ export const conceptosDebito = [
   { valor: 4, texto: 'Otros' },
 ]
 
+// Nota de ajuste al documento soporte (fase 8).
+export const conceptosAjuste = [
+  { valor: 1, texto: 'Devolución al vendedor' },
+  { valor: 2, texto: 'Anulación del documento soporte' },
+  { valor: 3, texto: 'Rebaja o descuento' },
+  { valor: 4, texto: 'Ajuste de precio' },
+  { valor: 5, texto: 'Otros' },
+]
+
 export function textoConcepto(tipo: TipoDocumento, concepto: number) {
-  const lista = tipo === 'nota_credito' ? conceptosCredito : conceptosDebito
+  const lista = tipo === 'nota_credito' ? conceptosCredito : tipo === 'nota_ajuste' ? conceptosAjuste : conceptosDebito
   return lista.find((c) => c.valor === concepto)?.texto ?? ''
 }

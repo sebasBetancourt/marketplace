@@ -16,12 +16,13 @@ export type NuevaFactura = components['schemas']['NuevaFactura']
 export type VistaPrevia = components['schemas']['VistaPreviaFactura']
 export type PedidoPorFacturar = components['schemas']['PedidoPorFacturar']
 export type NuevaNota = components['schemas']['NuevaNota']
+export type NuevaNotaAjuste = components['schemas']['NuevaNotaAjuste']
 
 // Emitir o corregir cambia la facturación, el pedido, la cartera, la caja y el stock.
 function useAlEmitir() {
   const queryClient = useQueryClient()
   return () => {
-    for (const k of ['documentos', 'documento', 'pendientes', 'pedido', 'pedidos', 'venta-mostrador', 'cartera', 'estado-cuenta', 'caja', 'stock']) {
+    for (const k of ['documentos', 'documento', 'pendientes', 'pedido', 'pedidos', 'venta-mostrador', 'cartera', 'estado-cuenta', 'caja', 'stock', 'compras', 'compra']) {
       void queryClient.invalidateQueries({ queryKey: [k] })
     }
   }
@@ -70,6 +71,8 @@ export function useConfigurarSucursal(id: number) {
       rango_factura: { id: number; prefijo: string } | null
       rango_nota_credito: { id: number; prefijo: string } | null
       rango_nota_debito: { id: number; prefijo: string } | null
+      rango_documento_soporte: { id: number; prefijo: string } | null
+      rango_nota_ajuste: { id: number; prefijo: string } | null
       confirmo_produccion: boolean
     }) => llamar(api.PUT('/integraciones/factus/sucursales/{id}', { params: { path: { id } }, body })),
     onSuccess: (r) => {
@@ -127,6 +130,16 @@ export function useReintentar(id: number) {
   const alEmitir = useAlEmitir()
   return useMutation({
     mutationFn: () => llamar(api.POST('/facturacion/documentos/{id}/reintentar', { params: { path: { id } } })),
+    onSuccess: alEmitir,
+  })
+}
+
+// Nota de ajuste a un documento soporte (fase 8): es de compras.
+export function useNotaAjuste(soporte: number) {
+  const alEmitir = useAlEmitir()
+  return useMutation({
+    mutationFn: (body: NuevaNotaAjuste) =>
+      llamar(api.POST('/facturacion/documentos/{id}/notas-ajuste', { params: { path: { id: soporte } }, body })),
     onSuccess: alEmitir,
   })
 }

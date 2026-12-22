@@ -26,7 +26,7 @@ const (
 var (
 	ErrMuyGrande = errors.New("la foto pesa más de 5 MB")
 	ErrTipo      = errors.New("solo se aceptan fotos JPEG, PNG o WebP")
-	nombreValido    = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|webp)$`)
+	nombreValido = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|webp)$`)
 )
 
 type Almacen struct {

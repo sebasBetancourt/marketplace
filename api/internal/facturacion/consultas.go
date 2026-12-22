@@ -53,39 +53,44 @@ type DevolucionSinNota struct {
 }
 
 type Documento struct {
-	ID            int64            `json:"id"`
-	SucursalID    int64            `json:"sucursal_id"`
-	Sucursal      string           `json:"sucursal"`
-	Ambiente      string           `json:"ambiente"` // sandbox = de prueba (D13)
-	Tipo          string           `json:"tipo"`
-	Estado        string           `json:"estado"` // enviando | validada | rechazada | descartada
-	Origen        *string          `json:"origen"`
-	FacturaID     *int64           `json:"factura_id"`
-	FacturaNumero *string          `json:"factura_numero"`
-	Concepto      *int16           `json:"concepto"`
-	VentaID       *int64           `json:"venta_mostrador_id"`
-	Cliente       ClienteFactura   `json:"cliente"`
-	FormaPago     string           `json:"forma_pago"`
-	VenceEn       *time.Time       `json:"vence_en"`
-	Observacion   *string          `json:"observacion"`
-	Lineas        []LineaDocumento `json:"lineas"`
-	Subtotal      int64            `json:"subtotal"`
-	Descuento     int64            `json:"descuento"`
-	IVA           int64            `json:"iva"`
-	Total         int64            `json:"total"`
-	TotalFactus   *int64           `json:"total_factus"`
-	Numero        *string          `json:"numero"`
-	CUFE          *string          `json:"cufe"`
-	QR            *string          `json:"qr"`
-	URLPublica    *string          `json:"url_publica"`
-	ValidadoEn    *time.Time       `json:"validado_en"`
-	ErroresDian   map[string]any   `json:"errores_dian"`
-	UltimoError   *string          `json:"ultimo_error"`
-	Intentos      int32            `json:"intentos"`
-	ConPDF        bool             `json:"con_pdf"`
-	ConXML        bool             `json:"con_xml"`
-	Subpedidos    []SubpedidoRef   `json:"subpedidos"`
-	Notas         []NotaResumen    `json:"notas"`
+	ID            int64   `json:"id"`
+	SucursalID    int64   `json:"sucursal_id"`
+	Sucursal      string  `json:"sucursal"`
+	Ambiente      string  `json:"ambiente"` // sandbox = de prueba (D13)
+	Tipo          string  `json:"tipo"`
+	Estado        string  `json:"estado"` // enviando | validada | rechazada | descartada
+	Origen        *string `json:"origen"`
+	FacturaID     *int64  `json:"factura_id"`
+	FacturaNumero *string `json:"factura_numero"`
+	Concepto      *int16  `json:"concepto"`
+	VentaID       *int64  `json:"venta_mostrador_id"`
+	// La contraparte: el cliente (ventas) o, en un documento soporte o nota de ajuste, el vendedor.
+	Cliente          ClienteFactura   `json:"cliente"`
+	TerceroID        *int64           `json:"tercero_id"`
+	CompraID         *int64           `json:"compra_id"`
+	Retenciones      []Retencion      `json:"retenciones"`
+	TotalRetenciones int64            `json:"total_retenciones"`
+	FormaPago        string           `json:"forma_pago"`
+	VenceEn          *time.Time       `json:"vence_en"`
+	Observacion      *string          `json:"observacion"`
+	Lineas           []LineaDocumento `json:"lineas"`
+	Subtotal         int64            `json:"subtotal"`
+	Descuento        int64            `json:"descuento"`
+	IVA              int64            `json:"iva"`
+	Total            int64            `json:"total"`
+	TotalFactus      *int64           `json:"total_factus"`
+	Numero           *string          `json:"numero"`
+	CUFE             *string          `json:"cufe"`
+	QR               *string          `json:"qr"`
+	URLPublica       *string          `json:"url_publica"`
+	ValidadoEn       *time.Time       `json:"validado_en"`
+	ErroresDian      map[string]any   `json:"errores_dian"`
+	UltimoError      *string          `json:"ultimo_error"`
+	Intentos         int32            `json:"intentos"`
+	ConPDF           bool             `json:"con_pdf"`
+	ConXML           bool             `json:"con_xml"`
+	Subpedidos       []SubpedidoRef   `json:"subpedidos"`
+	Notas            []NotaResumen    `json:"notas"`
 	// Devoluciones de mostrador de esta factura que esperan su nota crédito (D8).
 	DevolucionesSinNota []DevolucionSinNota `json:"devoluciones_sin_nota"`
 	CreadoEn            time.Time           `json:"creado_en"`
@@ -112,6 +117,7 @@ func (s *Service) documento(ctx context.Context, d db.ObtenerDocumentoRow) (Docu
 		ID: d.ID, SucursalID: d.SucursalID, Sucursal: d.Sucursal, Ambiente: d.Ambiente, Tipo: d.Tipo, Estado: d.Estado,
 		Origen: ptrTexto(d.Origen), FacturaID: ptrInt8(d.FacturaID), FacturaNumero: ptrTexto(d.FacturaNumero),
 		VentaID: ptrInt8(d.VentaMostradorID), FormaPago: d.FormaPago, Observacion: ptrTexto(d.Observacion),
+		TerceroID: ptrInt8(d.TerceroID), CompraID: ptrInt8(d.CompraID), TotalRetenciones: d.TotalRetenciones, Retenciones: []Retencion{},
 		Subtotal: d.Subtotal, Descuento: d.Descuento, IVA: d.Iva, Total: d.Total, TotalFactus: ptrInt8(d.TotalFactus),
 		Numero: ptrTexto(d.Numero), CUFE: ptrTexto(d.Cufe), QR: ptrTexto(d.Qr), URLPublica: ptrTexto(d.UrlPublica),
 		ValidadoEn: ptrHora(d.ValidadoEn), UltimoError: ptrTexto(d.UltimoError), Intentos: d.Intentos,
@@ -119,6 +125,7 @@ func (s *Service) documento(ctx context.Context, d db.ObtenerDocumentoRow) (Docu
 		Lineas: []LineaDocumento{}, Subpedidos: []SubpedidoRef{}, Notas: []NotaResumen{}, DevolucionesSinNota: []DevolucionSinNota{},
 	}
 	_ = json.Unmarshal(d.Cliente, &res.Cliente)
+	_ = json.Unmarshal(d.Retenciones, &res.Retenciones)
 	if len(d.ErroresDian) > 0 {
 		_ = json.Unmarshal(d.ErroresDian, &res.ErroresDian)
 	}
@@ -311,7 +318,7 @@ func (s *Service) ServirArchivo(ctx context.Context, w http.ResponseWriter, r *h
 	var err error
 	if deCliente {
 		d, err = s.q.ObtenerDocumento(ctx, id)
-		if database.NoEncontrado(err) || (err == nil && (actor.ClienteID == nil || *actor.ClienteID != d.ClienteID || d.Ambiente != "produccion")) {
+		if database.NoEncontrado(err) || (err == nil && (actor.ClienteID == nil || !d.ClienteID.Valid || *actor.ClienteID != d.ClienteID.Int64 || d.Ambiente != "produccion")) {
 			return auth.ErrNoEncontrado
 		}
 	} else {

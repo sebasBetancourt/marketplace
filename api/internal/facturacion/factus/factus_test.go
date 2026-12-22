@@ -119,3 +119,47 @@ func TestCliente(t *testing.T) {
 		t.Errorf("crédito: %v", p)
 	}
 }
+
+// El documento soporte lleva al vendedor como "provider" (sin tributo ni
+// responsabilidades), la tasa de descuento y las retenciones por línea.
+func TestCuerpoDocumentoSoporte(t *testing.T) {
+	d := Documento{
+		Tipo: DocumentoSoporte, Referencia: "DS-1", RangoID: 11,
+		Cliente: Cliente{TipoDocumento: "13", Numero: "12345678", RazonSocial: "Pedro Pérez", Direccion: "Vereda", Municipio: "52001",
+			Tributo: "ZZ", Responsabilidades: []string{"R-99-PN"}},
+		Lineas: []Linea{{Codigo: "M-1", Nombre: "Martillo", Unidad: "94", Cantidad: 3, Precio: 20000, IvaPct: 0,
+			Retenciones: []Retencion{{Codigo: ReteRenta, Tarifa: 250}}}},
+		Pagos: []Pago{{Medio: "efectivo", Valor: 60000}},
+	}
+	c := Cuerpo(d)
+	if _, ok := c["customer"]; ok {
+		t.Fatal("un documento soporte no lleva customer")
+	}
+	if _, ok := c["send_email"]; ok {
+		t.Fatal("un documento soporte no lleva send_email")
+	}
+	p := c["provider"].(map[string]any)
+	if p["names"] != "Pedro Pérez" || p["identification"] != "12345678" || p["tribute_code"] != nil || p["responsibilities"] != nil {
+		t.Fatalf("provider = %v", p)
+	}
+	it := c["items"].([]map[string]any)[0]
+	rets := it["withholding_taxes"].([]map[string]any)
+	if it["discount_rate"] != "0.00" || rets[0]["code"] != "06" || rets[0]["rate"] != "2.50" {
+		t.Fatalf("item = %v", it)
+	}
+	n := Cuerpo(Documento{Tipo: NotaAjuste, Referencia: "NA-1", FacturaNumero: "SEDS1", Concepto: 2, Cliente: d.Cliente})
+	if n["support_document_number"] != "SEDS1" || n["correction_concept_code"] != "2" || n["bill_number"] != nil {
+		t.Fatalf("nota de ajuste = %v", n)
+	}
+	if rutaDe(DocumentoSoporte) != "/v2/support-documents" || rutaDe(NotaAjuste) != "/v2/adjustment-notes" {
+		t.Fatal("rutas de compras")
+	}
+}
+
+func TestTarifa(t *testing.T) {
+	for c, s := range map[int32]string{250: "2.50", 1100: "11.00", 7: "0.07", 10000: "100.00"} {
+		if tarifa(c) != s {
+			t.Fatalf("tarifa(%d) = %s", c, tarifa(c))
+		}
+	}
+}

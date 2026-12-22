@@ -15,6 +15,7 @@ import { resumenCondicion } from '@/features/clientes/documento'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
+import { VendedorDelCliente } from '@/features/vendedores/Vendedor'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
 
 // Condiciones comerciales y bloqueo, una tarjeta por sucursal donde es cliente
@@ -92,6 +93,8 @@ function TarjetaSucursal({
           )}
         </div>
       )}
+
+      {!conCuenta && <VendedorDelCliente clienteId={clienteId} sucursalId={c.sucursal_id} vendedorId={c.vendedor_id} vendedor={c.vendedor} />}
 
       <div className="border-t border-zinc-100 px-4 py-3">
         {editando === 'bloqueo' ? (

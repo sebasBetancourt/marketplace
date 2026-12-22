@@ -204,11 +204,12 @@ WHERE id = @id;
 -- name: CondicionesDeCliente :many
 SELECT pc.sucursal_id, su.nombre AS sucursal_nombre, pr.nombre AS proveedor_nombre,
        pc.forma_pago, pc.plazo_dias, pc.cupo, su.plazo_credito_defecto,
-       pc.bloqueado_en, pc.motivo_bloqueo, u.nombre AS bloqueado_por_nombre
+       pc.bloqueado_en, pc.motivo_bloqueo, u.nombre AS bloqueado_por_nombre, pc.vendedor_id, ve.nombre AS vendedor
 FROM proveedor_clientes pc
 JOIN sucursales su ON su.id = pc.sucursal_id
 JOIN proveedores pr ON pr.id = pc.proveedor_id
 LEFT JOIN usuarios u ON u.id = pc.bloqueado_por
+LEFT JOIN vendedores ve ON ve.id = pc.vendedor_id
 WHERE pc.cliente_id = @cliente_id
   AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pc.proveedor_id = sqlc.narg('proveedor_id'))
   AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pc.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))

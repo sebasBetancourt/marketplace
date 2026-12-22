@@ -2172,6 +2172,336 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/facturacion/documentos/{id}/notas-ajuste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nota de ajuste sobre un documento soporte validado (compras:gestionar)
+         * @description Concepto 1 devolución parcial (líneas y cantidades), 2 anulación (todo lo que queda), 3 rebaja, 4 ajuste de
+         *     precio y 5 otros (un valor sin IVA por línea). Lo que mueve se aplica al crearla: en 1 y 2 la mercancía sale del
+         *     inventario (422 si ya no está) y, con `reintegro`, lo que devuelve el vendedor (menos retenciones) entra a la
+         *     caja o al banco. Si se rechaza y se descarta, se revierte.
+         */
+        post: operations["notaAjuste"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terceros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A quién se le compra (compras:ver) */
+        get: operations["listarTerceros"];
+        put?: never;
+        /**
+         * Registrar un tercero (compras:gestionar)
+         * @description El DV del NIT lo calcula la API; el teléfono queda en E.164. Único por tipo y número de documento en la cuenta.
+         */
+        post: operations["crearTercero"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terceros/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Un tercero (compras:ver) */
+        get: operations["obtenerTercero"];
+        /** Editar un tercero (compras:gestionar) */
+        put: operations["editarTercero"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compras (compras:ver) */
+        get: operations["listarCompras"];
+        put?: never;
+        /**
+         * Registrar una compra (compras:gestionar)
+         * @description En una transacción: la mercancía entra al inventario con su costo (y recalcula el costo promedio), el pago de
+         *     contado sale como egreso por lo pagado (total menos retenciones) y, con `documento_soporte`, se emite en Factus.
+         *     Acepta JSON o multipart: el campo `datos` (el mismo JSON) y el archivo `soporte` (la factura del proveedor, foto
+         *     o PDF de hasta 10 MB). En efectivo exige la caja abierta.
+         */
+        post: operations["registrarCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/vista-previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Totales de una compra sin registrarla (compras:gestionar) */
+        post: operations["vistaPreviaCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Una compra (compras:ver) */
+        get: operations["obtenerCompra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/{id}/adjunto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * El archivo de la factura del proveedor (compras:ver)
+         * @description Privado, sin caché; los PDF se descargan.
+         */
+        get: operations["adjuntoCompra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular una compra con factura del proveedor (compras:gestionar)
+         * @description La mercancía sale del inventario y el egreso se anula. Una con documento soporte responde 409.
+         */
+        post: operations["anularCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vendedores de la cuenta (clientes:ver, pedidos:ver o informes:ver) */
+        get: operations["listarVendedores"];
+        put?: never;
+        /** Crear un vendedor (clientes:administrar) */
+        post: operations["crearVendedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendedores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar o desactivar un vendedor (clientes:administrar) */
+        put: operations["editarVendedor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendedores/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Asignar (o quitar, con null) el vendedor de un cliente en una sucursal (clientes:administrar) */
+        put: operations["asignarVendedor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendedores/subpedidos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambiar el vendedor de un pedido (pedidos:gestionar) */
+        put: operations["cambiarVendedorPedido"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/informes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Los informes que la sesión puede ver (informes:ver) */
+        get: operations["informesDisponibles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/informes/{clave}": {
+        parameters: {
+            query?: {
+                /** @description Por defecto, el primer día del mes */
+                desde?: components["parameters"]["DesdeInforme"];
+                /** @description Por defecto, hoy (en cartera, la fecha de corte) */
+                hasta?: components["parameters"]["HastaInforme"];
+                /** @description Sin ella, todas las visibles */
+                sucursal?: number;
+                /** @description Según el informe (InformeDisponible.agrupar) */
+                agrupar?: string;
+                /** @description Solo ventas */
+                vista?: "comercial" | "fiscal";
+                /** @description Solo movimientos */
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                clave: components["parameters"]["ClaveInforme"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Un informe (informes:ver y el módulo de sus datos)
+         * @description Rango de máximo 366 días (por defecto, el mes en curso). Cartera: a la fecha de corte `hasta`. Los documentos
+         *     de prueba nunca entran. Sin el módulo de los datos (por ejemplo, cartera:ver para la cartera): 403.
+         */
+        get: operations["verInforme"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/informes/{clave}/csv": {
+        parameters: {
+            query?: {
+                /** @description Por defecto, el primer día del mes */
+                desde?: components["parameters"]["DesdeInforme"];
+                /** @description Por defecto, hoy (en cartera, la fecha de corte) */
+                hasta?: components["parameters"]["HastaInforme"];
+                sucursal?: number;
+                agrupar?: string;
+                vista?: "comercial" | "fiscal";
+            };
+            header?: never;
+            path: {
+                clave: components["parameters"]["ClaveInforme"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Descargar un informe en CSV (informes:exportar)
+         * @description UTF-8 con BOM y punto y coma (Excel en español lo abre directo); montos en pesos enteros y fechas AAAA-MM-DD;
+         *     las celdas de texto que empiezan por = + - @ llevan un apóstrofo delante. Hasta 100 000 filas, 20 descargas por
+         *     minuto. Queda en la auditoría (sin los datos).
+         */
+        get: operations["exportarInforme"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ferreteria/facturas/{id}/pdf": {
         parameters: {
             query?: never;
@@ -3371,6 +3701,8 @@ export interface components {
             proveedor: components["schemas"]["ReferenciaId"];
             sucursal: components["schemas"]["ReferenciaId"];
             operador: null | components["schemas"]["ReferenciaId"];
+            /** @description A quién se le atribuye la venta (se copia al confirmar; se puede cambiar). */
+            vendedor?: null | components["schemas"]["ReferenciaId"];
             /** @description Ley 1581: sin el permiso clientes:ver, nit y email vienen en null y telefono vacío. */
             cliente: {
                 /** Format: int64 */
@@ -3720,6 +4052,12 @@ export interface components {
             bloqueado_en: string | null;
             motivo_bloqueo: string | null;
             bloqueado_por: string | null;
+            /**
+             * Format: int64
+             * @description El vendedor asignado en la sucursal
+             */
+            vendedor_id: number | null;
+            vendedor: string | null;
         };
         /** @enum {string} */
         EstadoProveedor: "pendiente" | "verificado" | "suspendido";
@@ -4736,9 +5074,11 @@ export interface components {
             rango_factura: components["schemas"]["RangoElegido"];
             rango_nota_credito: components["schemas"]["RangoElegido"];
             rango_nota_debito: components["schemas"]["RangoElegido"];
+            rango_documento_soporte: components["schemas"]["RangoElegido"];
+            rango_nota_ajuste: components["schemas"]["RangoElegido"];
         };
         /** @enum {string} */
-        TipoDocumentoElectronico: "factura" | "nota_credito" | "nota_debito";
+        TipoDocumentoElectronico: "factura" | "nota_credito" | "nota_debito" | "documento_soporte" | "nota_ajuste";
         /** @enum {string} */
         EstadoDocumentoElectronico: "enviando" | "validada" | "rechazada" | "descartada";
         ClienteFactura: {
@@ -4796,14 +5136,25 @@ export interface components {
             tipo: components["schemas"]["TipoDocumentoElectronico"];
             estado: components["schemas"]["EstadoDocumentoElectronico"];
             /** @enum {string|null} */
-            origen: "pedido" | "mostrador" | "directa" | null;
+            origen: "pedido" | "mostrador" | "directa" | "compra" | null;
             /** Format: int64 */
             factura_id: number | null;
             factura_numero: string | null;
             concepto: number | null;
             /** Format: int64 */
             venta_mostrador_id: number | null;
+            /** @description La contraparte: el cliente o, en un documento soporte o nota de ajuste, el vendedor */
             cliente: components["schemas"]["ClienteFactura"];
+            /**
+             * Format: int64
+             * @description Documento soporte y nota de ajuste
+             */
+            tercero_id: number | null;
+            /** Format: int64 */
+            compra_id: number | null;
+            retenciones: components["schemas"]["Retencion"][];
+            /** Format: int64 */
+            total_retenciones: number;
             forma_pago: components["schemas"]["FormaPago"];
             /** Format: date */
             vence_en: string | null;
@@ -5325,13 +5676,292 @@ export interface components {
             /** @description AAAA-MM-DD; vacía la quita; sin ella, se conserva */
             fecha_corte_cartera?: string | null;
         };
+        Retencion: {
+            /**
+             * @description 05 ReteIVA (sobre el IVA), 06 ReteRenta y 07 ReteICA (sobre la base)
+             * @enum {string}
+             */
+            codigo: "05" | "06" | "07";
+            /** @description En centésimas de punto: 250 = 2,50 % */
+            tarifa: number;
+        };
+        Tercero: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            tipo_persona: "juridica" | "natural";
+            /** @enum {string} */
+            tipo_documento: "13" | "22" | "31" | "41" | "42" | "47" | "48";
+            numero: string;
+            dv: number | null;
+            razon_social: string;
+            nombre_comercial: string | null;
+            direccion: string;
+            municipio_codigo: string | null;
+            municipio: string | null;
+            email: string | null;
+            telefono: string | null;
+            responsable_iva: boolean;
+            activo: boolean;
+            /** Format: date-time */
+            creado_en?: string;
+        };
+        DatosTercero: {
+            /** @enum {string} */
+            tipo_persona: "juridica" | "natural";
+            tipo_documento: string;
+            numero: string;
+            dv?: number | null;
+            razon_social: string;
+            nombre_comercial?: string;
+            direccion: string;
+            /** @description Código DANE; el documento soporte lo pide */
+            municipio_codigo?: string;
+            email?: string;
+            telefono?: string;
+            responsable_iva?: boolean;
+            activo?: boolean;
+        };
+        /** @enum {string} */
+        SoporteCompra: "factura_proveedor" | "documento_soporte";
+        NuevaCompra: {
+            /** Format: int64 */
+            sucursal_id?: number | null;
+            /** Format: int64 */
+            tercero_id: number;
+            /**
+             * Format: date
+             * @description Por defecto, hoy (hasta 60 días atrás; el documento soporte siempre es de hoy)
+             */
+            fecha?: string;
+            soporte: components["schemas"]["SoporteCompra"];
+            /** @description Obligatorio con factura del proveedor */
+            numero_factura_proveedor?: string;
+            lineas: {
+                /** Format: int64 */
+                producto_id?: number | null;
+                /** Format: int64 */
+                categoria_id?: number | null;
+                nombre?: string;
+                /** @description Gasto; por defecto, sí */
+                deducible?: boolean | null;
+                cantidad: number;
+                /**
+                 * Format: int64
+                 * @description Unitario, sin IVA (el costo)
+                 */
+                precio: number;
+                /** @enum {integer|null} */
+                iva_pct?: 0 | 5 | 19 | null;
+            }[];
+            retenciones?: components["schemas"]["Retencion"][];
+            /** @enum {string} */
+            medio: "efectivo" | "transferencia";
+            /** Format: int64 */
+            cuenta_bancaria_id?: number | null;
+            observacion?: string;
+        };
+        CompraPrevia: {
+            tercero: string;
+            /** @description Lo que le falta al vendedor para el documento soporte */
+            faltan: string[];
+            /** @enum {string|null} */
+            ambiente: "sandbox" | "produccion" | null;
+            lineas: components["schemas"]["VistaPreviaFactura"]["lineas"];
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            retenciones: number;
+            /**
+             * Format: int64
+             * @description Lo que sale de la caja: total menos retenciones
+             */
+            pagado: number;
+        };
+        LineaDeCompra: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            producto_id: number | null;
+            /** Format: int64 */
+            categoria_id: number | null;
+            categoria: string | null;
+            deducible: boolean;
+            codigo: string;
+            nombre: string;
+            unidad: string;
+            cantidad: number;
+            /** Format: int64 */
+            precio: number;
+            iva_pct: number;
+            /** Format: int64 */
+            base: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            retenciones: number;
+            /** Format: int64 */
+            total: number;
+        };
+        Compra: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            tercero_id: number;
+            tercero: string;
+            tercero_documento: string;
+            /** Format: date */
+            fecha: string;
+            soporte: components["schemas"]["SoporteCompra"];
+            numero_factura_proveedor: string | null;
+            con_adjunto: boolean;
+            /** Format: int64 */
+            documento_id: number | null;
+            documento_numero: string | null;
+            /** @enum {string|null} */
+            documento_estado: "enviando" | "validada" | "rechazada" | "descartada" | null;
+            /** @enum {string|null} */
+            documento_ambiente: "sandbox" | "produccion" | null;
+            /** @enum {string} */
+            forma_pago: "contado";
+            /** @enum {string} */
+            medio: "efectivo" | "transferencia";
+            cuenta: string | null;
+            /** Format: int64 */
+            egreso_id: number | null;
+            retenciones: components["schemas"]["Retencion"][];
+            lineas: components["schemas"]["LineaDeCompra"][];
+            /** Format: int64 */
+            subtotal: number;
+            /** Format: int64 */
+            iva: number;
+            /** Format: int64 */
+            total_retenciones: number;
+            /**
+             * Format: int64
+             * @description Con IVA, antes de retenciones
+             */
+            total: number;
+            /** Format: int64 */
+            pagado: number;
+            observacion: string | null;
+            anulada: boolean;
+            motivo_anulacion: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            creado_por: string;
+        };
+        FilaCompra: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: date */
+            fecha: string;
+            tercero: string;
+            soporte: components["schemas"]["SoporteCompra"];
+            numero_factura_proveedor: string | null;
+            documento_numero: string | null;
+            documento_estado: string | null;
+            documento_ambiente: string | null;
+            medio: string;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            total_retenciones: number;
+            anulada: boolean;
+        };
+        NuevaNotaAjuste: {
+            /** @enum {integer} */
+            concepto: 1 | 2 | 3 | 4 | 5;
+            lineas?: components["schemas"]["NuevaNota"]["lineas"]["items"][];
+            motivo: string;
+            /** @description Cómo devolvió el dinero el vendedor; sin él, no devolvió nada. */
+            reintegro?: {
+                /** @enum {string} */
+                medio: "efectivo" | "transferencia";
+                /** Format: int64 */
+                cuenta_bancaria_id?: number | null;
+            } | null;
+        };
+        Vendedor: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            telefono: string | null;
+            /**
+             * Format: int64
+             * @description Si también usa el panel
+             */
+            usuario_id: number | null;
+            usuario: string | null;
+            activo: boolean;
+            /** @description Clientes asignados */
+            clientes: number;
+        };
+        DatosVendedor: {
+            nombre: string;
+            telefono?: string;
+            /** Format: int64 */
+            usuario_id?: number | null;
+            activo?: boolean;
+        };
+        InformeDisponible: {
+            /** @enum {string} */
+            clave: "ventas" | "recaudo" | "caja" | "egresos" | "movimientos" | "cartera" | "iva" | "rechazados";
+            titulo: string;
+            /** @description La primera es la de por defecto */
+            agrupar: string[];
+            vistas: ("comercial" | "fiscal")[];
+        };
+        ColumnaInforme: {
+            clave: string;
+            titulo: string;
+            /** @enum {string} */
+            tipo: "texto" | "pesos" | "numero" | "fecha" | "hora";
+        };
+        TablaInforme: {
+            titulo: string;
+            columnas: components["schemas"]["ColumnaInforme"][];
+            filas: {
+                [key: string]: string | number;
+            }[];
+            totales: {
+                [key: string]: string | number;
+            } | null;
+            /** @description Paginada (movimientos) */
+            total_filas: number;
+            pagina: number;
+        };
+        Informe: {
+            clave: string;
+            titulo: string;
+            /** Format: date */
+            desde: string;
+            /** Format: date */
+            hasta: string;
+            /** Format: int64 */
+            sucursal_id: number | null;
+            agrupar: string;
+            vista: string;
+            notas: string[];
+            tablas: components["schemas"]["TablaInforme"][];
+        };
         Modulo: {
             /** @example stock */
             clave: string;
             /** @example Stock */
             nombre: string;
             /**
-             * @description Por lo que hace. Los módulos de fases siguientes entran en uno de estos.
+             * @description Por lo que hace. Compras e Informes van en finanzas.
              * @enum {string}
              */
             grupo: "ventas" | "inventario" | "finanzas";
@@ -5602,6 +6232,11 @@ export interface components {
         };
     };
     parameters: {
+        ClaveInforme: "ventas" | "recaudo" | "caja" | "egresos" | "movimientos" | "cartera" | "iva" | "rechazados";
+        /** @description Por defecto, el primer día del mes */
+        DesdeInforme: string;
+        /** @description Por defecto, hoy (en cartera, la fecha de corte) */
+        HastaInforme: string;
         Id: number;
     };
     requestBodies: never;
@@ -8558,6 +9193,8 @@ export interface operations {
                     rango_factura?: components["schemas"]["RangoElegido"];
                     rango_nota_credito?: components["schemas"]["RangoElegido"];
                     rango_nota_debito?: components["schemas"]["RangoElegido"];
+                    rango_documento_soporte?: components["schemas"]["RangoElegido"];
+                    rango_nota_ajuste?: components["schemas"]["RangoElegido"];
                     confirmo_produccion?: boolean;
                 };
             };
@@ -8889,6 +9526,543 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    notaAjuste: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaNotaAjuste"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentoElectronico"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarTerceros: {
+        parameters: {
+            query?: {
+                /** @description Nombre o documento */
+                q?: string;
+                /** @description Incluye los inactivos */
+                todos?: "1";
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Tercero"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    crearTercero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosTercero"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tercero"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerTercero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tercero"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    editarTercero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosTercero"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tercero"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarCompras: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                tercero?: number;
+                soporte?: components["schemas"]["SoporteCompra"];
+                desde?: string;
+                hasta?: string;
+                /** @description Tercero o número */
+                q?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filas: components["schemas"]["FilaCompra"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    registrarCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaCompra"];
+                "multipart/form-data": {
+                    /** @description El JSON de NuevaCompra */
+                    datos: string;
+                    /** Format: binary */
+                    soporte?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    vistaPreviaCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevaCompra"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompraPrevia"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    obtenerCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    adjuntoCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El archivo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/*": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    anularCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarVendedores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Vendedor"][];
+                    };
+                };
+            };
+        };
+    };
+    crearVendedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosVendedor"];
+            };
+        };
+        responses: {
+            /** @description La lista actualizada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Vendedor"][];
+                    };
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    editarVendedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosVendedor"];
+            };
+        };
+        responses: {
+            /** @description La lista actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Vendedor"][];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    asignarVendedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id?: number | null;
+                    /** Format: int64 */
+                    vendedor_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Asignado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    cambiarVendedorPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    vendedor_id?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Cambiado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    informesDisponibles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["InformeDisponible"][];
+                        /** @description Si puede descargar en CSV (informes:exportar) */
+                        exportar: boolean;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    verInforme: {
+        parameters: {
+            query?: {
+                /** @description Por defecto, el primer día del mes */
+                desde?: components["parameters"]["DesdeInforme"];
+                /** @description Por defecto, hoy (en cartera, la fecha de corte) */
+                hasta?: components["parameters"]["HastaInforme"];
+                /** @description Sin ella, todas las visibles */
+                sucursal?: number;
+                /** @description Según el informe (InformeDisponible.agrupar) */
+                agrupar?: string;
+                /** @description Solo ventas */
+                vista?: "comercial" | "fiscal";
+                /** @description Solo movimientos */
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                clave: components["parameters"]["ClaveInforme"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Informe"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    exportarInforme: {
+        parameters: {
+            query?: {
+                /** @description Por defecto, el primer día del mes */
+                desde?: components["parameters"]["DesdeInforme"];
+                /** @description Por defecto, hoy (en cartera, la fecha de corte) */
+                hasta?: components["parameters"]["HastaInforme"];
+                sucursal?: number;
+                agrupar?: string;
+                vista?: "comercial" | "fiscal";
+            };
+            header?: never;
+            path: {
+                clave: components["parameters"]["ClaveInforme"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El archivo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     miFacturaPdf: {

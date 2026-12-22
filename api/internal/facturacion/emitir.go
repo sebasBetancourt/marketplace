@@ -112,6 +112,7 @@ type linea struct {
 	Precio, Descuento                                             int64
 	IvaPct                                                        int16
 	Base, IVA, Total                                              int64
+	Retenciones                                                   int64 // compras: lo retenido (no cambia el total)
 }
 
 // calcular: IVA por línea sobre la base con descuento, redondeado a la mitad
@@ -122,7 +123,7 @@ func (l *linea) calcular() {
 	l.Total = l.Base + l.IVA
 }
 
-type totales struct{ Subtotal, Descuento, IVA, Total int64 }
+type totales struct{ Subtotal, Descuento, IVA, Total, Retenciones int64 }
 
 func sumar(ls []linea) totales {
 	var t totales
@@ -131,6 +132,7 @@ func sumar(ls []linea) totales {
 		t.Descuento += l.Descuento
 		t.IVA += l.IVA
 		t.Total += l.Total
+		t.Retenciones += l.Retenciones
 	}
 	return t
 }
@@ -157,7 +159,8 @@ type pagoDoc struct {
 func referencia(tipo string) string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	prefijo := map[string]string{factus.Factura: "F", factus.NotaCredito: "NC", factus.NotaDebito: "ND"}[tipo]
+	prefijo := map[string]string{factus.Factura: "F", factus.NotaCredito: "NC", factus.NotaDebito: "ND",
+		factus.DocumentoSoporte: "DS", factus.NotaAjuste: "NA"}[tipo]
 	return prefijo + "-" + hex.EncodeToString(b)
 }
 
@@ -173,7 +176,8 @@ func emisor(ctx context.Context, q *db.Queries, sucursal int64, tipo string) (db
 	if !e.ConexionActiva.Bool {
 		return e, ErrConexionInactiva
 	}
-	rango := map[string]pgtype.Int4{factus.Factura: e.RangoFacturaID, factus.NotaCredito: e.RangoNotaCreditoID, factus.NotaDebito: e.RangoNotaDebitoID}[tipo]
+	rango := map[string]pgtype.Int4{factus.Factura: e.RangoFacturaID, factus.NotaCredito: e.RangoNotaCreditoID, factus.NotaDebito: e.RangoNotaDebitoID,
+		factus.DocumentoSoporte: e.RangoDocumentoSoporteID, factus.NotaAjuste: e.RangoNotaAjusteID}[tipo]
 	if !rango.Valid {
 		return e, ErrSinRango
 	}
@@ -197,6 +201,11 @@ type nuevoDoc struct {
 	Subpedidos              []int64
 	UsuarioID               int64
 	ClienteVenta            int64 // mostrador: el cliente que queda en la venta
+	// Compras (documento soporte y nota de ajuste): la contraparte es un
+	// tercero; su copia va en Cliente.
+	TerceroID   *int64
+	CompraID    *int64
+	Retenciones []Retencion
 }
 
 // crearDoc guarda el documento y sus líneas en estado "enviando".
@@ -204,11 +213,20 @@ func crearDoc(ctx context.Context, q *db.Queries, n nuevoDoc) (int64, []int64, e
 	t := sumar(n.Lineas)
 	clienteJSON, _ := json.Marshal(n.Cliente)
 	pagosJSON, _ := json.Marshal(n.Pagos)
+	retenciones := n.Retenciones
+	if retenciones == nil {
+		retenciones = []Retencion{}
+	}
+	retJSON, _ := json.Marshal(retenciones)
 	p := db.CrearDocumentoParams{
 		ProveedorID: n.ProveedorID, SucursalID: n.SucursalID, ConexionID: n.Emisor.ConexionFactusID.Int64,
-		Ambiente: n.Emisor.Ambiente.String, Tipo: n.Tipo, Referencia: referencia(n.Tipo), ClienteID: n.Cliente.ID,
+		Ambiente: n.Emisor.Ambiente.String, Tipo: n.Tipo, Referencia: referencia(n.Tipo),
 		Cliente: clienteJSON, FormaPago: n.FormaPago, Pagos: pagosJSON, Observacion: texto(n.Observacion),
 		Subtotal: t.Subtotal, Descuento: t.Descuento, Iva: t.IVA, Total: t.Total, CreadoPor: n.UsuarioID,
+		Retenciones: retJSON, TotalRetenciones: t.Retenciones, TerceroID: opcional(n.TerceroID), CompraID: opcional(n.CompraID),
+	}
+	if n.TerceroID == nil {
+		p.ClienteID = pgtype.Int8{Int64: n.Cliente.ID, Valid: true}
 	}
 	if n.Origen != "" {
 		p.Origen = texto(n.Origen)
@@ -850,6 +868,8 @@ func construir(ctx context.Context, q *db.Queries, d db.DocumentoParaEnviarRow) 
 	}
 	var pagos []pagoDoc
 	_ = json.Unmarshal(d.Pagos, &pagos)
+	var rets []Retencion
+	_ = json.Unmarshal(d.Retenciones, &rets)
 	lineas, err := q.LineasDocumento(ctx, d.ID)
 	if err != nil {
 		return factus.Documento{}, err
@@ -864,8 +884,12 @@ func construir(ctx context.Context, q *db.Queries, d db.DocumentoParaEnviarRow) 
 		},
 	}
 	for _, l := range lineas {
-		doc.Lineas = append(doc.Lineas, factus.Linea{Codigo: l.Codigo, Nombre: l.Nombre, Unidad: l.UnidadDian, Cantidad: int64(l.Cantidad),
-			Precio: l.Precio, Descuento: l.Descuento, IvaPct: l.IvaPct})
+		fl := factus.Linea{Codigo: l.Codigo, Nombre: l.Nombre, Unidad: l.UnidadDian, Cantidad: int64(l.Cantidad),
+			Precio: l.Precio, Descuento: l.Descuento, IvaPct: l.IvaPct}
+		for _, r := range rets {
+			fl.Retenciones = append(fl.Retenciones, factus.Retencion{Codigo: r.Codigo, Tarifa: r.Tarifa})
+		}
+		doc.Lineas = append(doc.Lineas, fl)
 	}
 	for _, p := range pagos {
 		doc.Pagos = append(doc.Pagos, factus.Pago{Credito: p.Credito, Medio: p.Medio, Valor: p.Valor, Vence: p.Vence})
@@ -958,9 +982,18 @@ func (s *Service) Reintentar(ctx context.Context, actor auth.Sesion, id int64, m
 		if d.Estado != "rechazada" {
 			return ErrNoRechazada
 		}
-		c, faltan, err := clienteDe(ctx, q, d.ClienteID)
+		var c ClienteFactura
+		var faltan []string
+		if d.TerceroID.Valid {
+			c, faltan, err = terceroDe(ctx, q, d.TerceroID.Int64)
+		} else {
+			c, faltan, err = clienteDe(ctx, q, d.ClienteID.Int64)
+		}
 		if err != nil {
 			return err
+		}
+		if len(faltan) > 0 && d.TerceroID.Valid {
+			return errorFaltanTercero(faltan)
 		}
 		if len(faltan) > 0 {
 			return errorFaltan(faltan)
@@ -1025,6 +1058,16 @@ func (s *Service) Descartar(ctx context.Context, actor auth.Sesion, id int64, m 
 				}); err != nil {
 					return err
 				}
+			}
+		case "compra":
+			// El documento soporte nunca llegó a la DIAN: la compra se anula y se revierte (D3).
+			if err := revertirCompra(ctx, q, actor.UsuarioID, d.CompraID.Int64, "Documento soporte descartado"); err != nil {
+				return err
+			}
+		}
+		if d.Tipo == factus.NotaAjuste {
+			if err := revertirNotaAjuste(ctx, q, actor.UsuarioID, d); err != nil {
+				return err
 			}
 		}
 		s.evento(ctx, q, actor.UsuarioID, d.ProveedorID, auditoria.DocumentoDescartado, "documento_electronico", id, m,

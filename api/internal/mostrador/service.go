@@ -270,6 +270,18 @@ func (s *Service) Vender(ctx context.Context, actor auth.Sesion, in NuevaVenta, 
 		if err != nil {
 			return err
 		}
+		// El vendedor del cliente o el de quien vende (informe de ventas por vendedor).
+		vendedor, err := q.VendedorParaVenta(ctx, db.VendedorParaVentaParams{
+			ClienteID: cliente, SucursalID: suc, UsuarioID: pgtype.Int8{Int64: actor.UsuarioID, Valid: true}, ProveedorID: prov,
+		})
+		if err != nil {
+			return err
+		}
+		if vendedor > 0 {
+			if err := q.FijarVendedorVenta(ctx, db.FijarVendedorVentaParams{ID: id, VendedorID: pgtype.Int8{Int64: vendedor, Valid: true}}); err != nil {
+				return err
+			}
+		}
 		numeroTexto := caja.Numero(prefijo, numero)
 		sinStock := 0
 		for i, l := range in.Lineas {

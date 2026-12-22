@@ -182,13 +182,14 @@ SELECT pp.id, pp.pedido_id, pp.estado, pp.motivo_estado, pp.creado_en, pp.actual
        pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.nit AS cliente_nit, c.ciudad AS cliente_ciudad,
        c.telefono AS cliente_telefono, c.email AS cliente_email,
-       o.id AS operador_id, o.nombre AS operador_nombre
+       o.id AS operador_id, o.nombre AS operador_nombre, ve.id AS vendedor_id, ve.nombre AS vendedor_nombre
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 JOIN proveedores pr ON pr.id = pp.proveedor_id
 JOIN sucursales su ON su.id = pp.sucursal_id
 LEFT JOIN usuarios o ON o.id = pp.operador_id
+LEFT JOIN vendedores ve ON ve.id = pp.vendedor_id
 WHERE pp.id = @id
   AND (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'));
 

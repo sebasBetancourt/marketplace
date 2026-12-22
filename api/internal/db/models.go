@@ -286,13 +286,15 @@ func (e EstadoProveedor) Valid() bool {
 type MotivoMovimientoStock string
 
 const (
-	MotivoMovimientoStockIngreso        MotivoMovimientoStock = "ingreso"
-	MotivoMovimientoStockSalidaPedido   MotivoMovimientoStock = "salida_pedido"
-	MotivoMovimientoStockAjuste         MotivoMovimientoStock = "ajuste"
-	MotivoMovimientoStockPerdida        MotivoMovimientoStock = "perdida"
-	MotivoMovimientoStockDevolucion     MotivoMovimientoStock = "devolucion"
-	MotivoMovimientoStockVentaMostrador MotivoMovimientoStock = "venta_mostrador"
-	MotivoMovimientoStockFacturaDirecta MotivoMovimientoStock = "factura_directa"
+	MotivoMovimientoStockIngreso             MotivoMovimientoStock = "ingreso"
+	MotivoMovimientoStockSalidaPedido        MotivoMovimientoStock = "salida_pedido"
+	MotivoMovimientoStockAjuste              MotivoMovimientoStock = "ajuste"
+	MotivoMovimientoStockPerdida             MotivoMovimientoStock = "perdida"
+	MotivoMovimientoStockDevolucion          MotivoMovimientoStock = "devolucion"
+	MotivoMovimientoStockVentaMostrador      MotivoMovimientoStock = "venta_mostrador"
+	MotivoMovimientoStockFacturaDirecta      MotivoMovimientoStock = "factura_directa"
+	MotivoMovimientoStockDevolucionProveedor MotivoMovimientoStock = "devolucion_proveedor"
+	MotivoMovimientoStockReversionCompra     MotivoMovimientoStock = "reversion_compra"
 )
 
 func (e *MotivoMovimientoStock) Scan(src interface{}) error {
@@ -338,7 +340,9 @@ func (e MotivoMovimientoStock) Valid() bool {
 		MotivoMovimientoStockPerdida,
 		MotivoMovimientoStockDevolucion,
 		MotivoMovimientoStockVentaMostrador,
-		MotivoMovimientoStockFacturaDirecta:
+		MotivoMovimientoStockFacturaDirecta,
+		MotivoMovimientoStockDevolucionProveedor,
+		MotivoMovimientoStockReversionCompra:
 		return true
 	}
 	return false
@@ -648,6 +652,34 @@ type Cliente struct {
 	FiscalActualizadoPor pgtype.Int8
 }
 
+type Compra struct {
+	ID                     int64
+	ProveedorID            int64
+	SucursalID             int64
+	TerceroID              int64
+	Fecha                  pgtype.Date
+	Soporte                string
+	NumeroFacturaProveedor pgtype.Text
+	Adjunto                pgtype.Text
+	DocumentoID            pgtype.Int8
+	FormaPago              string
+	Medio                  string
+	CuentaBancariaID       pgtype.Int8
+	EgresoID               pgtype.Int8
+	Retenciones            []byte
+	Subtotal               int64
+	Descuento              int64
+	Iva                    int64
+	TotalRetenciones       int64
+	Total                  int64
+	Observacion            pgtype.Text
+	AnuladaEn              pgtype.Timestamptz
+	AnuladaPor             pgtype.Int8
+	MotivoAnulacion        pgtype.Text
+	CreadoPor              int64
+	CreadoEn               pgtype.Timestamptz
+}
+
 type ConexionesFactu struct {
 	ID            int64
 	ProveedorID   int64
@@ -706,6 +738,24 @@ type CuentasPorCobrar struct {
 	CreadoPor         pgtype.Int8
 	CreadoEn          pgtype.Timestamptz
 	DocumentoID       pgtype.Int8
+}
+
+type DetalleCompra struct {
+	ID          int64
+	CompraID    int64
+	ProductoID  pgtype.Int8
+	CategoriaID pgtype.Int8
+	Deducible   bool
+	Codigo      string
+	Nombre      string
+	UnidadDian  string
+	Cantidad    int32
+	Precio      int64
+	IvaPct      int16
+	Base        int64
+	Iva         int64
+	Retenciones int64
+	Total       int64
 }
 
 type DetalleDevolucionMostrador struct {
@@ -800,7 +850,7 @@ type DocumentosElectronico struct {
 	FacturaID        pgtype.Int8
 	Concepto         pgtype.Int2
 	VentaMostradorID pgtype.Int8
-	ClienteID        int64
+	ClienteID        pgtype.Int8
 	Cliente          []byte
 	FormaPago        string
 	VenceEn          pgtype.Date
@@ -822,6 +872,10 @@ type DocumentosElectronico struct {
 	Xml              pgtype.Text
 	CreadoPor        int64
 	CreadoEn         pgtype.Timestamptz
+	TerceroID        pgtype.Int8
+	Retenciones      []byte
+	TotalRetenciones int64
+	CompraID         pgtype.Int8
 }
 
 type Egreso struct {
@@ -844,6 +898,7 @@ type Egreso struct {
 	MotivoAnulacion       pgtype.Text
 	CreadoPor             int64
 	CreadoEn              pgtype.Timestamptz
+	CompraID              pgtype.Int8
 }
 
 type EnlaceGuia struct {
@@ -933,6 +988,7 @@ type MovimientoCaja struct {
 	CreadoEn         pgtype.Timestamptz
 	DocumentoID      pgtype.Int8
 	SaldoFavorID     pgtype.Int8
+	CompraID         pgtype.Int8
 }
 
 type MovimientoStock struct {
@@ -949,6 +1005,7 @@ type MovimientoStock struct {
 	// Stock después del movimiento; el historial no lo recalcula.
 	StockResultante  int32
 	VentaMostradorID pgtype.Int8
+	CompraID         pgtype.Int8
 }
 
 type MovimientosBilletera struct {
@@ -1032,6 +1089,7 @@ type PedidoProveedor struct {
 	BonoEvaluado  bool
 	SucursalID    int64
 	FormaPago     pgtype.Text
+	VendedorID    pgtype.Int8
 }
 
 type PerfilesPermiso struct {
@@ -1109,6 +1167,7 @@ type ProveedorCliente struct {
 	BloqueadoEn   pgtype.Timestamptz
 	BloqueadoPor  pgtype.Int8
 	MotivoBloqueo pgtype.Text
+	VendedorID    pgtype.Int8
 }
 
 type RecibosCaja struct {
@@ -1167,31 +1226,55 @@ type Sesion struct {
 }
 
 type Sucursale struct {
-	ID                      int64
-	ProveedorID             int64
-	Nombre                  string
-	Slug                    string
-	Ciudad                  string
-	Direccion               pgtype.Text
-	Whatsapp                pgtype.Text
-	Email                   pgtype.Text
-	VisibilidadPrecios      VisibilidadPrecios
-	EsPrincipal             bool
-	Activa                  bool
-	CreadoEn                pgtype.Timestamptz
-	ActualizadoEn           pgtype.Timestamptz
-	PlazoCreditoDefecto     int32
-	PrefijoRecibo           string
-	FechaCorteCartera       pgtype.Date
-	PrefijoGuia             string
-	PrefijoVenta            string
-	ConexionFactusID        pgtype.Int8
-	RangoFacturaID          pgtype.Int4
-	RangoFacturaPrefijo     pgtype.Text
-	RangoNotaCreditoID      pgtype.Int4
-	RangoNotaCreditoPrefijo pgtype.Text
-	RangoNotaDebitoID       pgtype.Int4
-	RangoNotaDebitoPrefijo  pgtype.Text
+	ID                           int64
+	ProveedorID                  int64
+	Nombre                       string
+	Slug                         string
+	Ciudad                       string
+	Direccion                    pgtype.Text
+	Whatsapp                     pgtype.Text
+	Email                        pgtype.Text
+	VisibilidadPrecios           VisibilidadPrecios
+	EsPrincipal                  bool
+	Activa                       bool
+	CreadoEn                     pgtype.Timestamptz
+	ActualizadoEn                pgtype.Timestamptz
+	PlazoCreditoDefecto          int32
+	PrefijoRecibo                string
+	FechaCorteCartera            pgtype.Date
+	PrefijoGuia                  string
+	PrefijoVenta                 string
+	ConexionFactusID             pgtype.Int8
+	RangoFacturaID               pgtype.Int4
+	RangoFacturaPrefijo          pgtype.Text
+	RangoNotaCreditoID           pgtype.Int4
+	RangoNotaCreditoPrefijo      pgtype.Text
+	RangoNotaDebitoID            pgtype.Int4
+	RangoNotaDebitoPrefijo       pgtype.Text
+	RangoDocumentoSoporteID      pgtype.Int4
+	RangoDocumentoSoportePrefijo pgtype.Text
+	RangoNotaAjusteID            pgtype.Int4
+	RangoNotaAjustePrefijo       pgtype.Text
+}
+
+type Tercero struct {
+	ID              int64
+	ProveedorID     int64
+	TipoPersona     string
+	TipoDocumento   string
+	Numero          string
+	Dv              pgtype.Int2
+	RazonSocial     string
+	NombreComercial pgtype.Text
+	Direccion       string
+	MunicipioCodigo pgtype.Text
+	Email           pgtype.Text
+	Telefono        pgtype.Text
+	ResponsableIva  bool
+	Activo          bool
+	CreadoPor       int64
+	CreadoEn        pgtype.Timestamptz
+	ActualizadoEn   pgtype.Timestamptz
 }
 
 type TrasladoCaja struct {
@@ -1251,6 +1334,16 @@ type UsuarioSucursale struct {
 	SucursalID int64
 }
 
+type Vendedore struct {
+	ID          int64
+	ProveedorID int64
+	Nombre      string
+	Telefono    pgtype.Text
+	UsuarioID   pgtype.Int8
+	Activo      bool
+	CreadoEn    pgtype.Timestamptz
+}
+
 type VentaMostrador struct {
 	ID               int64
 	ProveedorID      int64
@@ -1271,4 +1364,5 @@ type VentaMostrador struct {
 	CreadoPor        int64
 	CreadoEn         pgtype.Timestamptz
 	FacturaID        pgtype.Int8
+	VendedorID       pgtype.Int8
 }

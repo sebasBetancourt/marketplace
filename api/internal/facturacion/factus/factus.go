@@ -49,6 +49,16 @@ const (
 	Factura     = "factura"
 	NotaCredito = "nota_credito"
 	NotaDebito  = "nota_debito"
+	// Compras (fase 8): la contraparte es el vendedor ("provider" en Factus).
+	DocumentoSoporte = "documento_soporte"
+	NotaAjuste       = "nota_ajuste"
+)
+
+// Códigos de retención de la DIAN (withholding_taxes).
+const (
+	ReteIVA   = "05" // sobre el IVA de la línea
+	ReteRenta = "06" // retención en la fuente, sobre la base
+	ReteICA   = "07" // sobre la base
 )
 
 type Cliente struct {
@@ -66,13 +76,20 @@ type Cliente struct {
 }
 
 type Linea struct {
-	Codigo    string
-	Nombre    string
-	Unidad    string // código DIAN de la unidad
-	Cantidad  int64
-	Precio    int64 // unitario, sin IVA ni descuento
-	Descuento int64 // de toda la línea
-	IvaPct    int16
+	Codigo      string
+	Nombre      string
+	Unidad      string // código DIAN de la unidad
+	Cantidad    int64
+	Precio      int64 // unitario, sin IVA ni descuento
+	Descuento   int64 // de toda la línea
+	IvaPct      int16
+	Retenciones []Retencion // documento soporte y nota de ajuste
+}
+
+// Retencion: código DIAN y tarifa en centésimas de punto (350 = 3,50 %).
+type Retencion struct {
+	Codigo string
+	Tarifa int32
 }
 
 type Pago struct {
@@ -87,9 +104,9 @@ type Documento struct {
 	Referencia    string
 	RangoID       int64
 	Observacion   string
-	FacturaNumero string // de una nota
-	Concepto      int    // de una nota
-	Cliente       Cliente
+	FacturaNumero string  // de una nota (o el documento soporte de una nota de ajuste)
+	Concepto      int     // de una nota
+	Cliente       Cliente // en un documento soporte, el vendedor
 	Lineas        []Linea
 	Pagos         []Pago
 	Redondeo      int64 // diferencia entre los pagos y el total de Factus
@@ -313,6 +330,10 @@ func rutaDe(tipo string) string {
 		return "/v2/credit-notes"
 	case NotaDebito:
 		return "/v2/debit-notes"
+	case DocumentoSoporte:
+		return "/v2/support-documents"
+	case NotaAjuste:
+		return "/v2/adjustment-notes"
 	default:
 		return "/v2/bills"
 	}
@@ -328,8 +349,8 @@ func (a *API) Emitir(ctx context.Context, cr Credenciales, d Documento) (Resulta
 		return Resultado{}, fmt.Errorf("%w: respuesta sin documento", ErrNoDisponible)
 	}
 	res := Resultado{
-		Numero: texto(doc["number"]), CUFE: primero(texto(doc["cufe"]), texto(doc["cude"])),
-		Validada: verdad(doc["is_validated"], doc["cufe"] != nil || doc["cude"] != nil),
+		Numero: texto(doc["number"]), CUFE: primero(texto(doc["cufe"]), texto(doc["cude"]), texto(doc["cuds"])),
+		Validada: verdad(doc["is_validated"], doc["cufe"] != nil || doc["cude"] != nil || doc["cuds"] != nil),
 		QR:       texto(doc["qr"]), URLPublica: texto(doc["public_url"]),
 	}
 	if l, ok := doc["links"].(map[string]any); ok {
@@ -374,6 +395,11 @@ func (a *API) Descargar(ctx context.Context, cr Credenciales, tipo, numero, form
 
 func dosDecimales(v int64) string { return fmt.Sprintf("%d.00", v) }
 
+// tarifa: 350 → "3.50".
+func tarifa(centesimas int32) string { return fmt.Sprintf("%d.%02d", centesimas/100, centesimas%100) }
+
+func compra(tipo string) bool { return tipo == DocumentoSoporte || tipo == NotaAjuste }
+
 // Cuerpo arma el JSON de Factus v2 para una factura o una nota.
 func Cuerpo(d Documento) map[string]any {
 	c := d.Cliente
@@ -409,6 +435,18 @@ func Cuerpo(d Documento) map[string]any {
 		if l.Descuento > 0 {
 			it["discount_amount"] = dosDecimales(l.Descuento)
 		}
+		if compra(d.Tipo) {
+			// El documento soporte pide la tasa de descuento; nuestras compras no llevan.
+			it["discount_rate"] = "0.00"
+			delete(it, "discount_amount")
+			if len(l.Retenciones) > 0 {
+				rets := make([]map[string]any, 0, len(l.Retenciones))
+				for _, r := range l.Retenciones {
+					rets = append(rets, map[string]any{"code": r.Codigo, "rate": tarifa(r.Tarifa)})
+				}
+				it["withholding_taxes"] = rets
+			}
+		}
 		items = append(items, it)
 	}
 	pagos := make([]map[string]any, 0, len(d.Pagos))
@@ -425,6 +463,15 @@ func Cuerpo(d Documento) map[string]any {
 	cuerpo := map[string]any{
 		"reference_code": d.Referencia, "customer": cliente, "items": items, "payment_details": pagos, "send_email": true,
 	}
+	if compra(d.Tipo) {
+		// El vendedor va como "provider", con el nombre en "names" (y la empresa en "company").
+		delete(cuerpo, "customer")
+		delete(cuerpo, "send_email")
+		delete(cliente, "tribute_code")
+		delete(cliente, "responsibilities")
+		cliente["names"] = c.RazonSocial
+		cuerpo["provider"] = cliente
+	}
 	if d.RangoID > 0 {
 		cuerpo["numbering_range_id"] = d.RangoID
 	}
@@ -439,6 +486,9 @@ func Cuerpo(d Documento) map[string]any {
 		cuerpo["bill_number"], cuerpo["correction_concept_code"], cuerpo["customization_id"] = d.FacturaNumero, strconv.Itoa(d.Concepto), "20"
 	case NotaDebito:
 		cuerpo["bill_number"], cuerpo["correction_concept_code"], cuerpo["customization_id"] = d.FacturaNumero, strconv.Itoa(d.Concepto), "30"
+	case NotaAjuste:
+		cuerpo["support_document_number"], cuerpo["correction_concept_code"] = d.FacturaNumero, strconv.Itoa(d.Concepto)
+	case DocumentoSoporte:
 	default:
 		cuerpo["document"], cuerpo["operation_type"] = "01", "10"
 	}
@@ -458,7 +508,7 @@ func buscarDocumento(v any) map[string]any {
 	if _, ok := m["number"]; ok {
 		return m
 	}
-	for _, clave := range []string{"bill", "credit_note", "debit_note", "document"} {
+	for _, clave := range []string{"bill", "credit_note", "debit_note", "support_document", "adjustment_note", "document"} {
 		if d := buscarDocumento(m[clave]); d != nil {
 			return d
 		}

@@ -426,11 +426,12 @@ const condicionesDeCliente = `-- name: CondicionesDeCliente :many
 
 SELECT pc.sucursal_id, su.nombre AS sucursal_nombre, pr.nombre AS proveedor_nombre,
        pc.forma_pago, pc.plazo_dias, pc.cupo, su.plazo_credito_defecto,
-       pc.bloqueado_en, pc.motivo_bloqueo, u.nombre AS bloqueado_por_nombre
+       pc.bloqueado_en, pc.motivo_bloqueo, u.nombre AS bloqueado_por_nombre, pc.vendedor_id, ve.nombre AS vendedor
 FROM proveedor_clientes pc
 JOIN sucursales su ON su.id = pc.sucursal_id
 JOIN proveedores pr ON pr.id = pc.proveedor_id
 LEFT JOIN usuarios u ON u.id = pc.bloqueado_por
+LEFT JOIN vendedores ve ON ve.id = pc.vendedor_id
 WHERE pc.cliente_id = $1
   AND ($2::bigint IS NULL OR pc.proveedor_id = $2)
   AND ($3::bigint[] IS NULL OR pc.sucursal_id = ANY($3::bigint[]))
@@ -454,6 +455,8 @@ type CondicionesDeClienteRow struct {
 	BloqueadoEn         pgtype.Timestamptz
 	MotivoBloqueo       pgtype.Text
 	BloqueadoPorNombre  pgtype.Text
+	VendedorID          pgtype.Int8
+	Vendedor            pgtype.Text
 }
 
 // ---------------------------------------------------------------------------
@@ -480,6 +483,8 @@ func (q *Queries) CondicionesDeCliente(ctx context.Context, arg CondicionesDeCli
 			&i.BloqueadoEn,
 			&i.MotivoBloqueo,
 			&i.BloqueadoPorNombre,
+			&i.VendedorID,
+			&i.Vendedor,
 		); err != nil {
 			return nil, err
 		}

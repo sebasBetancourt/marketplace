@@ -40,13 +40,17 @@ SET conexion_factus_id = sqlc.narg('conexion_id'),
     rango_factura_id = sqlc.narg('rango_factura_id'), rango_factura_prefijo = sqlc.narg('rango_factura_prefijo'),
     rango_nota_credito_id = sqlc.narg('rango_nota_credito_id'), rango_nota_credito_prefijo = sqlc.narg('rango_nota_credito_prefijo'),
     rango_nota_debito_id = sqlc.narg('rango_nota_debito_id'), rango_nota_debito_prefijo = sqlc.narg('rango_nota_debito_prefijo'),
+    rango_documento_soporte_id = sqlc.narg('rango_documento_soporte_id'),
+    rango_documento_soporte_prefijo = sqlc.narg('rango_documento_soporte_prefijo'),
+    rango_nota_ajuste_id = sqlc.narg('rango_nota_ajuste_id'), rango_nota_ajuste_prefijo = sqlc.narg('rango_nota_ajuste_prefijo'),
     actualizado_en = now()
 WHERE id = @id AND proveedor_id = @proveedor_id;
 
 -- name: FacturacionDeSucursales :many
 SELECT s.id, s.nombre, s.activa, s.conexion_factus_id, c.nombre AS conexion, c.ambiente,
        s.rango_factura_id, s.rango_factura_prefijo, s.rango_nota_credito_id, s.rango_nota_credito_prefijo,
-       s.rango_nota_debito_id, s.rango_nota_debito_prefijo
+       s.rango_nota_debito_id, s.rango_nota_debito_prefijo, s.rango_documento_soporte_id, s.rango_documento_soporte_prefijo,
+       s.rango_nota_ajuste_id, s.rango_nota_ajuste_prefijo
 FROM sucursales s
 LEFT JOIN conexiones_factus c ON c.id = s.conexion_factus_id
 WHERE s.proveedor_id = @proveedor_id
@@ -55,7 +59,7 @@ ORDER BY s.es_principal DESC, s.nombre;
 -- Lo que una sucursal necesita para emitir.
 -- name: EmisorDeSucursal :one
 SELECT s.id, s.proveedor_id, s.conexion_factus_id, s.rango_factura_id, s.rango_nota_credito_id, s.rango_nota_debito_id,
-       c.ambiente, c.activa AS conexion_activa
+       s.rango_documento_soporte_id, s.rango_nota_ajuste_id, c.ambiente, c.activa AS conexion_activa
 FROM sucursales s
 LEFT JOIN conexiones_factus c ON c.id = s.conexion_factus_id
 WHERE s.id = @id;
@@ -77,11 +81,13 @@ WHERE c.id = @id;
 -- name: CrearDocumento :one
 INSERT INTO documentos_electronicos (
     proveedor_id, sucursal_id, conexion_id, ambiente, tipo, referencia, origen, factura_id, concepto, venta_mostrador_id,
-    cliente_id, cliente, forma_pago, vence_en, pagos, observacion, subtotal, descuento, iva, total, creado_por, proximo_intento_en
+    cliente_id, tercero_id, compra_id, cliente, forma_pago, vence_en, pagos, observacion, subtotal, descuento, iva, total,
+    retenciones, total_retenciones, creado_por, proximo_intento_en
 ) VALUES (
     @proveedor_id, @sucursal_id, @conexion_id, @ambiente, @tipo, @referencia, sqlc.narg('origen'), sqlc.narg('factura_id'),
-    sqlc.narg('concepto'), sqlc.narg('venta_mostrador_id'), @cliente_id, @cliente, @forma_pago, sqlc.narg('vence_en'),
-    @pagos, sqlc.narg('observacion'), @subtotal, @descuento, @iva, @total, @creado_por, now() + interval '2 minutes'
+    sqlc.narg('concepto'), sqlc.narg('venta_mostrador_id'), sqlc.narg('cliente_id'), sqlc.narg('tercero_id'), sqlc.narg('compra_id'),
+    @cliente, @forma_pago, sqlc.narg('vence_en'), @pagos, sqlc.narg('observacion'), @subtotal, @descuento, @iva, @total,
+    @retenciones, @total_retenciones, @creado_por, now() + interval '2 minutes'
 )
 RETURNING id;
 
@@ -103,11 +109,12 @@ ON CONFLICT DO NOTHING;
 -- trabajo de reintentos se salta el que otro está enviando).
 -- name: DocumentoParaEnviar :one
 SELECT d.id, d.proveedor_id, d.sucursal_id, d.conexion_id, d.ambiente, d.tipo, d.referencia, d.estado, d.origen,
-       d.factura_id, d.concepto, d.venta_mostrador_id, d.cliente_id, d.cliente, d.forma_pago, d.vence_en, d.pagos,
-       d.observacion, d.total, d.intentos, d.creado_por,
+       d.factura_id, d.concepto, d.venta_mostrador_id, d.cliente_id, d.tercero_id, d.compra_id, d.cliente, d.forma_pago,
+       d.vence_en, d.pagos, d.observacion, d.total, d.retenciones, d.intentos, d.creado_por,
        f.numero AS factura_numero,
        coalesce(CASE d.tipo WHEN 'factura' THEN s.rango_factura_id WHEN 'nota_credito' THEN s.rango_nota_credito_id
-                   ELSE s.rango_nota_debito_id END, 0)::integer AS rango_id
+                   WHEN 'nota_debito' THEN s.rango_nota_debito_id WHEN 'documento_soporte' THEN s.rango_documento_soporte_id
+                   ELSE s.rango_nota_ajuste_id END, 0)::integer AS rango_id
 FROM documentos_electronicos d
 JOIN sucursales s ON s.id = d.sucursal_id
 LEFT JOIN documentos_electronicos f ON f.id = d.factura_id
@@ -154,8 +161,9 @@ WHERE id = @id;
 
 -- name: ObtenerDocumento :one
 SELECT d.id, d.proveedor_id, d.sucursal_id, s.nombre AS sucursal, d.conexion_id, d.ambiente, d.tipo, d.referencia, d.estado, d.origen,
-       d.factura_id, f.numero AS factura_numero, d.concepto, d.venta_mostrador_id, d.cliente_id, d.cliente,
-       d.forma_pago, d.vence_en, d.pagos, d.observacion, d.subtotal, d.descuento, d.iva, d.total, d.total_factus,
+       d.factura_id, f.numero AS factura_numero, d.concepto, d.venta_mostrador_id, d.cliente_id, d.tercero_id, d.compra_id,
+       d.cliente, d.forma_pago, d.vence_en, d.pagos, d.observacion, d.subtotal, d.descuento, d.iva, d.total, d.total_factus,
+       d.retenciones, d.total_retenciones,
        d.numero, d.cufe, d.qr, d.url_publica, d.validado_en, d.errores_dian, d.ultimo_error, d.intentos,
        (d.pdf IS NOT NULL)::boolean AS con_pdf, (d.xml IS NOT NULL)::boolean AS con_xml, d.pdf, d.xml,
        d.creado_en, u.nombre AS creado_por
@@ -171,7 +179,8 @@ SELECT l.id, l.detalle_pedido_id, l.detalle_venta_mostrador_id, l.detalle_factur
        -- Lo ya corregido por notas crédito (enviando o validadas) de esta línea.
        coalesce((SELECT sum(n.cantidad) FROM detalle_documento_electronico n
                  JOIN documentos_electronicos nd ON nd.id = n.documento_id
-                 WHERE n.detalle_factura_id = l.id AND nd.tipo = 'nota_credito' AND nd.estado IN ('enviando', 'validada')), 0)::integer AS devuelto
+                 WHERE n.detalle_factura_id = l.id AND nd.tipo IN ('nota_credito', 'nota_ajuste')
+                   AND nd.concepto IN (1, 2) AND nd.estado IN ('enviando', 'validada')), 0)::integer AS devuelto
 FROM detalle_documento_electronico l
 WHERE l.documento_id = @documento_id
 ORDER BY l.id;

@@ -29,6 +29,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
 	"github.com/sebasBetancourt/marketplace/api/internal/facturacion"
 	"github.com/sebasBetancourt/marketplace/api/internal/facturacion/factus"
+	"github.com/sebasBetancourt/marketplace/api/internal/informes"
 	"github.com/sebasBetancourt/marketplace/api/internal/mostrador"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
@@ -40,6 +41,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/stock"
 	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
+	"github.com/sebasBetancourt/marketplace/api/internal/vendedores"
 )
 
 func main() {
@@ -101,8 +103,11 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("cifrador: %w", err)
 	}
-	facturacionSvc := facturacion.NuevoService(pool, audit, cif, factus.Nuevo(), cfg.FactusURLSandbox, cfg.FactusURLProduccion, soportes, logger)
+	facturacionSvc := facturacion.NuevoService(pool, audit, cif, factus.Nuevo(), cfg.FactusURLSandbox, cfg.FactusURLProduccion, soportes, logger).
+		ConTelefono(authSvc.NormalizarTelefono)
 	facturacionHandler := facturacion.NuevoHandler(facturacionSvc, authHandler)
+	informesHandler := informes.NuevoHandler(informes.NuevoService(pool, audit), authHandler)
+	vendedoresHandler := vendedores.NuevoHandler(vendedores.NuevoService(pool, audit, authSvc.NormalizarTelefono), authHandler)
 
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
@@ -112,7 +117,7 @@ func run() error {
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
 			Pedidos:  pedidosHandler,
-			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Facturacion: facturacionHandler, Archivos: media,
+			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Facturacion: facturacionHandler, Vendedores: vendedoresHandler, Informes: informesHandler, Archivos: media,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,

@@ -2220,6 +2220,8 @@ paths:
                 rango_factura: { $ref: "#/components/schemas/RangoElegido" }
                 rango_nota_credito: { $ref: "#/components/schemas/RangoElegido" }
                 rango_nota_debito: { $ref: "#/components/schemas/RangoElegido" }
+                rango_documento_soporte: { $ref: "#/components/schemas/RangoElegido" }
+                rango_nota_ajuste: { $ref: "#/components/schemas/RangoElegido" }
                 confirmo_produccion: { type: boolean }
       responses:
         "200":
@@ -2472,6 +2474,405 @@ paths:
               schema: { $ref: "#/components/schemas/DocumentoElectronico" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /facturacion/documentos/{id}/notas-ajuste:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [compras]
+      summary: Nota de ajuste sobre un documento soporte validado (compras:gestionar)
+      description: |
+        Concepto 1 devolución parcial (líneas y cantidades), 2 anulación (todo lo que queda), 3 rebaja, 4 ajuste de
+        precio y 5 otros (un valor sin IVA por línea). Lo que mueve se aplica al crearla: en 1 y 2 la mercancía sale del
+        inventario (422 si ya no está) y, con `reintegro`, lo que devuelve el vendedor (menos retenciones) entra a la
+        caja o al banco. Si se rechaza y se descarta, se revierte.
+      operationId: notaAjuste
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaNotaAjuste" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentoElectronico" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /terceros:
+    get:
+      tags: [compras]
+      summary: A quién se le compra (compras:ver)
+      operationId: listarTerceros
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: "Nombre o documento" }
+        - { name: todos, in: query, schema: { type: string, enum: ["1"] }, description: "Incluye los inactivos" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, pagina]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Tercero" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [compras]
+      summary: Registrar un tercero (compras:gestionar)
+      description: El DV del NIT lo calcula la API; el teléfono queda en E.164. Único por tipo y número de documento en la cuenta.
+      operationId: crearTercero
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosTercero" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tercero" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /terceros/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [compras]
+      summary: Un tercero (compras:ver)
+      operationId: obtenerTercero
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tercero" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [compras]
+      summary: Editar un tercero (compras:gestionar)
+      operationId: editarTercero
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosTercero" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tercero" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /compras:
+    get:
+      tags: [compras]
+      summary: Compras (compras:ver)
+      operationId: listarCompras
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: tercero, in: query, schema: { type: integer, format: int64 } }
+        - { name: soporte, in: query, schema: { $ref: "#/components/schemas/SoporteCompra" } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: "Tercero o número" }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [filas, total, pagina]
+                properties:
+                  filas: { type: array, items: { $ref: "#/components/schemas/FilaCompra" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [compras]
+      summary: Registrar una compra (compras:gestionar)
+      description: |
+        En una transacción: la mercancía entra al inventario con su costo (y recalcula el costo promedio), el pago de
+        contado sale como egreso por lo pagado (total menos retenciones) y, con `documento_soporte`, se emite en Factus.
+        Acepta JSON o multipart: el campo `datos` (el mismo JSON) y el archivo `soporte` (la factura del proveedor, foto
+        o PDF de hasta 10 MB). En efectivo exige la caja abierta.
+      operationId: registrarCompra
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaCompra" }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [datos]
+              properties:
+                datos: { type: string, description: "El JSON de NuevaCompra" }
+                soporte: { type: string, format: binary }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Compra" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /compras/vista-previa:
+    post:
+      tags: [compras]
+      summary: Totales de una compra sin registrarla (compras:gestionar)
+      operationId: vistaPreviaCompra
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaCompra" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompraPrevia" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /compras/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [compras]
+      summary: Una compra (compras:ver)
+      operationId: obtenerCompra
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Compra" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /compras/{id}/adjunto:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [compras]
+      summary: El archivo de la factura del proveedor (compras:ver)
+      description: Privado, sin caché; los PDF se descargan.
+      operationId: adjuntoCompra
+      responses:
+        "200":
+          description: El archivo
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/*: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /compras/{id}/anular:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [compras]
+      summary: Anular una compra con factura del proveedor (compras:gestionar)
+      description: La mercancía sale del inventario y el egreso se anula. Una con documento soporte responde 409.
+      operationId: anularCompra
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Compra" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /vendedores:
+    get:
+      tags: [vendedores]
+      summary: Vendedores de la cuenta (clientes:ver, pedidos:ver o informes:ver)
+      operationId: listarVendedores
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Vendedor" } }
+    post:
+      tags: [vendedores]
+      summary: Crear un vendedor (clientes:administrar)
+      operationId: crearVendedor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosVendedor" }
+      responses:
+        "201":
+          description: La lista actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Vendedor" } }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /vendedores/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [vendedores]
+      summary: Editar o desactivar un vendedor (clientes:administrar)
+      operationId: editarVendedor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosVendedor" }
+      responses:
+        "200":
+          description: La lista actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Vendedor" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /vendedores/clientes/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [vendedores]
+      summary: Asignar (o quitar, con null) el vendedor de un cliente en una sucursal (clientes:administrar)
+      operationId: asignarVendedor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sucursal_id: { type: [integer, "null"], format: int64 }
+                vendedor_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "204": { description: Asignado }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /vendedores/subpedidos/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [vendedores]
+      summary: Cambiar el vendedor de un pedido (pedidos:gestionar)
+      operationId: cambiarVendedorPedido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                vendedor_id: { type: [integer, "null"], format: int64 }
+      responses:
+        "204": { description: Cambiado }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /informes:
+    get:
+      tags: [informes]
+      summary: Los informes que la sesión puede ver (informes:ver)
+      operationId: informesDisponibles
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, exportar]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/InformeDisponible" } }
+                  exportar: { type: boolean, description: "Si puede descargar en CSV (informes:exportar)" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /informes/{clave}:
+    parameters:
+      - { $ref: "#/components/parameters/ClaveInforme" }
+      - { $ref: "#/components/parameters/DesdeInforme" }
+      - { $ref: "#/components/parameters/HastaInforme" }
+      - { name: sucursal, in: query, schema: { type: integer, format: int64 }, description: "Sin ella, todas las visibles" }
+      - { name: agrupar, in: query, schema: { type: string }, description: "Según el informe (InformeDisponible.agrupar)" }
+      - { name: vista, in: query, schema: { type: string, enum: [comercial, fiscal] }, description: "Solo ventas" }
+      - { name: pagina, in: query, schema: { type: integer, minimum: 1 }, description: "Solo movimientos" }
+    get:
+      tags: [informes]
+      summary: Un informe (informes:ver y el módulo de sus datos)
+      description: |
+        Rango de máximo 366 días (por defecto, el mes en curso). Cartera: a la fecha de corte `hasta`. Los documentos
+        de prueba nunca entran. Sin el módulo de los datos (por ejemplo, cartera:ver para la cartera): 403.
+      operationId: verInforme
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Informe" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /informes/{clave}/csv:
+    parameters:
+      - { $ref: "#/components/parameters/ClaveInforme" }
+      - { $ref: "#/components/parameters/DesdeInforme" }
+      - { $ref: "#/components/parameters/HastaInforme" }
+      - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+      - { name: agrupar, in: query, schema: { type: string } }
+      - { name: vista, in: query, schema: { type: string, enum: [comercial, fiscal] } }
+    get:
+      tags: [informes]
+      summary: Descargar un informe en CSV (informes:exportar)
+      description: |
+        UTF-8 con BOM y punto y coma (Excel en español lo abre directo); montos en pesos enteros y fechas AAAA-MM-DD;
+        las celdas de texto que empiezan por = + - @ llevan un apóstrofo delante. Hasta 100 000 filas, 20 descargas por
+        minuto. Queda en la auditoría (sin los datos).
+      operationId: exportarInforme
+      responses:
+        "200":
+          description: El archivo
+          content:
+            text/csv: { schema: { type: string } }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 
   /ferreteria/facturas/{id}/pdf:
     parameters:
@@ -3574,6 +3975,21 @@ paths:
 
 components:
   parameters:
+    ClaveInforme:
+      name: clave
+      in: path
+      required: true
+      schema: { type: string, enum: [ventas, recaudo, caja, egresos, movimientos, cartera, iva, rechazados] }
+    DesdeInforme:
+      name: desde
+      in: query
+      schema: { type: string, format: date }
+      description: Por defecto, el primer día del mes
+    HastaInforme:
+      name: hasta
+      in: query
+      schema: { type: string, format: date }
+      description: Por defecto, hoy (en cartera, la fecha de corte)
     Id:
       name: id
       in: path
@@ -3997,6 +4413,11 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/ReferenciaId"
+        vendedor:
+          description: A quién se le atribuye la venta (se copia al confirmar; se puede cambiar).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReferenciaId"
         cliente:
           description: "Ley 1581: sin el permiso clientes:ver, nit y email vienen en null y telefono vacío."
           type: object
@@ -4292,7 +4713,7 @@ components:
 
     CondicionesCliente:
       type: object
-      required: [sucursal_id, sucursal, proveedor, forma_pago, plazo_dias, cupo, plazo_credito_defecto, bloqueado, bloqueado_en, motivo_bloqueo, bloqueado_por]
+      required: [sucursal_id, sucursal, proveedor, forma_pago, plazo_dias, cupo, plazo_credito_defecto, bloqueado, bloqueado_en, motivo_bloqueo, bloqueado_por, vendedor_id, vendedor]
       properties:
         sucursal_id: { type: integer, format: int64 }
         sucursal: { type: string }
@@ -4305,6 +4726,8 @@ components:
         bloqueado_en: { type: [string, "null"], format: date-time }
         motivo_bloqueo: { type: [string, "null"] }
         bloqueado_por: { type: [string, "null"] }
+        vendedor_id: { type: [integer, "null"], format: int64, description: "El vendedor asignado en la sucursal" }
+        vendedor: { type: [string, "null"] }
 
     EstadoProveedor:
       type: string
@@ -5173,7 +5596,7 @@ components:
 
     ConfigFacturacionSucursal:
       type: object
-      required: [sucursal_id, sucursal, activa, conexion_id, conexion, ambiente, rango_factura, rango_nota_credito, rango_nota_debito]
+      required: [sucursal_id, sucursal, activa, conexion_id, conexion, ambiente, rango_factura, rango_nota_credito, rango_nota_debito, rango_documento_soporte, rango_nota_ajuste]
       properties:
         sucursal_id: { type: integer, format: int64 }
         sucursal: { type: string }
@@ -5184,10 +5607,12 @@ components:
         rango_factura: { $ref: "#/components/schemas/RangoElegido" }
         rango_nota_credito: { $ref: "#/components/schemas/RangoElegido" }
         rango_nota_debito: { $ref: "#/components/schemas/RangoElegido" }
+        rango_documento_soporte: { $ref: "#/components/schemas/RangoElegido" }
+        rango_nota_ajuste: { $ref: "#/components/schemas/RangoElegido" }
 
     TipoDocumentoElectronico:
       type: string
-      enum: [factura, nota_credito, nota_debito]
+      enum: [factura, nota_credito, nota_debito, documento_soporte, nota_ajuste]
 
     EstadoDocumentoElectronico:
       type: string
@@ -5230,7 +5655,7 @@ components:
 
     DocumentoElectronico:
       type: object
-      required: [id, sucursal_id, sucursal, ambiente, tipo, estado, origen, factura_id, factura_numero, concepto, venta_mostrador_id, cliente, forma_pago, vence_en, observacion, lineas, subtotal, descuento, iva, total, total_factus, numero, cufe, qr, url_publica, validado_en, errores_dian, ultimo_error, intentos, con_pdf, con_xml, subpedidos, notas, devoluciones_sin_nota, creado_en, creado_por]
+      required: [id, sucursal_id, sucursal, ambiente, tipo, estado, origen, factura_id, factura_numero, concepto, venta_mostrador_id, cliente, tercero_id, compra_id, retenciones, total_retenciones, forma_pago, vence_en, observacion, lineas, subtotal, descuento, iva, total, total_factus, numero, cufe, qr, url_publica, validado_en, errores_dian, ultimo_error, intentos, con_pdf, con_xml, subpedidos, notas, devoluciones_sin_nota, creado_en, creado_por]
       properties:
         id: { type: integer, format: int64 }
         sucursal_id: { type: integer, format: int64 }
@@ -5238,12 +5663,18 @@ components:
         ambiente: { type: string, enum: [sandbox, produccion], description: "sandbox = de prueba" }
         tipo: { $ref: "#/components/schemas/TipoDocumentoElectronico" }
         estado: { $ref: "#/components/schemas/EstadoDocumentoElectronico" }
-        origen: { type: [string, "null"], enum: [pedido, mostrador, directa, null] }
+        origen: { type: [string, "null"], enum: [pedido, mostrador, directa, compra, null] }
         factura_id: { type: [integer, "null"], format: int64 }
         factura_numero: { type: [string, "null"] }
         concepto: { type: [integer, "null"] }
         venta_mostrador_id: { type: [integer, "null"], format: int64 }
-        cliente: { $ref: "#/components/schemas/ClienteFactura" }
+        cliente:
+          $ref: "#/components/schemas/ClienteFactura"
+          description: "La contraparte: el cliente o, en un documento soporte o nota de ajuste, el vendedor"
+        tercero_id: { type: [integer, "null"], format: int64, description: "Documento soporte y nota de ajuste" }
+        compra_id: { type: [integer, "null"], format: int64 }
+        retenciones: { type: array, items: { $ref: "#/components/schemas/Retencion" } }
+        total_retenciones: { type: integer, format: int64 }
         forma_pago: { $ref: "#/components/schemas/FormaPago" }
         vence_en: { type: [string, "null"], format: date }
         observacion: { type: [string, "null"] }
@@ -5671,6 +6102,255 @@ components:
         prefijo_venta: { type: [string, "null"], maxLength: 6, description: "Solo al editar (al crear es VM). 1 a 6 letras o dígitos; sin él, se conserva" }
         fecha_corte_cartera: { type: [string, "null"], description: "AAAA-MM-DD; vacía la quita; sin ella, se conserva" }
 
+    Retencion:
+      type: object
+      required: [codigo, tarifa]
+      properties:
+        codigo: { type: string, enum: ["05", "06", "07"], description: "05 ReteIVA (sobre el IVA), 06 ReteRenta y 07 ReteICA (sobre la base)" }
+        tarifa: { type: integer, minimum: 1, maximum: 10000, description: "En centésimas de punto: 250 = 2,50 %" }
+
+    Tercero:
+      type: object
+      required: [id, tipo_persona, tipo_documento, numero, dv, razon_social, nombre_comercial, direccion, municipio_codigo, municipio, email, telefono, responsable_iva, activo]
+      properties:
+        id: { type: integer, format: int64 }
+        tipo_persona: { type: string, enum: [juridica, natural] }
+        tipo_documento: { type: string, enum: ["13", "22", "31", "41", "42", "47", "48"] }
+        numero: { type: string }
+        dv: { type: [integer, "null"] }
+        razon_social: { type: string }
+        nombre_comercial: { type: [string, "null"] }
+        direccion: { type: string }
+        municipio_codigo: { type: [string, "null"] }
+        municipio: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+        telefono: { type: [string, "null"] }
+        responsable_iva: { type: boolean }
+        activo: { type: boolean }
+        creado_en: { type: string, format: date-time }
+
+    DatosTercero:
+      type: object
+      required: [tipo_persona, tipo_documento, numero, razon_social, direccion]
+      properties:
+        tipo_persona: { type: string, enum: [juridica, natural] }
+        tipo_documento: { type: string }
+        numero: { type: string, maxLength: 20 }
+        dv: { type: [integer, "null"] }
+        razon_social: { type: string, maxLength: 200 }
+        nombre_comercial: { type: string, maxLength: 200 }
+        direccion: { type: string, maxLength: 200 }
+        municipio_codigo: { type: string, description: "Código DANE; el documento soporte lo pide" }
+        email: { type: string, maxLength: 200 }
+        telefono: { type: string }
+        responsable_iva: { type: boolean }
+        activo: { type: boolean }
+
+    SoporteCompra:
+      type: string
+      enum: [factura_proveedor, documento_soporte]
+
+    NuevaCompra:
+      type: object
+      required: [tercero_id, soporte, lineas, medio]
+      properties:
+        sucursal_id: { type: [integer, "null"], format: int64 }
+        tercero_id: { type: integer, format: int64 }
+        fecha: { type: string, format: date, description: "Por defecto, hoy (hasta 60 días atrás; el documento soporte siempre es de hoy)" }
+        soporte: { $ref: "#/components/schemas/SoporteCompra" }
+        numero_factura_proveedor: { type: string, maxLength: 60, description: "Obligatorio con factura del proveedor" }
+        lineas:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [cantidad, precio]
+            description: Mercancía (producto_id) o gasto (categoria_id y nombre).
+            properties:
+              producto_id: { type: [integer, "null"], format: int64 }
+              categoria_id: { type: [integer, "null"], format: int64 }
+              nombre: { type: string, maxLength: 200 }
+              deducible: { type: [boolean, "null"], description: "Gasto; por defecto, sí" }
+              cantidad: { type: integer, minimum: 1 }
+              precio: { type: integer, format: int64, description: "Unitario, sin IVA (el costo)" }
+              iva_pct: { type: [integer, "null"], enum: [0, 5, 19, null] }
+        retenciones: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/Retencion" } }
+        medio: { type: string, enum: [efectivo, transferencia] }
+        cuenta_bancaria_id: { type: [integer, "null"], format: int64 }
+        observacion: { type: string, maxLength: 500 }
+
+    CompraPrevia:
+      type: object
+      required: [tercero, faltan, ambiente, lineas, subtotal, iva, total, retenciones, pagado]
+      properties:
+        tercero: { type: string }
+        faltan: { type: array, items: { type: string }, description: "Lo que le falta al vendedor para el documento soporte" }
+        ambiente: { type: [string, "null"], enum: [sandbox, produccion, null] }
+        lineas: { $ref: "#/components/schemas/VistaPreviaFactura/properties/lineas" }
+        subtotal: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+        retenciones: { type: integer, format: int64 }
+        pagado: { type: integer, format: int64, description: "Lo que sale de la caja: total menos retenciones" }
+
+    LineaDeCompra:
+      type: object
+      required: [id, producto_id, categoria_id, categoria, deducible, codigo, nombre, unidad, cantidad, precio, iva_pct, base, iva, retenciones, total]
+      properties:
+        id: { type: integer, format: int64 }
+        producto_id: { type: [integer, "null"], format: int64 }
+        categoria_id: { type: [integer, "null"], format: int64 }
+        categoria: { type: [string, "null"] }
+        deducible: { type: boolean }
+        codigo: { type: string }
+        nombre: { type: string }
+        unidad: { type: string }
+        cantidad: { type: integer }
+        precio: { type: integer, format: int64 }
+        iva_pct: { type: integer }
+        base: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        retenciones: { type: integer, format: int64 }
+        total: { type: integer, format: int64 }
+
+    Compra:
+      type: object
+      required: [id, sucursal_id, sucursal, tercero_id, tercero, tercero_documento, fecha, soporte, numero_factura_proveedor, con_adjunto, documento_id, documento_numero, documento_estado, documento_ambiente, forma_pago, medio, cuenta, egreso_id, retenciones, lineas, subtotal, iva, total_retenciones, total, pagado, observacion, anulada, motivo_anulacion, creado_en, creado_por]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        tercero_id: { type: integer, format: int64 }
+        tercero: { type: string }
+        tercero_documento: { type: string }
+        fecha: { type: string, format: date }
+        soporte: { $ref: "#/components/schemas/SoporteCompra" }
+        numero_factura_proveedor: { type: [string, "null"] }
+        con_adjunto: { type: boolean }
+        documento_id: { type: [integer, "null"], format: int64 }
+        documento_numero: { type: [string, "null"] }
+        documento_estado: { type: [string, "null"], enum: [enviando, validada, rechazada, descartada, null] }
+        documento_ambiente: { type: [string, "null"], enum: [sandbox, produccion, null] }
+        forma_pago: { type: string, enum: [contado] }
+        medio: { type: string, enum: [efectivo, transferencia] }
+        cuenta: { type: [string, "null"] }
+        egreso_id: { type: [integer, "null"], format: int64 }
+        retenciones: { type: array, items: { $ref: "#/components/schemas/Retencion" } }
+        lineas: { type: array, items: { $ref: "#/components/schemas/LineaDeCompra" } }
+        subtotal: { type: integer, format: int64 }
+        iva: { type: integer, format: int64 }
+        total_retenciones: { type: integer, format: int64 }
+        total: { type: integer, format: int64, description: "Con IVA, antes de retenciones" }
+        pagado: { type: integer, format: int64 }
+        observacion: { type: [string, "null"] }
+        anulada: { type: boolean }
+        motivo_anulacion: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        creado_por: { type: string }
+
+    FilaCompra:
+      type: object
+      required: [id, sucursal_id, sucursal, fecha, tercero, soporte, numero_factura_proveedor, documento_numero, documento_estado, documento_ambiente, medio, total, total_retenciones, anulada]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        fecha: { type: string, format: date }
+        tercero: { type: string }
+        soporte: { $ref: "#/components/schemas/SoporteCompra" }
+        numero_factura_proveedor: { type: [string, "null"] }
+        documento_numero: { type: [string, "null"] }
+        documento_estado: { type: [string, "null"] }
+        documento_ambiente: { type: [string, "null"] }
+        medio: { type: string }
+        total: { type: integer, format: int64 }
+        total_retenciones: { type: integer, format: int64 }
+        anulada: { type: boolean }
+
+    NuevaNotaAjuste:
+      type: object
+      required: [concepto, motivo]
+      properties:
+        concepto: { type: integer, enum: [1, 2, 3, 4, 5] }
+        lineas: { type: array, items: { $ref: "#/components/schemas/NuevaNota/properties/lineas/items" } }
+        motivo: { type: string, maxLength: 500 }
+        reintegro:
+          type: [object, "null"]
+          description: Cómo devolvió el dinero el vendedor; sin él, no devolvió nada.
+          required: [medio]
+          properties:
+            medio: { type: string, enum: [efectivo, transferencia] }
+            cuenta_bancaria_id: { type: [integer, "null"], format: int64 }
+
+    Vendedor:
+      type: object
+      required: [id, nombre, telefono, usuario_id, usuario, activo, clientes]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        telefono: { type: [string, "null"] }
+        usuario_id: { type: [integer, "null"], format: int64, description: "Si también usa el panel" }
+        usuario: { type: [string, "null"] }
+        activo: { type: boolean }
+        clientes: { type: integer, description: "Clientes asignados" }
+
+    DatosVendedor:
+      type: object
+      required: [nombre]
+      properties:
+        nombre: { type: string, maxLength: 120 }
+        telefono: { type: string }
+        usuario_id: { type: [integer, "null"], format: int64 }
+        activo: { type: boolean }
+
+    InformeDisponible:
+      type: object
+      required: [clave, titulo, agrupar, vistas]
+      properties:
+        clave: { type: string, enum: [ventas, recaudo, caja, egresos, movimientos, cartera, iva, rechazados] }
+        titulo: { type: string }
+        agrupar: { type: array, items: { type: string }, description: "La primera es la de por defecto" }
+        vistas: { type: array, items: { type: string, enum: [comercial, fiscal] } }
+
+    ColumnaInforme:
+      type: object
+      required: [clave, titulo, tipo]
+      properties:
+        clave: { type: string }
+        titulo: { type: string }
+        tipo: { type: string, enum: [texto, pesos, numero, fecha, hora] }
+
+    TablaInforme:
+      type: object
+      required: [titulo, columnas, filas, totales, total_filas, pagina]
+      properties:
+        titulo: { type: string }
+        columnas: { type: array, items: { $ref: "#/components/schemas/ColumnaInforme" } }
+        filas:
+          type: array
+          items:
+            type: object
+            additionalProperties: { type: [string, integer] }
+        totales:
+          type: [object, "null"]
+          additionalProperties: { type: [string, integer] }
+        total_filas: { type: integer, description: "Paginada (movimientos)" }
+        pagina: { type: integer }
+
+    Informe:
+      type: object
+      required: [clave, titulo, desde, hasta, sucursal_id, agrupar, vista, notas, tablas]
+      properties:
+        clave: { type: string }
+        titulo: { type: string }
+        desde: { type: string, format: date }
+        hasta: { type: string, format: date }
+        sucursal_id: { type: [integer, "null"], format: int64 }
+        agrupar: { type: string }
+        vista: { type: string }
+        notas: { type: array, items: { type: string } }
+        tablas: { type: array, items: { $ref: "#/components/schemas/TablaInforme" } }
+
     Modulo:
       type: object
       required: [clave, nombre, grupo, ver, gestionar]
@@ -5680,7 +6360,7 @@ components:
         grupo:
           type: string
           enum: [ventas, inventario, finanzas]
-          description: Por lo que hace. Los módulos de fases siguientes entran en uno de estos.
+          description: Por lo que hace. Compras e Informes van en finanzas.
         ver: { type: string, example: "stock:ver" }
         gestionar: { type: string, example: "stock:ajustar" }
 

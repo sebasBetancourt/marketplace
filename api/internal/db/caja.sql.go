@@ -224,12 +224,13 @@ const crearMovimientoCaja = `-- name: CrearMovimientoCaja :exec
 
 INSERT INTO movimientos_caja (
     proveedor_id, sucursal_id, medio, turno_id, cuenta_bancaria_id, valor, origen, fecha,
-    venta_id, devolucion_id, recibo_id, subpedido_id, ingreso_id, egreso_id, traslado_id, documento_id, saldo_favor_id, creado_por
+    venta_id, devolucion_id, recibo_id, subpedido_id, ingreso_id, egreso_id, traslado_id, documento_id, saldo_favor_id,
+    compra_id, creado_por
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $12,
     $13, $14, $15, $16,
-    $17, $18
+    $17, $18, $19
 )
 `
 
@@ -251,6 +252,7 @@ type CrearMovimientoCajaParams struct {
 	TrasladoID       pgtype.Int8
 	DocumentoID      pgtype.Int8
 	SaldoFavorID     pgtype.Int8
+	CompraID         pgtype.Int8
 	CreadoPor        int64
 }
 
@@ -276,6 +278,7 @@ func (q *Queries) CrearMovimientoCaja(ctx context.Context, arg CrearMovimientoCa
 		arg.TrasladoID,
 		arg.DocumentoID,
 		arg.SaldoFavorID,
+		arg.CompraID,
 		arg.CreadoPor,
 	)
 	return err
@@ -379,7 +382,7 @@ func (q *Queries) EfectivoDelTurno(ctx context.Context, id int64) (int64, error)
 }
 
 const egresoParaAnular = `-- name: EgresoParaAnular :one
-SELECT id, proveedor_id, sucursal_id, valor, medio, cuenta_bancaria_id, concepto, anulado_en
+SELECT id, proveedor_id, sucursal_id, valor, medio, cuenta_bancaria_id, concepto, anulado_en, compra_id
 FROM egresos WHERE id = $1
 FOR UPDATE
 `
@@ -393,6 +396,7 @@ type EgresoParaAnularRow struct {
 	CuentaBancariaID pgtype.Int8
 	Concepto         string
 	AnuladoEn        pgtype.Timestamptz
+	CompraID         pgtype.Int8
 }
 
 func (q *Queries) EgresoParaAnular(ctx context.Context, id int64) (EgresoParaAnularRow, error) {
@@ -407,6 +411,7 @@ func (q *Queries) EgresoParaAnular(ctx context.Context, id int64) (EgresoParaAnu
 		&i.CuentaBancariaID,
 		&i.Concepto,
 		&i.AnuladoEn,
+		&i.CompraID,
 	)
 	return i, err
 }

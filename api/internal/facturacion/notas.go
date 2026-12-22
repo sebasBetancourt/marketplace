@@ -243,12 +243,12 @@ func crearCuenta(ctx context.Context, q *db.Queries, d db.DocumentoParaEnviarRow
 	if doc.Total <= 0 {
 		return nil
 	}
-	plazo, err := q.PlazoCliente(ctx, db.PlazoClienteParams{SucursalID: d.SucursalID, ClienteID: d.ClienteID})
+	plazo, err := q.PlazoCliente(ctx, db.PlazoClienteParams{SucursalID: d.SucursalID, ClienteID: d.ClienteID.Int64})
 	if err != nil {
 		return err
 	}
 	_, err = q.CrearCuentaDocumento(ctx, db.CrearCuentaDocumentoParams{
-		ProveedorID: d.ProveedorID, SucursalID: d.SucursalID, ClienteID: d.ClienteID, Origen: origen,
+		ProveedorID: d.ProveedorID, SucursalID: d.SucursalID, ClienteID: d.ClienteID.Int64, Origen: origen,
 		DocumentoID: pgtype.Int8{Int64: d.ID, Valid: true}, Numero: texto(numero),
 		Fecha: pgtype.Date{Time: fecha.Hoy(), Valid: true}, PlazoDias: pgtype.Int4{Int32: plazo, Valid: true},
 		Subtotal: doc.Subtotal, Descuento: doc.Descuento, Iva: doc.Iva, Total: doc.Total,
@@ -329,7 +329,7 @@ func (s *Service) efectosNotaCredito(ctx context.Context, q *db.Queries, d db.Do
 	}
 	if restante > 0 {
 		return q.CrearSaldoFavorNota(ctx, db.CrearSaldoFavorNotaParams{
-			ProveedorID: d.ProveedorID, SucursalID: d.SucursalID, ClienteID: d.ClienteID, Monto: restante,
+			ProveedorID: d.ProveedorID, SucursalID: d.SucursalID, ClienteID: d.ClienteID.Int64, Monto: restante,
 			DocumentoID: pgtype.Int8{Int64: d.ID, Valid: true}, Nota: texto("Nota crédito " + numero), CreadoPor: usuario,
 		})
 	}

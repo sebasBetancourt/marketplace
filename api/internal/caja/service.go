@@ -785,6 +785,9 @@ func (s *Service) AnularEgreso(ctx context.Context, actor auth.Sesion, id int64,
 		if e.AnuladoEn.Valid {
 			return ErrYaAnulado
 		}
+		if e.CompraID.Valid {
+			return validacion.Nuevo("egreso", "Este egreso es el pago de una compra: anula la compra")
+		}
 		if _, err := Registrar(ctx, q, Movimiento{
 			ProveedorID: prov, SucursalID: e.SucursalID, Medio: e.Medio, CuentaBancariaID: ptrInt(e.CuentaBancariaID),
 			Valor: e.Valor, Origen: OrigenAnulacionEgreso, Fecha: fecha.Hoy(), UsuarioID: actor.UsuarioID, EgresoID: &id,

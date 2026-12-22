@@ -117,5 +117,5 @@ export function BuscadorMunicipio({ valor, onCambiar, error }: Props) {
 }
 
 function etiqueta(m: Municipio) {
-  return `${m.nombre}, ${m.departamento}`
+  return m.departamento ? `${m.nombre}, ${m.departamento}` : m.nombre
 }

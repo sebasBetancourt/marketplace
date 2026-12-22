@@ -745,17 +745,19 @@ type ClientePanel struct {
 }
 
 type SubpedidoPanel struct {
-	ID               int64             `json:"id"`
-	PedidoID         int64             `json:"pedido_id"`
-	Estado           db.EstadoPedido   `json:"estado"`
-	MotivoEstado     *string           `json:"motivo_estado"`
-	CreadoEn         time.Time         `json:"creado_en"`
-	ActualizadoEn    time.Time         `json:"actualizado_en"`
-	DireccionEntrega string            `json:"direccion_entrega"`
-	Notas            *string           `json:"notas"`
-	Proveedor        Referencia        `json:"proveedor"`
-	Sucursal         Referencia        `json:"sucursal"`
-	Operador         *Referencia       `json:"operador"`
+	ID               int64           `json:"id"`
+	PedidoID         int64           `json:"pedido_id"`
+	Estado           db.EstadoPedido `json:"estado"`
+	MotivoEstado     *string         `json:"motivo_estado"`
+	CreadoEn         time.Time       `json:"creado_en"`
+	ActualizadoEn    time.Time       `json:"actualizado_en"`
+	DireccionEntrega string          `json:"direccion_entrega"`
+	Notas            *string         `json:"notas"`
+	Proveedor        Referencia      `json:"proveedor"`
+	Sucursal         Referencia      `json:"sucursal"`
+	Operador         *Referencia     `json:"operador"`
+	// A quién se le atribuye la venta (informe por vendedor); se copia al confirmar.
+	Vendedor         *Referencia       `json:"vendedor"`
 	Cliente          ClientePanel      `json:"cliente"`
 	Items            []ItemPanel       `json:"items"`
 	Eventos          []Evento          `json:"eventos"`
@@ -850,6 +852,9 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	if !actor.Puede(auth.PermClientesVer) {
 		res.Cliente.NIT, res.Cliente.Email, res.Cliente.Telefono = nil, nil, ""
 	}
+	if p.VendedorID.Valid {
+		res.Vendedor = &Referencia{ID: p.VendedorID.Int64, Nombre: p.VendedorNombre.String}
+	}
 	if p.OperadorID.Valid {
 		res.Operador = &Referencia{ID: p.OperadorID.Int64, Nombre: p.OperadorNombre.String}
 	}
@@ -936,6 +941,19 @@ func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64
 			// Contado o crédito; a crédito nace la cuenta por cobrar (sin vencimiento hasta entregar).
 			if err := registrarVenta(ctx, q, actor, sp, venta, cartera.Hoy(), nil, m, s.audit); err != nil {
 				return err
+			}
+			// El vendedor queda copiado: el asignado al cliente o el de quien confirma.
+			vendedor, err := q.VendedorParaVenta(ctx, db.VendedorParaVentaParams{
+				ClienteID: pgtype.Int8{Int64: sp.ClienteID, Valid: true}, SucursalID: sp.SucursalID,
+				UsuarioID: pgtype.Int8{Int64: actor.UsuarioID, Valid: true}, ProveedorID: sp.ProveedorID,
+			})
+			if err != nil {
+				return err
+			}
+			if vendedor > 0 {
+				if err := q.FijarVendedorSubpedido(ctx, db.FijarVendedorSubpedidoParams{ID: sp.ID, VendedorID: pgtype.Int8{Int64: vendedor, Valid: true}}); err != nil {
+					return err
+				}
 			}
 		}
 		if nuevo == db.EstadoPedidoRechazado {

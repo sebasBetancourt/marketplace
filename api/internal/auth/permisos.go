@@ -49,6 +49,11 @@ const (
 
 	PermFacturacionVer       Permiso = "facturacion:ver"       // facturas y notas, PDF y XML
 	PermFacturacionGestionar Permiso = "facturacion:gestionar" // emitir, reintentar y notas crédito y débito
+
+	PermComprasVer       Permiso = "compras:ver"       // compras, terceros y documentos soporte
+	PermComprasGestionar Permiso = "compras:gestionar" // registrar y anular compras, terceros, notas de ajuste
+	PermInformesVer      Permiso = "informes:ver"      // ver los informes (cada uno pide además el módulo de sus datos)
+	PermInformesExportar Permiso = "informes:exportar" // descargarlos en CSV
 )
 
 var permisosPorRol = map[db.RolUsuario][]Permiso{
@@ -64,7 +69,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 		PermClientesVer, PermClientesAdministrar, PermUsuariosAdministrar,
 		PermDistribuidoraConfigurar, PermSucursalesAdministrar, PermCarteraVer, PermCarteraGestionar,
 		PermDespachosVer, PermDespachosGestionar, PermMostradorVer, PermMostradorVender, PermCajaVer, PermCajaGestionar,
-		PermFacturacionVer, PermFacturacionGestionar,
+		PermFacturacionVer, PermFacturacionGestionar, PermComprasVer, PermComprasGestionar, PermInformesVer, PermInformesExportar,
 	},
 	db.RolUsuarioOperadorPedidos: {
 		PermPedidosVer, PermPedidosGestionar, PermStockVer, PermBonosVer, PermDespachosVer, PermDespachosGestionar,
@@ -76,7 +81,7 @@ var permisosPorRol = map[db.RolUsuario][]Permiso{
 
 // Módulo de permisos que el dueño puede asignar a su equipo con un perfil.
 // "Gestionar" incluye "ver". Debe coincidir con el CHECK de perfiles_permiso
-// (migraciones 00009, 00012, 00013, 00014 y 00015); cada fase que agregue módulos amplía ambos.
+// (migraciones 00009, 00012, 00013, 00014, 00015 y 00016); cada fase que agregue módulos amplía ambos.
 type Modulo struct {
 	Clave     string  `json:"clave"`
 	Nombre    string  `json:"nombre"`
@@ -90,7 +95,7 @@ type Modulo struct {
 // en uno de estos:
 //   - ventas: pedidos, despachos, clientes, bonos y mostrador.
 //   - inventario: catálogo y stock.
-//   - finanzas: cartera, caja y facturación (después, compras e informes).
+//   - finanzas: cartera, caja, facturación, compras e informes.
 //
 // La administración (usuarios, perfiles, sucursales y la distribuidora) no va
 // en perfiles: es solo del dueño.
@@ -111,6 +116,8 @@ var Modulos = []Modulo{
 	{"cartera", "Cartera", GrupoFinanzas, PermCarteraVer, PermCarteraGestionar},
 	{"caja", "Caja", GrupoFinanzas, PermCajaVer, PermCajaGestionar},
 	{"facturacion", "Facturación", GrupoFinanzas, PermFacturacionVer, PermFacturacionGestionar},
+	{"compras", "Compras", GrupoFinanzas, PermComprasVer, PermComprasGestionar},
+	{"informes", "Informes", GrupoFinanzas, PermInformesVer, PermInformesExportar},
 }
 
 // Asignable dice si un permiso puede ir en un perfil. Usuarios, configuración

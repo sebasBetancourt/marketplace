@@ -56,6 +56,13 @@ type Service struct {
 	urls     map[string]string // ambiente → URL base de Factus
 	archivos *archivos.Privado
 	log      *slog.Logger
+	tel      func(string) (string, error) // normaliza el teléfono de un tercero a E.164
+}
+
+// ConTelefono fija cómo se normalizan los teléfonos de los terceros.
+func (s *Service) ConTelefono(normalizar func(string) (string, error)) *Service {
+	s.tel = normalizar
+	return s
 }
 
 func NuevoService(pool *pgxpool.Pool, audit *auditoria.Registrador, cif cifrado.Cifrador, fac factus.Facturador,
@@ -383,6 +390,9 @@ type ConfigSucursal struct {
 	RangoFactura     *RangoElegido `json:"rango_factura"`
 	RangoNotaCredito *RangoElegido `json:"rango_nota_credito"`
 	RangoNotaDebito  *RangoElegido `json:"rango_nota_debito"`
+	// Compras (fase 8).
+	RangoDocumentoSoporte *RangoElegido `json:"rango_documento_soporte"`
+	RangoNotaAjuste       *RangoElegido `json:"rango_nota_ajuste"`
 }
 
 type RangoElegido struct {
@@ -410,9 +420,11 @@ func (s *Service) ConfigSucursales(ctx context.Context, actor auth.Sesion) ([]Co
 	for _, f := range filas {
 		c := ConfigSucursal{
 			SucursalID: f.ID, Sucursal: f.Nombre, Activa: f.Activa, Conexion: ptrTexto(f.Conexion), Ambiente: ptrTexto(f.Ambiente),
-			RangoFactura:     rangoDe(f.RangoFacturaID, f.RangoFacturaPrefijo),
-			RangoNotaCredito: rangoDe(f.RangoNotaCreditoID, f.RangoNotaCreditoPrefijo),
-			RangoNotaDebito:  rangoDe(f.RangoNotaDebitoID, f.RangoNotaDebitoPrefijo),
+			RangoFactura:          rangoDe(f.RangoFacturaID, f.RangoFacturaPrefijo),
+			RangoNotaCredito:      rangoDe(f.RangoNotaCreditoID, f.RangoNotaCreditoPrefijo),
+			RangoNotaDebito:       rangoDe(f.RangoNotaDebitoID, f.RangoNotaDebitoPrefijo),
+			RangoDocumentoSoporte: rangoDe(f.RangoDocumentoSoporteID, f.RangoDocumentoSoportePrefijo),
+			RangoNotaAjuste:       rangoDe(f.RangoNotaAjusteID, f.RangoNotaAjustePrefijo),
 		}
 		if f.ConexionFactusID.Valid {
 			c.ConexionID = &f.ConexionFactusID.Int64
@@ -423,10 +435,12 @@ func (s *Service) ConfigSucursales(ctx context.Context, actor auth.Sesion) ([]Co
 }
 
 type DatosConfigSucursal struct {
-	ConexionID       *int64        `json:"conexion_id"` // null = sin facturación
-	RangoFactura     *RangoElegido `json:"rango_factura"`
-	RangoNotaCredito *RangoElegido `json:"rango_nota_credito"`
-	RangoNotaDebito  *RangoElegido `json:"rango_nota_debito"`
+	ConexionID            *int64        `json:"conexion_id"` // null = sin facturación
+	RangoFactura          *RangoElegido `json:"rango_factura"`
+	RangoNotaCredito      *RangoElegido `json:"rango_nota_credito"`
+	RangoNotaDebito       *RangoElegido `json:"rango_nota_debito"`
+	RangoDocumentoSoporte *RangoElegido `json:"rango_documento_soporte"`
+	RangoNotaAjuste       *RangoElegido `json:"rango_nota_ajuste"`
 	// Pasar a producción pide confirmarlo (D13).
 	ConfirmoProduccion bool `json:"confirmo_produccion"`
 }
@@ -466,6 +480,8 @@ func (s *Service) ConfigurarSucursal(ctx context.Context, actor auth.Sesion, suc
 		params.RangoFacturaID, params.RangoFacturaPrefijo = rangoParams(in.RangoFactura)
 		params.RangoNotaCreditoID, params.RangoNotaCreditoPrefijo = rangoParams(in.RangoNotaCredito)
 		params.RangoNotaDebitoID, params.RangoNotaDebitoPrefijo = rangoParams(in.RangoNotaDebito)
+		params.RangoDocumentoSoporteID, params.RangoDocumentoSoportePrefijo = rangoParams(in.RangoDocumentoSoporte)
+		params.RangoNotaAjusteID, params.RangoNotaAjustePrefijo = rangoParams(in.RangoNotaAjuste)
 	}
 	return database.EnTx(ctx, s.pool, func(q *db.Queries) error {
 		n, err := q.ConfigurarFacturacionSucursal(ctx, params)

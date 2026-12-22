@@ -348,7 +348,7 @@ func aplicarUno(ctx context.Context, q *db.Queries, actor auth.Sesion, in Entrad
 		}
 		delta, motivo = in.Cantidad, db.MotivoMovimientoStockIngreso
 		if in.Costo != nil {
-			prom = pgtype.Int8{Int64: promedioPonderado(p.Stock, ptrInt8(p.CostoPromedio), in.Cantidad, *in.Costo), Valid: true}
+			prom = pgtype.Int8{Int64: PromedioPonderado(p.Stock, ptrInt8(p.CostoPromedio), in.Cantidad, *in.Costo), Valid: true}
 			costo = pgtype.Int8{Int64: *in.Costo, Valid: true}
 		}
 	case TipoConteo:
@@ -415,7 +415,8 @@ func aplicarUno(ctx context.Context, q *db.Queries, actor auth.Sesion, in Entrad
 	}, nil
 }
 
-func promedioPonderado(stock int32, prom *int64, cant int32, costo int64) int64 {
+// PromedioPonderado: el costo promedio después de una entrada con costo (la usan también las compras).
+func PromedioPonderado(stock int32, prom *int64, cant int32, costo int64) int64 {
 	if stock <= 0 || prom == nil {
 		return costo
 	}

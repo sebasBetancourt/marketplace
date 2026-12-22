@@ -96,6 +96,8 @@ export function FacturacionPage() {
               <option value="factura">Facturas</option>
               <option value="nota_credito">Notas crédito</option>
               <option value="nota_debito">Notas débito</option>
+              <option value="documento_soporte">Documentos soporte</option>
+              <option value="nota_ajuste">Notas de ajuste</option>
             </select>
             <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50 sm:w-60">
               <Search className="size-4 text-zinc-500" aria-hidden="true" />

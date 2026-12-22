@@ -26,6 +26,13 @@ import { DocumentoPage } from '@/features/facturacion/DocumentoPage'
 import { FacturacionPage } from '@/features/facturacion/FacturacionPage'
 import { IntegracionesPage } from '@/features/facturacion/IntegracionesPage'
 import { NuevaFacturaPage } from '@/features/facturacion/NuevaFacturaPage'
+import { CompraPage } from '@/features/compras/CompraPage'
+import { ComprasPage } from '@/features/compras/ComprasPage'
+import { NuevaCompraPage } from '@/features/compras/NuevaCompraPage'
+import { TerceroPage } from '@/features/compras/TerceroPage'
+import { InformePage } from '@/features/informes/InformePage'
+import { InformesPage } from '@/features/informes/InformesPage'
+import { VendedoresPage } from '@/features/vendedores/VendedoresPage'
 import { VentaPage } from '@/features/mostrador/VentaPage'
 import { VentasPage } from '@/features/mostrador/VentasPage'
 import { GuiaPage } from '@/features/despachos/GuiaPage'
@@ -88,6 +95,13 @@ export const router = createBrowserRouter([
           { path: 'facturacion/nueva', element: <NuevaFacturaPage /> },
           { path: 'facturacion/:id', element: <DocumentoPage /> },
           { path: 'integraciones', element: <IntegracionesPage /> },
+          { path: 'compras', element: <ComprasPage /> },
+          { path: 'compras/nueva', element: <NuevaCompraPage /> },
+          { path: 'compras/terceros/:id', element: <TerceroPage /> },
+          { path: 'compras/:id', element: <CompraPage /> },
+          { path: 'informes', element: <InformesPage /> },
+          { path: 'informes/:clave', element: <InformePage /> },
+          { path: 'vendedores', element: <VendedoresPage /> },
           { path: 'caja/movimientos', element: <MovimientosCajaPage /> },
           { path: 'caja/turnos/:id', element: <TurnoPage /> },
           { path: 'caja/egresos', element: <EgresosPage /> },

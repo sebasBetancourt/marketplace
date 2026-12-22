@@ -179,20 +179,27 @@ SET conexion_factus_id = $1,
     rango_factura_id = $2, rango_factura_prefijo = $3,
     rango_nota_credito_id = $4, rango_nota_credito_prefijo = $5,
     rango_nota_debito_id = $6, rango_nota_debito_prefijo = $7,
+    rango_documento_soporte_id = $8,
+    rango_documento_soporte_prefijo = $9,
+    rango_nota_ajuste_id = $10, rango_nota_ajuste_prefijo = $11,
     actualizado_en = now()
-WHERE id = $8 AND proveedor_id = $9
+WHERE id = $12 AND proveedor_id = $13
 `
 
 type ConfigurarFacturacionSucursalParams struct {
-	ConexionID              pgtype.Int8
-	RangoFacturaID          pgtype.Int4
-	RangoFacturaPrefijo     pgtype.Text
-	RangoNotaCreditoID      pgtype.Int4
-	RangoNotaCreditoPrefijo pgtype.Text
-	RangoNotaDebitoID       pgtype.Int4
-	RangoNotaDebitoPrefijo  pgtype.Text
-	ID                      int64
-	ProveedorID             int64
+	ConexionID                   pgtype.Int8
+	RangoFacturaID               pgtype.Int4
+	RangoFacturaPrefijo          pgtype.Text
+	RangoNotaCreditoID           pgtype.Int4
+	RangoNotaCreditoPrefijo      pgtype.Text
+	RangoNotaDebitoID            pgtype.Int4
+	RangoNotaDebitoPrefijo       pgtype.Text
+	RangoDocumentoSoporteID      pgtype.Int4
+	RangoDocumentoSoportePrefijo pgtype.Text
+	RangoNotaAjusteID            pgtype.Int4
+	RangoNotaAjustePrefijo       pgtype.Text
+	ID                           int64
+	ProveedorID                  int64
 }
 
 func (q *Queries) ConfigurarFacturacionSucursal(ctx context.Context, arg ConfigurarFacturacionSucursalParams) (int64, error) {
@@ -204,6 +211,10 @@ func (q *Queries) ConfigurarFacturacionSucursal(ctx context.Context, arg Configu
 		arg.RangoNotaCreditoPrefijo,
 		arg.RangoNotaDebitoID,
 		arg.RangoNotaDebitoPrefijo,
+		arg.RangoDocumentoSoporteID,
+		arg.RangoDocumentoSoportePrefijo,
+		arg.RangoNotaAjusteID,
+		arg.RangoNotaAjustePrefijo,
 		arg.ID,
 		arg.ProveedorID,
 	)
@@ -349,11 +360,13 @@ const crearDocumento = `-- name: CrearDocumento :one
 
 INSERT INTO documentos_electronicos (
     proveedor_id, sucursal_id, conexion_id, ambiente, tipo, referencia, origen, factura_id, concepto, venta_mostrador_id,
-    cliente_id, cliente, forma_pago, vence_en, pagos, observacion, subtotal, descuento, iva, total, creado_por, proximo_intento_en
+    cliente_id, tercero_id, compra_id, cliente, forma_pago, vence_en, pagos, observacion, subtotal, descuento, iva, total,
+    retenciones, total_retenciones, creado_por, proximo_intento_en
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, $19, $20, $21, now() + interval '2 minutes'
+    $9, $10, $11, $12, $13,
+    $14, $15, $16, $17, $18, $19, $20, $21, $22,
+    $23, $24, $25, now() + interval '2 minutes'
 )
 RETURNING id
 `
@@ -369,7 +382,9 @@ type CrearDocumentoParams struct {
 	FacturaID        pgtype.Int8
 	Concepto         pgtype.Int2
 	VentaMostradorID pgtype.Int8
-	ClienteID        int64
+	ClienteID        pgtype.Int8
+	TerceroID        pgtype.Int8
+	CompraID         pgtype.Int8
 	Cliente          []byte
 	FormaPago        string
 	VenceEn          pgtype.Date
@@ -379,6 +394,8 @@ type CrearDocumentoParams struct {
 	Descuento        int64
 	Iva              int64
 	Total            int64
+	Retenciones      []byte
+	TotalRetenciones int64
 	CreadoPor        int64
 }
 
@@ -398,6 +415,8 @@ func (q *Queries) CrearDocumento(ctx context.Context, arg CrearDocumentoParams) 
 		arg.Concepto,
 		arg.VentaMostradorID,
 		arg.ClienteID,
+		arg.TerceroID,
+		arg.CompraID,
 		arg.Cliente,
 		arg.FormaPago,
 		arg.VenceEn,
@@ -407,6 +426,8 @@ func (q *Queries) CrearDocumento(ctx context.Context, arg CrearDocumentoParams) 
 		arg.Descuento,
 		arg.Iva,
 		arg.Total,
+		arg.Retenciones,
+		arg.TotalRetenciones,
 		arg.CreadoPor,
 	)
 	var id int64
@@ -596,11 +617,12 @@ func (q *Queries) DevolucionesSinNota(ctx context.Context, facturaID pgtype.Int8
 
 const documentoParaEnviar = `-- name: DocumentoParaEnviar :one
 SELECT d.id, d.proveedor_id, d.sucursal_id, d.conexion_id, d.ambiente, d.tipo, d.referencia, d.estado, d.origen,
-       d.factura_id, d.concepto, d.venta_mostrador_id, d.cliente_id, d.cliente, d.forma_pago, d.vence_en, d.pagos,
-       d.observacion, d.total, d.intentos, d.creado_por,
+       d.factura_id, d.concepto, d.venta_mostrador_id, d.cliente_id, d.tercero_id, d.compra_id, d.cliente, d.forma_pago,
+       d.vence_en, d.pagos, d.observacion, d.total, d.retenciones, d.intentos, d.creado_por,
        f.numero AS factura_numero,
        coalesce(CASE d.tipo WHEN 'factura' THEN s.rango_factura_id WHEN 'nota_credito' THEN s.rango_nota_credito_id
-                   ELSE s.rango_nota_debito_id END, 0)::integer AS rango_id
+                   WHEN 'nota_debito' THEN s.rango_nota_debito_id WHEN 'documento_soporte' THEN s.rango_documento_soporte_id
+                   ELSE s.rango_nota_ajuste_id END, 0)::integer AS rango_id
 FROM documentos_electronicos d
 JOIN sucursales s ON s.id = d.sucursal_id
 LEFT JOIN documentos_electronicos f ON f.id = d.factura_id
@@ -621,13 +643,16 @@ type DocumentoParaEnviarRow struct {
 	FacturaID        pgtype.Int8
 	Concepto         pgtype.Int2
 	VentaMostradorID pgtype.Int8
-	ClienteID        int64
+	ClienteID        pgtype.Int8
+	TerceroID        pgtype.Int8
+	CompraID         pgtype.Int8
 	Cliente          []byte
 	FormaPago        string
 	VenceEn          pgtype.Date
 	Pagos            []byte
 	Observacion      pgtype.Text
 	Total            int64
+	Retenciones      []byte
 	Intentos         int32
 	CreadoPor        int64
 	FacturaNumero    pgtype.Text
@@ -653,12 +678,15 @@ func (q *Queries) DocumentoParaEnviar(ctx context.Context, id int64) (DocumentoP
 		&i.Concepto,
 		&i.VentaMostradorID,
 		&i.ClienteID,
+		&i.TerceroID,
+		&i.CompraID,
 		&i.Cliente,
 		&i.FormaPago,
 		&i.VenceEn,
 		&i.Pagos,
 		&i.Observacion,
 		&i.Total,
+		&i.Retenciones,
 		&i.Intentos,
 		&i.CreadoPor,
 		&i.FacturaNumero,
@@ -738,21 +766,23 @@ func (q *Queries) EditarConexionFactus(ctx context.Context, arg EditarConexionFa
 
 const emisorDeSucursal = `-- name: EmisorDeSucursal :one
 SELECT s.id, s.proveedor_id, s.conexion_factus_id, s.rango_factura_id, s.rango_nota_credito_id, s.rango_nota_debito_id,
-       c.ambiente, c.activa AS conexion_activa
+       s.rango_documento_soporte_id, s.rango_nota_ajuste_id, c.ambiente, c.activa AS conexion_activa
 FROM sucursales s
 LEFT JOIN conexiones_factus c ON c.id = s.conexion_factus_id
 WHERE s.id = $1
 `
 
 type EmisorDeSucursalRow struct {
-	ID                 int64
-	ProveedorID        int64
-	ConexionFactusID   pgtype.Int8
-	RangoFacturaID     pgtype.Int4
-	RangoNotaCreditoID pgtype.Int4
-	RangoNotaDebitoID  pgtype.Int4
-	Ambiente           pgtype.Text
-	ConexionActiva     pgtype.Bool
+	ID                      int64
+	ProveedorID             int64
+	ConexionFactusID        pgtype.Int8
+	RangoFacturaID          pgtype.Int4
+	RangoNotaCreditoID      pgtype.Int4
+	RangoNotaDebitoID       pgtype.Int4
+	RangoDocumentoSoporteID pgtype.Int4
+	RangoNotaAjusteID       pgtype.Int4
+	Ambiente                pgtype.Text
+	ConexionActiva          pgtype.Bool
 }
 
 // Lo que una sucursal necesita para emitir.
@@ -766,6 +796,8 @@ func (q *Queries) EmisorDeSucursal(ctx context.Context, id int64) (EmisorDeSucur
 		&i.RangoFacturaID,
 		&i.RangoNotaCreditoID,
 		&i.RangoNotaDebitoID,
+		&i.RangoDocumentoSoporteID,
+		&i.RangoNotaAjusteID,
 		&i.Ambiente,
 		&i.ConexionActiva,
 	)
@@ -775,7 +807,8 @@ func (q *Queries) EmisorDeSucursal(ctx context.Context, id int64) (EmisorDeSucur
 const facturacionDeSucursales = `-- name: FacturacionDeSucursales :many
 SELECT s.id, s.nombre, s.activa, s.conexion_factus_id, c.nombre AS conexion, c.ambiente,
        s.rango_factura_id, s.rango_factura_prefijo, s.rango_nota_credito_id, s.rango_nota_credito_prefijo,
-       s.rango_nota_debito_id, s.rango_nota_debito_prefijo
+       s.rango_nota_debito_id, s.rango_nota_debito_prefijo, s.rango_documento_soporte_id, s.rango_documento_soporte_prefijo,
+       s.rango_nota_ajuste_id, s.rango_nota_ajuste_prefijo
 FROM sucursales s
 LEFT JOIN conexiones_factus c ON c.id = s.conexion_factus_id
 WHERE s.proveedor_id = $1
@@ -783,18 +816,22 @@ ORDER BY s.es_principal DESC, s.nombre
 `
 
 type FacturacionDeSucursalesRow struct {
-	ID                      int64
-	Nombre                  string
-	Activa                  bool
-	ConexionFactusID        pgtype.Int8
-	Conexion                pgtype.Text
-	Ambiente                pgtype.Text
-	RangoFacturaID          pgtype.Int4
-	RangoFacturaPrefijo     pgtype.Text
-	RangoNotaCreditoID      pgtype.Int4
-	RangoNotaCreditoPrefijo pgtype.Text
-	RangoNotaDebitoID       pgtype.Int4
-	RangoNotaDebitoPrefijo  pgtype.Text
+	ID                           int64
+	Nombre                       string
+	Activa                       bool
+	ConexionFactusID             pgtype.Int8
+	Conexion                     pgtype.Text
+	Ambiente                     pgtype.Text
+	RangoFacturaID               pgtype.Int4
+	RangoFacturaPrefijo          pgtype.Text
+	RangoNotaCreditoID           pgtype.Int4
+	RangoNotaCreditoPrefijo      pgtype.Text
+	RangoNotaDebitoID            pgtype.Int4
+	RangoNotaDebitoPrefijo       pgtype.Text
+	RangoDocumentoSoporteID      pgtype.Int4
+	RangoDocumentoSoportePrefijo pgtype.Text
+	RangoNotaAjusteID            pgtype.Int4
+	RangoNotaAjustePrefijo       pgtype.Text
 }
 
 func (q *Queries) FacturacionDeSucursales(ctx context.Context, proveedorID int64) ([]FacturacionDeSucursalesRow, error) {
@@ -819,6 +856,10 @@ func (q *Queries) FacturacionDeSucursales(ctx context.Context, proveedorID int64
 			&i.RangoNotaCreditoPrefijo,
 			&i.RangoNotaDebitoID,
 			&i.RangoNotaDebitoPrefijo,
+			&i.RangoDocumentoSoporteID,
+			&i.RangoDocumentoSoportePrefijo,
+			&i.RangoNotaAjusteID,
+			&i.RangoNotaAjustePrefijo,
 		); err != nil {
 			return nil, err
 		}
@@ -956,7 +997,8 @@ SELECT l.id, l.detalle_pedido_id, l.detalle_venta_mostrador_id, l.detalle_factur
        -- Lo ya corregido por notas crédito (enviando o validadas) de esta línea.
        coalesce((SELECT sum(n.cantidad) FROM detalle_documento_electronico n
                  JOIN documentos_electronicos nd ON nd.id = n.documento_id
-                 WHERE n.detalle_factura_id = l.id AND nd.tipo = 'nota_credito' AND nd.estado IN ('enviando', 'validada')), 0)::integer AS devuelto
+                 WHERE n.detalle_factura_id = l.id AND nd.tipo IN ('nota_credito', 'nota_ajuste')
+                   AND nd.concepto IN (1, 2) AND nd.estado IN ('enviando', 'validada')), 0)::integer AS devuelto
 FROM detalle_documento_electronico l
 WHERE l.documento_id = $1
 ORDER BY l.id
@@ -1573,8 +1615,9 @@ func (q *Queries) ObtenerConexionFactus(ctx context.Context, arg ObtenerConexion
 
 const obtenerDocumento = `-- name: ObtenerDocumento :one
 SELECT d.id, d.proveedor_id, d.sucursal_id, s.nombre AS sucursal, d.conexion_id, d.ambiente, d.tipo, d.referencia, d.estado, d.origen,
-       d.factura_id, f.numero AS factura_numero, d.concepto, d.venta_mostrador_id, d.cliente_id, d.cliente,
-       d.forma_pago, d.vence_en, d.pagos, d.observacion, d.subtotal, d.descuento, d.iva, d.total, d.total_factus,
+       d.factura_id, f.numero AS factura_numero, d.concepto, d.venta_mostrador_id, d.cliente_id, d.tercero_id, d.compra_id,
+       d.cliente, d.forma_pago, d.vence_en, d.pagos, d.observacion, d.subtotal, d.descuento, d.iva, d.total, d.total_factus,
+       d.retenciones, d.total_retenciones,
        d.numero, d.cufe, d.qr, d.url_publica, d.validado_en, d.errores_dian, d.ultimo_error, d.intentos,
        (d.pdf IS NOT NULL)::boolean AS con_pdf, (d.xml IS NOT NULL)::boolean AS con_xml, d.pdf, d.xml,
        d.creado_en, u.nombre AS creado_por
@@ -1600,7 +1643,9 @@ type ObtenerDocumentoRow struct {
 	FacturaNumero    pgtype.Text
 	Concepto         pgtype.Int2
 	VentaMostradorID pgtype.Int8
-	ClienteID        int64
+	ClienteID        pgtype.Int8
+	TerceroID        pgtype.Int8
+	CompraID         pgtype.Int8
 	Cliente          []byte
 	FormaPago        string
 	VenceEn          pgtype.Date
@@ -1611,6 +1656,8 @@ type ObtenerDocumentoRow struct {
 	Iva              int64
 	Total            int64
 	TotalFactus      pgtype.Int8
+	Retenciones      []byte
+	TotalRetenciones int64
 	Numero           pgtype.Text
 	Cufe             pgtype.Text
 	Qr               pgtype.Text
@@ -1646,6 +1693,8 @@ func (q *Queries) ObtenerDocumento(ctx context.Context, id int64) (ObtenerDocume
 		&i.Concepto,
 		&i.VentaMostradorID,
 		&i.ClienteID,
+		&i.TerceroID,
+		&i.CompraID,
 		&i.Cliente,
 		&i.FormaPago,
 		&i.VenceEn,
@@ -1656,6 +1705,8 @@ func (q *Queries) ObtenerDocumento(ctx context.Context, id int64) (ObtenerDocume
 		&i.Iva,
 		&i.Total,
 		&i.TotalFactus,
+		&i.Retenciones,
+		&i.TotalRetenciones,
 		&i.Numero,
 		&i.Cufe,
 		&i.Qr,

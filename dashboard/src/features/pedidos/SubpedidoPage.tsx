@@ -29,6 +29,7 @@ import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
 import { estados } from '@/features/pedidos/estados'
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
+import { VendedorDelPedido } from '@/features/vendedores/Vendedor'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
 
 export function SubpedidoPage() {
@@ -345,6 +346,7 @@ function Detalle({
             <dl className="mt-3 flex flex-col gap-1 border-t border-zinc-100 pt-3 text-xs text-zinc-600">
               <div>Recibido el {formatoFechaHora(sub.creado_en)}</div>
               {sub.operador && <div>Lo gestiona {sub.operador.nombre}</div>}
+              {usuario.proveedor_id !== null && <VendedorDelPedido subpedidoId={sub.id} vendedor={sub.vendedor ?? null} />}
               {usuario.proveedor_id === null && <div>Distribuidora: {sub.proveedor.nombre}</div>}
               {sucursales.length > 1 && <div>Sucursal: {sub.sucursal.nombre}</div>}
             </dl>

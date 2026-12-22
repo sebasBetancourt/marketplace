@@ -47,6 +47,8 @@ func (h *Handler) Routes(r chi.Router) {
 	r.With(gestiona).Post("/documentos/{id}/descartar", h.descartar)
 	r.With(gestiona).Post("/documentos/{id}/notas-credito", h.notaCredito)
 	r.With(gestiona).Post("/documentos/{id}/notas-debito", h.notaDebito)
+	// La nota de ajuste corrige un documento soporte: es de compras.
+	r.With(h.auth.RequerirPermiso(auth.PermComprasGestionar)).Post("/documentos/{id}/notas-ajuste", h.notaAjuste)
 }
 
 // RoutesTienda se agrega a /ferreteria: la ferretería descarga sus facturas.

@@ -36,6 +36,8 @@ const queGestiona: Record<string, string> = {
   bonos: 'crear reglas de bono y ajustar saldos',
   despachos: 'generar, anular y compartir guías de despacho',
   cartera: 'registrar y anular pagos, condiciones de crédito y bloqueo',
+  compras: 'registrar y anular compras, terceros y notas de ajuste',
+  informes: 'descargar los informes en CSV',
 }
 
 function Volver() {

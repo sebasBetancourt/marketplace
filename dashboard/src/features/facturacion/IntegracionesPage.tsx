@@ -200,6 +200,8 @@ function ConfigSucursal({ s, conexiones }: { s: ConfigFacturacionSucursal; conex
     factura: s.rango_factura?.id ?? 0,
     credito: s.rango_nota_credito?.id ?? 0,
     debito: s.rango_nota_debito?.id ?? 0,
+    soporte: s.rango_documento_soporte?.id ?? 0,
+    ajuste: s.rango_nota_ajuste?.id ?? 0,
   })
   const [confirmo, setConfirmo] = useState(false)
   const lista = rangos.data?.items ?? []
@@ -233,6 +235,8 @@ function ConfigSucursal({ s, conexiones }: { s: ConfigFacturacionSucursal; conex
               ['factura', 'Rango de facturas'],
               ['credito', 'Rango de notas crédito'],
               ['debito', 'Rango de notas débito'],
+              ['soporte', 'Rango de documentos soporte'],
+              ['ajuste', 'Rango de notas de ajuste'],
             ] as const
           ).map(([clave, etiqueta]) => (
             <Selector key={clave} etiqueta={etiqueta} value={elegidos[clave] || ''} onChange={(e) => setElegidos({ ...elegidos, [clave]: Number(e.target.value) })}>
@@ -263,6 +267,8 @@ function ConfigSucursal({ s, conexiones }: { s: ConfigFacturacionSucursal; conex
             rango_factura: rango(elegidos.factura),
             rango_nota_credito: rango(elegidos.credito),
             rango_nota_debito: rango(elegidos.debito),
+            rango_documento_soporte: rango(elegidos.soporte),
+            rango_nota_ajuste: rango(elegidos.ajuste),
             confirmo_produccion: confirmo || (produccion && conexion === s.conexion_id),
           })
         }

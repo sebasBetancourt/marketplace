@@ -5,7 +5,7 @@ import type { components } from '@/lib/api/schema'
 // dueño y no va en perfiles. Un módulo nuevo entra en uno de estos:
 //   - Ventas: pedidos, despachos, clientes, bonos y mostrador.
 //   - Inventario: productos, stock y categorías.
-//   - Finanzas: cartera y caja (después, facturación, compras e informes).
+//   - Finanzas: cartera, caja, facturación, compras e informes.
 //   - Administración: usuarios, perfiles, sucursales, la distribuidora y los proveedores.
 export type GrupoModulo = components['schemas']['Modulo']['grupo']
 export type Grupo = GrupoModulo | 'administracion'

@@ -434,6 +434,9 @@ type Condicion struct {
 	BloqueadoEn         *time.Time `json:"bloqueado_en"`
 	MotivoBloqueo       *string    `json:"motivo_bloqueo"`
 	BloqueadoPor        *string    `json:"bloqueado_por"`
+	// El vendedor asignado en esta sucursal (informe de ventas por vendedor).
+	VendedorID *int64  `json:"vendedor_id"`
+	Vendedor   *string `json:"vendedor"`
 }
 
 func (s *Service) condiciones(ctx context.Context, prov pgtype.Int8, sucursalIDs []int64, id int64) ([]Condicion, error) {
@@ -447,6 +450,10 @@ func (s *Service) condiciones(ctx context.Context, prov pgtype.Int8, sucursalIDs
 			SucursalID: f.SucursalID, Sucursal: f.SucursalNombre, Proveedor: f.ProveedorNombre, FormaPago: f.FormaPago,
 			PlazoCreditoDefecto: f.PlazoCreditoDefecto, Bloqueado: f.BloqueadoEn.Valid, BloqueadoEn: ptrFecha(f.BloqueadoEn),
 			MotivoBloqueo: ptrTexto(f.MotivoBloqueo), BloqueadoPor: ptrTexto(f.BloqueadoPorNombre),
+			Vendedor: ptrTexto(f.Vendedor),
+		}
+		if f.VendedorID.Valid {
+			res[i].VendedorID = &f.VendedorID.Int64
 		}
 		if f.PlazoDias.Valid {
 			res[i].PlazoDias = &f.PlazoDias.Int32

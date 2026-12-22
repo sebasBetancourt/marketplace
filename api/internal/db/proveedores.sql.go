@@ -113,8 +113,9 @@ SELECT $1, v.nombre, v.permisos
 FROM (VALUES
     ('Despachador', ARRAY['pedidos:ver', 'pedidos:gestionar', 'stock:ver', 'despachos:ver', 'despachos:gestionar']),
     ('Cartera',     ARRAY['clientes:ver', 'pedidos:ver', 'cartera:ver', 'cartera:gestionar']),
-    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar', 'mostrador:ver', 'mostrador:vender', 'caja:ver', 'facturacion:ver', 'facturacion:gestionar']),
-    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver', 'mostrador:ver', 'caja:ver', 'facturacion:ver', 'facturacion:gestionar'])
+    ('Cajero',      ARRAY['productos:ver', 'stock:ver', 'cartera:ver', 'cartera:gestionar', 'mostrador:ver', 'mostrador:vender', 'caja:ver', 'facturacion:ver', 'facturacion:gestionar', 'compras:ver', 'compras:gestionar', 'informes:ver', 'informes:exportar']),
+    ('Contador',    ARRAY['pedidos:ver', 'clientes:ver', 'stock:ver', 'bonos:ver', 'mostrador:ver', 'caja:ver', 'facturacion:ver', 'facturacion:gestionar',
+                          'compras:ver', 'compras:gestionar', 'informes:ver', 'informes:exportar'])
 ) AS v (nombre, permisos)
 `
 

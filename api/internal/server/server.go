@@ -21,6 +21,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/clientes"
 	"github.com/sebasBetancourt/marketplace/api/internal/despachos"
 	"github.com/sebasBetancourt/marketplace/api/internal/facturacion"
+	"github.com/sebasBetancourt/marketplace/api/internal/informes"
 	"github.com/sebasBetancourt/marketplace/api/internal/mostrador"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/limite"
@@ -29,6 +30,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/stock"
 	"github.com/sebasBetancourt/marketplace/api/internal/sucursales"
 	"github.com/sebasBetancourt/marketplace/api/internal/usuarios"
+	"github.com/sebasBetancourt/marketplace/api/internal/vendedores"
 )
 
 // Pinger es lo único que el health necesita de la base de datos.
@@ -69,6 +71,8 @@ type Deps struct {
 	Despachos         *despachos.Handler
 	Caja              *caja.Handler
 	Mostrador         *mostrador.Handler
+	Vendedores        *vendedores.Handler
+	Informes          *informes.Handler
 	Facturacion       *facturacion.Handler
 	Archivos          *archivos.Almacen
 }
@@ -137,6 +141,14 @@ func New(d Deps) http.Handler {
 		if d.Facturacion != nil {
 			r.Route("/facturacion", d.Facturacion.Routes)
 			r.Route("/integraciones", d.Facturacion.RoutesIntegraciones)
+			r.Route("/compras", d.Facturacion.RoutesCompras)
+			r.Route("/terceros", d.Facturacion.RoutesTerceros)
+		}
+		if d.Vendedores != nil {
+			r.Route("/vendedores", d.Vendedores.Routes)
+		}
+		if d.Informes != nil {
+			r.Route("/informes", d.Informes.Routes)
 		}
 		if d.Stock != nil {
 			r.Route("/stock", d.Stock.Routes)

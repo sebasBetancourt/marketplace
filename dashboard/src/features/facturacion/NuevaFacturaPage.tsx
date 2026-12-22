@@ -379,7 +379,7 @@ function Directa() {
   )
 }
 
-function BuscarProducto({ sucursal, onElegir }: { sucursal?: number; onElegir: (p: { id: number; nombre: string; precio: number | null; iva_pct: number }) => void }) {
+export function BuscarProducto({ sucursal, onElegir }: { sucursal?: number; onElegir: (p: { id: number; nombre: string; precio: number | null; iva_pct: number }) => void }) {
   const [q, setQ] = useState('')
   const productos = useProductos({ q: q.trim(), sucursal, estado: 'activo' }, { habilitado: q.trim().length > 0 })
   const items = q.trim() ? (productos.data?.items ?? []).slice(0, 6) : []
