@@ -98,6 +98,11 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   PDF privados y categorías, otros ingresos, consignar o retirar, saldos por cuenta bancaria. Los recibos en
   efectivo y el cobro de los pedidos de contado (al entregarlos) entran a la caja. Módulos de permisos *Mostrador* y
   *Caja*.
+- ✅ Facturación electrónica con Factus, fases 6 y 7 ([`plan-fase6-7-facturacion.md`](plan-fase6-7-facturacion.md)):
+  **Integraciones** (conexiones de Factus con versión y ambiente, rangos por sucursal), facturas desde pedidos
+  (totales, parciales y agrupadas), desde el mostrador y directas, notas crédito y débito con sus efectos en
+  inventario, bonos, cartera y saldo a favor, PDF y XML. En la tienda, las facturas de producción en *Mis pedidos*.
+  Módulo de permisos *Facturación*. Falta probar con el sandbox real y la primera factura de producción.
 - ✅ Proveedores (superadmin): lista con estado, visibilidad y actividad; detalle para editar datos y visibilidad;
   suspender con motivo (sale de la tienda, no recibe pedidos nuevos, los abiertos siguen) y reactivar. La
   distribuidora suspendida ve un aviso con el motivo en todo el dashboard.
@@ -155,7 +160,8 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   es un vendedor en la tienda), perfiles de permisos y sucursales por usuario del equipo, y selector de sucursal en
   el panel. ✅ Fase 2: datos fiscales, condiciones de crédito y bloqueo por sucursal, importación de clientes e
   invitaciones. ✅ Fase 3: cartera, recibos de caja, saldo a favor y cartera inicial. ✅ Fase 4: guía de despacho.
-  ✅ Fase 5: mostrador y caja. Siguiente: fase 6 (Factus en pruebas).
+  ✅ Fase 5: mostrador y caja. ✅ Fases 6 y 7: facturación electrónica con Factus (falta el sandbox real).
+  Siguiente: fase 8 (documento soporte).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista

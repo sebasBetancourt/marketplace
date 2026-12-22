@@ -114,12 +114,12 @@ Desde la fase 1 de sucursales (`docs/plan-fase1-sucursales.md`), el equipo de un
 el panel muestra como **"Equipo"**) puede tener un **perfil** y una lista de **sucursales**:
 
 - **Perfil** (`/perfiles`, solo el dueño): módulos con nivel *ver* o *gestionar* (Pedidos, Catálogo, Stock, Clientes,
-  Bonos, Mostrador, Cartera, Caja, Despachos), agrupados por Ventas, Inventario y Finanzas. Gestionar incluye ver.
+  Bonos, Mostrador, Cartera, Caja, Facturación, Despachos), agrupados por Ventas, Inventario y Finanzas. Gestionar incluye ver.
   Con perfil, sus permisos **reemplazan** los fijos del rol; sin perfil, conserva los de siempre (gestiona pedidos y
-  despachos, consulta stock y bonos; no Cartera, Mostrador ni Caja). Toda cuenta nace con cuatro perfiles editables:
+  despachos, consulta stock y bonos; no Cartera, Mostrador, Caja ni Facturación). Toda cuenta nace con cuatro perfiles editables:
   Despachador, Cartera, Cajero y Contador (Cartera con el módulo Cartera completo; Cajero con Cartera y Mostrador
-  completos y Caja para ver; Despachador con Pedidos y Despachos completos y Stock para ver; Contador con Mostrador y
-  Caja para ver).
+  completos, Caja para ver y Facturación completa; Despachador con Pedidos y Despachos completos y Stock para ver;
+  Contador con Mostrador y Caja para ver y Facturación completa).
 - **No asignables**: `usuarios:administrar`, `distribuidora:configurar` y `sucursales:administrar`. Son solo del dueño.
 - **Sucursales** (`PUT /usuarios/{id}/permisos`): las que puede ver. Vacío = todas, incluidas las que se creen después.
   Lo de otra sucursal responde **404**, igual que lo de otra cuenta.
@@ -225,6 +225,27 @@ Desde la fase 5 (`docs/plan-fase5-mostrador-caja.md`): `mostrador:ver`, `mostrad
 - Quien entrega un pedido de contado (`pedidos:gestionar`) registra su cobro, que entra a la caja.
 - El **soporte** de un egreso solo sale por `GET /caja/egresos/{id}/soporte`, con sesión, `caja:ver` y la sucursal a
   la vista; sin caché, y los PDF se descargan (no se abren dentro del sitio).
+
+### Facturación e Integraciones
+
+Desde las fases 6 y 7 (`docs/plan-fase6-7-facturacion.md`): `facturacion:ver` y `facturacion:gestionar`. Las
+**Integraciones** (conexiones de Factus y configuración de facturación por sucursal) usan `distribuidora:configurar`:
+son solo del dueño.
+
+| Quién | Ve | Hace |
+|---|---|---|
+| Dueño (`proveedor`) | Todo | Todo, incluidas las Integraciones |
+| Equipo con `facturacion:ver` | Facturas y notas de sus sucursales, PDF y XML | — |
+| Equipo con `facturacion:gestionar` (perfiles *Cajero* y *Contador*) | Lo mismo | Emitir facturas (pedidos, mostrador y directas), notas crédito y débito, reintentar y descartar |
+| Ferretería (`cliente`) | El PDF de sus facturas **validadas de producción** (`/ferreteria/facturas/{id}/pdf`) | — |
+| Superadmin | Nada (403): la facturación es de cada cuenta | — |
+
+- Las credenciales de Factus se guardan **cifradas** con `AUTH_ENCRYPTION_KEY` y nunca vuelven en una respuesta, un
+  registro ni la auditoría.
+- Pasar una sucursal a **producción** exige `confirmo_produccion` y queda auditado.
+- Auditoría: `conexion_factus`, `facturacion_sucursal`, `documento_emitido`, `documento_validado`,
+  `documento_rechazado` y `documento_descartado`.
+- PDF y XML se guardan en el almacenamiento privado (`SOPORTES_DIR`) y se sirven como descarga, sin caché.
 
 ### Registro de proveedores
 

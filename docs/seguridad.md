@@ -87,6 +87,11 @@ Todas las respuestas llevan:
   como máximo por petición.
 - **Errores:** un error interno responde `error_interno` sin detalles. El detalle queda solo en el log.
 - **Rutas inexistentes y métodos equivocados** responden JSON (`404`, `405`), sin páginas por defecto.
+- **Credenciales de terceros** (Factus): el secreto y la contraseña se guardan cifrados con `AUTH_ENCRYPTION_KEY`
+  (AES-GCM, con la cuenta y el campo como contexto), nunca vuelven al navegador y no salen en registros ni auditoría.
+  Solo la API llama a Factus; el navegador no, así que la CSP no cambia.
+- **Archivos privados** (soportes de egresos, PDF y XML de facturas): en `SOPORTES_DIR`, fuera de la carpeta pública,
+  con nombre opaco, permisos 0600 y sin caché. Se sirven solo con sesión y permiso, y los PDF y XML como descarga.
 
 ## Cabeceras del dashboard y la tienda
 

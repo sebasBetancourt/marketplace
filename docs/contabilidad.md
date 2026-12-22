@@ -176,6 +176,18 @@ mostrador) o conceptos libres. Una venta de mostrador también se puede converti
 - Si Factus no responde, la factura queda en `enviando` y un trabajo la reconsulta.
 - Se envía al correo de facturación del cliente y queda en *Mis pedidos* de la tienda.
 
+**Cómo quedó (fases 6 y 7):**
+
+- *Facturación → Nueva factura* tiene dos modos: **desde pedidos** (uno o varios del mismo cliente, sucursal y forma
+  de pago, total o por cantidades, con el bono como descuento proporcional) y **directa** (productos que descuentan
+  stock y conceptos libres; de contado entra a la caja, a crédito crea la cuenta por cobrar). La venta de mostrador
+  se factura desde su recibo, y el cliente se busca o se registra ahí mismo.
+- Se factura **al entregar** (el pedido lo ofrece: "¿lo facturas ahora?") o antes, a mano, desde que está confirmado.
+- La vista previa dice qué datos fiscales faltan y se completan sin salir; no hay estado `borrador`. Una rechazada se
+  corrige y se reintenta, o se **descarta** (la directa devuelve el stock y la caja).
+- La cuenta por cobrar apunta al documento (`documento_id`) y su número es el de la factura o la nota débito.
+- Los documentos de **prueba** (sandbox) nunca tocan la cartera ni llegan a la tienda.
+
 ## 5. Notas crédito y débito
 
 - Siempre sobre una **factura validada** de la misma sucursal.
@@ -188,6 +200,10 @@ mostrador) o conceptos libres. Una venta de mostrador también se puede converti
     **saldo a favor**.
 - **Nota débito**: intereses de mora (sección 6), fletes o ajustes de precio. Si estaba a crédito, **aumenta la
   cuenta por cobrar**.
+
+**Cómo quedó (fase 7):** los efectos se aplican **cuando la DIAN valida** la nota. La nota débito de una factura de
+contado crea una cuenta por cobrar. La devolución en el mostrador de una venta facturada queda con un **aviso de nota
+pendiente** en la venta; la nota crédito se emite a mano y solo cubre lo devuelto.
 
 ## 6. Cartera (ventas a crédito)
 
@@ -321,8 +337,7 @@ documento equivalente electrónico (POS).
 - **Egresos**: los registra quien vende o maneja la caja; categorías de partida más las que se agreguen; deducible
   sí/no; el soporte (foto o PDF) se guarda en un almacenamiento **privado** (`SOPORTES_DIR`). El documento soporte
   emitido llega en la fase 8.
-- Falta: convertir una venta de mostrador en **factura electrónica** (fase 6) y los **informes** de caja y egresos
-  (fase 9).
+- La venta de mostrador se factura desde su recibo (fase 6). Falta: los **informes** de caja y egresos (fase 9).
 
 ## 11. Documento soporte
 
@@ -344,6 +359,12 @@ documento equivalente electrónico (POS).
 - Documentos: factura de venta, nota crédito, nota débito, documento soporte y nota de ajuste.
 - Todo pasa por una interfaz `Facturador` en Go, para poder cambiar de proveedor sin tocar el resto.
 - Solo la API llama a Factus; el navegador no, así que la CSP no cambia.
+
+**Cómo quedó (fases 6 y 7):** las conexiones se administran en *Administración → Integraciones* (solo el dueño):
+nombre, versión de la API (v2), ambiente (sandbox o producción), credenciales y *Probar*, que trae los rangos. Cada
+sucursal elige conexión y los rangos de factura, nota crédito y nota débito; pasarla a producción pide confirmarlo y
+queda en la auditoría. Un trabajo cada minuto reintenta los documentos que quedaron `enviando`. Las URL de Factus
+se pueden cambiar con `FACTUS_URL_SANDBOX` y `FACTUS_URL_PRODUCCION` (por defecto, las reales).
 
 ## 13. Informes
 
@@ -404,9 +425,11 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 5. ✅ **Mostrador y caja** (mini recibo, ingresos, egresos con soporte, cierres de caja, saldos por cuenta y cobro de
    los pedidos de contado al entregar). Hecha el 22 de diciembre de 2026; detalle en
    [`plan-fase5-mostrador-caja.md`](plan-fase5-mostrador-caja.md).
-6. **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas).
-7. **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
-   Plan de las fases 6 y 7 en [`plan-fase6-7-facturacion.md`](plan-fase6-7-facturacion.md).
+6. ✅ **Factus en pruebas**: conexiones, rangos y facturas desde pedidos (completas, parciales y agrupadas), mostrador
+   y directas.
+7. ✅ **Factus en producción**, notas crédito y débito (con devolución a inventario y reversión de bono).
+   Implementadas el 22 de diciembre de 2026 contra un Factus falso; falta probarlas con el sandbox real y emitir la
+   primera factura de producción acompañada. Detalle en [`plan-fase6-7-facturacion.md`](plan-fase6-7-facturacion.md).
 8. **Documento soporte** para compras y gastos.
 9. **Informes y exportación.**
 10. **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.**

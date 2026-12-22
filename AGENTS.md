@@ -141,7 +141,8 @@ Resumen:
 - **Datos fiscales, condiciones, bloqueo, importación de clientes e invitaciones**: hechos (fase 2; detalle en `docs/plan-fase2-clientes.md`).
 - **Cartera, recibos de caja y saldo a favor**: hechos (fase 3; detalle en `docs/plan-fase3-cartera.md`).
 - **Guía de despacho**: hecha (fase 4; detalle en `docs/plan-fase4-despacho.md`).
-- **Mostrador y caja**: hechos (fase 5; detalle en `docs/plan-fase5-mostrador-caja.md`). Siguiente: fase 6 (Factus en pruebas).
+- **Mostrador y caja**: hechos (fase 5; detalle en `docs/plan-fase5-mostrador-caja.md`).
+- **Facturación electrónica con Factus** (Integraciones, facturas, notas crédito y débito): hecha contra un Factus falso (fases 6 y 7; detalle en `docs/plan-fase6-7-facturacion.md`). Falta probarla con el sandbox real. Siguiente: fase 8 (documento soporte).
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---

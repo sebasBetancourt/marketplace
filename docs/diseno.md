@@ -41,8 +41,8 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
   |---|---|---|
   | **Ventas** | Pedidos, Despachos, Clientes, Bonos, Mostrador | — |
   | **Inventario** | Productos, Stock, Categorías | — |
-  | **Finanzas** | Cartera, Caja (con egresos) | Facturación, Compras (documento soporte), Informes |
-  | **Administración** | Usuarios, Perfiles, Sucursales, Mi distribuidora, Proveedores | Configuración |
+  | **Finanzas** | Cartera, Caja (con egresos), Facturación | Compras (documento soporte), Informes |
+  | **Administración** | Usuarios, Perfiles, Sucursales, Mi distribuidora, Integraciones, Proveedores | Configuración |
 
   Cada grupo se pliega con su título y el navegador lo recuerda; el grupo de la sección abierta nunca se esconde. Con
   el menú contraído, los grupos se separan con una línea. Una sección nueva lleva su `grupo` en `navegacion.ts`, y un
