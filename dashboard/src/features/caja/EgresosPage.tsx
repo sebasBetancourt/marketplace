@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { Insignia } from '@/components/ui/Insignia'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
@@ -48,14 +49,14 @@ export function EgresosPage() {
             {gestiona && (
               <button
                 onClick={() => setEditarCategorias((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+                className={claseBoton('secundario')}
               >
                 <Tags className="size-4" aria-hidden="true" /> Categorías
               </button>
             )}
             <Link
               to="/caja/egresos/nuevo"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               <Plus className="size-4" aria-hidden="true" /> Registrar egreso
             </Link>

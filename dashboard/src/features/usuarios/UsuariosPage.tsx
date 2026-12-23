@@ -11,6 +11,7 @@ import { etiquetaRol } from '@/features/auth/roles'
 import { useProveedores } from '@/features/proveedores/api'
 import { POR_PAGINA, useUsuarios, type UsuarioAdmin } from '@/features/usuarios/api'
 import { formatoFechaHora } from '@/lib/fecha'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 type Pestana = 'activos' | 'inactivos' | 'ferreterias'
 
@@ -80,7 +81,7 @@ export function UsuariosPage() {
   const botonAgregar = (
     <Link
       to="/usuarios/nuevo"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+      className={claseBoton('primario')}
     >
       <Plus className="size-4" aria-hidden="true" /> Agregar usuario
     </Link>

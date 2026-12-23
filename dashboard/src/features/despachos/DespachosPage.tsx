@@ -12,6 +12,7 @@ import { FormularioGuia } from '@/features/despachos/GuiaDelPedido'
 import { generaGuias, useDespachos, type Despacho, type FiltroGuia } from '@/features/despachos/api'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 const pestanas: { valor: FiltroGuia | undefined; texto: string }[] = [
   { valor: undefined, texto: 'Todos' },
@@ -149,7 +150,7 @@ function Fila({ d, verPedido, genera, conSucursal }: { d: Despacho; verPedido: b
         {d.guia ? (
           <Link
             to={`/guias/${d.guia.id}`}
-            className="inline-flex items-center rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
+            className={claseBoton('primario')}
           >
             {d.guia.numero}
           </Link>

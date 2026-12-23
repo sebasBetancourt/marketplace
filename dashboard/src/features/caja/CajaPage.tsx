@@ -26,9 +26,9 @@ import { conSigno, soloPesos, textoOrigen } from '@/features/caja/textos'
 import { formatoDia } from '@/features/cartera/textos'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
-const claseBoton =
-  'inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50'
+const claseEnlace = claseBoton('secundario')
 
 // Caja de la sucursal (docs/plan-fase5-mostrador-caja.md): el turno de hoy, lo
 // que entró y salió, el cierre y los saldos de las cuentas.
@@ -43,10 +43,10 @@ export function CajaPage() {
 
   const acciones = verTodo && (
     <>
-      <Link to="/caja/movimientos" className={claseBoton}>
+      <Link to="/caja/movimientos" className={claseEnlace}>
         <List className="size-4" aria-hidden="true" /> Movimientos
       </Link>
-      <Link to="/caja/egresos" className={claseBoton}>
+      <Link to="/caja/egresos" className={claseEnlace}>
         <ReceiptText className="size-4" aria-hidden="true" /> Egresos
       </Link>
     </>
@@ -146,15 +146,15 @@ function TurnoAbierto({ turno, opera, gestiona, resumen }: { turno: TurnoCaja; o
           </div>
           {opera && (
             <div className="flex flex-wrap gap-2">
-              <Link to="/caja/egresos/nuevo" className={claseBoton}>
+              <Link to="/caja/egresos/nuevo" className={claseEnlace}>
                 <Plus className="size-4" aria-hidden="true" /> Registrar egreso
               </Link>
               {gestiona && (
                 <>
-                  <button className={claseBoton} onClick={() => setPanel('ingreso')}>
+                  <button className={claseEnlace} onClick={() => setPanel('ingreso')}>
                     <Banknote className="size-4" aria-hidden="true" /> Otro ingreso
                   </button>
-                  <button className={claseBoton} onClick={() => setPanel('traslado')}>
+                  <button className={claseEnlace} onClick={() => setPanel('traslado')}>
                     <ArrowLeftRight className="size-4" aria-hidden="true" /> Consignar o retirar
                   </button>
                 </>

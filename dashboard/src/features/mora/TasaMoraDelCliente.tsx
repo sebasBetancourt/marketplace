@@ -31,7 +31,7 @@ export function TasaMoraDelCliente({ clienteId, sucursalId }: { clienteId: numbe
             {t.tasa_propia !== null && <span className="text-zinc-500"> (propio de este cliente)</span>}
           </p>
           {gestionaEnCuenta(usuario, 'cartera:gestionar') && (
-            <div className="-ml-3.5 flex gap-1">
+            <div className="-ml-3 flex gap-1">
               <Boton
                 variante="texto"
                 onClick={() => {

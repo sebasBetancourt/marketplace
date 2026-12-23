@@ -8,6 +8,7 @@ import { Insignia } from '@/components/ui/Insignia'
 import { useSucursales } from '@/features/sucursales/api'
 import { visibilidades } from '@/features/proveedores/visibilidad'
 import { formatoMiles } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 // Configuración → Sucursales (solo el dueño de la cuenta).
 export function SucursalesPage() {
@@ -17,7 +18,7 @@ export function SucursalesPage() {
   const botonCrear = (
     <Link
       to="/sucursales/nueva"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+      className={claseBoton('primario')}
     >
       <Plus className="size-4" aria-hidden="true" /> Agregar sucursal
     </Link>

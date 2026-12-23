@@ -11,6 +11,7 @@ import { gestionaEnCuenta } from '@/features/auth/permisos'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 import { useReglasBono, type ReglaBono } from '@/features/bonos/api'
 import { aplicaA, porcentaje, vence, vigencia } from '@/features/bonos/textos'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 const pestanas = [
   { valor: true, texto: 'Activas' },
@@ -41,7 +42,7 @@ export function BonosPage() {
   const botonReporte = (
     <Link
       to="/bonos/reporte"
-      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+      className={claseBoton('secundario')}
     >
       <ChartColumn className="size-4" aria-hidden="true" /> Reporte
     </Link>
@@ -50,7 +51,7 @@ export function BonosPage() {
   const botonCrear = puedeCrear && (
     <Link
       to="/bonos/nuevo"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+      className={claseBoton('primario')}
     >
       <Plus className="size-4" aria-hidden="true" /> Crear regla de bono
     </Link>

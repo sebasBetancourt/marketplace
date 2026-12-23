@@ -1,14 +1,17 @@
-import { ArrowLeft, BarChart3, Download } from 'lucide-react'
+import { ArrowLeft, BarChart3, Download, Hash, TrendingUp, Wallet } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
-import { Tarjeta } from '@/components/Tarjeta'
+import { Metrica } from '@/components/Metrica'
+import { EncabezadoTarjeta, Tarjeta } from '@/components/Tarjeta'
+import { Paginacion } from '@/components/ui/Paginacion'
 import { Alerta } from '@/components/ui/Alerta'
 import { enlaceCSV, useInforme, useInformesDisponibles, type ClaveInforme, type ColumnaInforme, type FiltroInforme, type TablaInforme } from '@/features/informes/api'
 import { rangos, textoAgrupar } from '@/features/informes/textos'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 const claves: ClaveInforme[] = ['ventas', 'recaudo', 'caja', 'egresos', 'movimientos', 'cartera', 'iva', 'rechazados']
 
@@ -54,7 +57,7 @@ export function InformePage() {
           inf && (
             <a
               href={enlaceCSV(clave, { ...f, desde: inf.desde, hasta: inf.hasta, agrupar: inf.agrupar || undefined, vista: (inf.vista || undefined) as FiltroInforme['vista'] })}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+              className={claseBoton('secundario')}
             >
               <Download className="size-4" aria-hidden="true" /> Exportar CSV
             </a>
@@ -129,6 +132,7 @@ export function InformePage() {
               {n}
             </p>
           ))}
+          <Metricas t={inf.tablas[0]} />
           {inf.tablas.map((t) => (
             <Tabla key={t.titulo} t={t} onPagina={(p) => poner({ pagina: String(p) })} />
           ))}
@@ -150,7 +154,10 @@ const numerica = (c: ColumnaInforme) => c.tipo === 'pesos' || c.tipo === 'numero
 function Tabla({ t, onPagina }: { t: TablaInforme; onPagina: (p: number) => void }) {
   return (
     <Tarjeta className="overflow-hidden">
-      <h2 className="border-b border-zinc-200 px-4 py-3 text-sm font-semibold">{t.titulo}</h2>
+      <EncabezadoTarjeta
+        titulo={t.titulo}
+        detalle={t.total_filas > 0 ? `${t.total_filas.toLocaleString('es-CO')} ${t.total_filas === 1 ? 'fila' : 'filas'}` : undefined}
+      />
       {t.filas.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-zinc-600">No hay datos en este rango.</p>
       ) : (
@@ -190,19 +197,41 @@ function Tabla({ t, onPagina }: { t: TablaInforme; onPagina: (p: number) => void
           </table>
         </div>
       )}
-      {t.total_filas > t.filas.length && (
-        <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-          <button disabled={t.pagina <= 1} onClick={() => onPagina(t.pagina - 1)} className="disabled:opacity-40">
-            Anteriores
-          </button>
-          <span className="text-xs text-zinc-500">
-            Página {t.pagina} de {Math.ceil(t.total_filas / 100)}
-          </span>
-          <button disabled={t.pagina * 100 >= t.total_filas} onClick={() => onPagina(t.pagina + 1)} className="disabled:opacity-40">
-            Siguientes
-          </button>
-        </div>
-      )}
+      <Paginacion pagina={t.pagina} porPagina={100} total={t.total_filas} onCambiar={onPagina} />
     </Tarjeta>
+  )
+}
+
+// Primero lo que más se mira: el total, lo que queda y la base del IVA.
+const preferidas = ['total', 'saldo', 'valor', 'neto', 'base', 'iva_19', 'cantidad', 'descuento']
+
+// Las cifras clave del informe en tarjetas de métrica: los totales de la
+// primera tabla (hasta cuatro). Agrupado por día, cada una lleva su gráfica.
+function Metricas({ t }: { t?: TablaInforme }) {
+  if (!t?.totales) return null
+  const orden = (clave: string) => {
+    const i = preferidas.indexOf(clave)
+    return i === -1 ? preferidas.length : i
+  }
+  const columnas = t.columnas
+    .filter((c) => numerica(c) && t.totales && c.clave in t.totales)
+    .sort((a, b) => orden(a.clave) - orden(b.clave))
+    .slice(0, 4)
+  if (columnas.length === 0) return null
+  const porDia = t.columnas[0]?.tipo === 'fecha' && t.filas.length > 1
+  return (
+    <div className={`grid gap-3 sm:grid-cols-2 ${columnas.length >= 3 ? 'lg:grid-cols-4' : ''}`}>
+      {columnas.map((c, i) => (
+        <Metrica
+          key={c.clave}
+          icono={c.tipo === 'numero' ? Hash : i === 0 ? TrendingUp : Wallet}
+          titulo={c.titulo}
+          valor={valor(c, t.totales![c.clave])}
+          tono={i === 0 ? 'marca' : 'tinta'}
+          serie={porDia ? t.filas.map((f) => Number(f[c.clave]) || 0) : undefined}
+          pie={porDia && i === 0 ? `${t.filas.length} días con movimiento` : undefined}
+        />
+      ))}
+    </div>
   )
 }

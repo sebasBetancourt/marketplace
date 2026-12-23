@@ -11,6 +11,8 @@ import { useSucursalActual } from '@/features/sucursales/contexto'
 import { POR_PAGINA, useProductos, type EstadoProducto, type Producto } from '@/features/productos/api'
 import { EstadoInsignia } from '@/features/productos/EstadoInsignia'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
+import { Paginacion } from '@/components/ui/Paginacion'
 
 const pestanas: { valor: EstadoProducto | undefined; texto: string }[] = [
   { valor: undefined, texto: 'Todos' },
@@ -73,13 +75,13 @@ export function ProductosPage() {
     <div className="flex flex-wrap items-center gap-2">
       <Link
         to="/productos/importar"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+        className={claseBoton('secundario')}
       >
         Importar CSV
       </Link>
       <Link
         to="/productos/nuevo"
-        className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+        className={claseBoton('primario')}
       >
         <Plus className="size-4" aria-hidden="true" /> Agregar producto
       </Link>
@@ -107,9 +109,6 @@ export function ProductosPage() {
     )
   }
 
-  const desde = datos ? (datos.pagina - 1) * datos.por_pagina + 1 : 0
-  const hasta = datos ? Math.min(datos.pagina * datos.por_pagina, datos.total) : 0
-  const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / POR_PAGINA)) : 1
 
   return (
     <>
@@ -202,29 +201,7 @@ export function ProductosPage() {
           </div>
         )}
 
-        {datos && datos.total > 0 && (
-          <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2.5 text-sm text-zinc-600">
-            <span>
-              {desde}–{hasta} de {datos.total}
-            </span>
-            <div className="flex gap-2">
-              <button
-                onClick={() => irAPagina(pagina - 1)}
-                disabled={pagina <= 1}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50 disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              <button
-                onClick={() => irAPagina(pagina + 1)}
-                disabled={pagina >= totalPaginas}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50 disabled:opacity-40"
-              >
-                Siguiente
-              </button>
-            </div>
-          </div>
-        )}
+        {datos && <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={datos.total} onCambiar={irAPagina} />}
       </Tarjeta>
     </>
   )

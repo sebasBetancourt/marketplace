@@ -11,6 +11,7 @@ import { useDocumentos, type EstadoDocumento, type TipoDocumento } from '@/featu
 import { textoEstado, textoTipo } from '@/features/facturacion/textos'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 const pestanas: { valor?: EstadoDocumento; texto: string }[] = [
   { texto: 'Todos' },
@@ -61,7 +62,7 @@ export function FacturacionPage() {
           gestionaEnCuenta(usuario, 'facturacion:gestionar') && (
             <Link
               to="/facturacion/nueva"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               <Plus className="size-4" aria-hidden="true" /> Nueva factura
             </Link>

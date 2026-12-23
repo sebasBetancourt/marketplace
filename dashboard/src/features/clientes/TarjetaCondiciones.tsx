@@ -88,7 +88,7 @@ function TarjetaSucursal({
             )}
           </dl>
           {puedeEditar && editando === null && (
-            <Boton variante="texto" className="mt-2 -ml-3.5" onClick={() => setEditando('condiciones')}>
+            <Boton variante="texto" className="mt-2 -ml-3" onClick={() => setEditando('condiciones')}>
               Cambiar condiciones
             </Boton>
           )}
@@ -121,7 +121,7 @@ function TarjetaSucursal({
           <div className="flex flex-col gap-1">
             <p className="text-zinc-600">Puede enviarle pedidos.</p>
             {puedeEditar && editando === null && (
-              <Boton variante="texto" className="-ml-3.5 w-fit" onClick={() => setEditando('bloqueo')}>
+              <Boton variante="texto" className="-ml-3 w-fit" onClick={() => setEditando('bloqueo')}>
                 Bloquear pedidos nuevos
               </Boton>
             )}
@@ -280,7 +280,7 @@ function FormularioBloqueo({
         error={error ?? undefined}
       />
       <div className="flex gap-2">
-        <Boton type="submit" cargando={bloquear.isPending} className="!bg-red-700 hover:!bg-red-800">
+        <Boton type="submit" cargando={bloquear.isPending} variante="peligro">
           Bloquear pedidos
         </Boton>
         <Boton type="button" variante="secundario" onClick={alTerminar}>

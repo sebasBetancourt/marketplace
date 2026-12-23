@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { Campo } from '@/components/ui/Campo'
 import { Insignia } from '@/components/ui/Insignia'
 import { useUsuario } from '@/features/auth/contexto'
@@ -18,7 +19,7 @@ import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
 
-const claseEnlace = 'inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium shadow-xs hover:bg-zinc-50'
+const claseEnlace = claseBoton('secundario')
 
 export function CompraPage() {
   const { id } = useParams()

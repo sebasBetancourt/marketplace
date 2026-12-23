@@ -10,6 +10,7 @@ import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
 import { useResumenCartera, type FiltroCartera, type ResumenCartera } from '@/features/cartera/api'
 import { diasVencida, hoyColombia } from '@/features/cartera/textos'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 const pestanas: { valor: FiltroCartera | undefined; texto: string }[] = [
   { valor: undefined, texto: 'Todos' },
@@ -42,22 +43,21 @@ export function CarteraPage() {
   const datos = consulta.data
   const hoy = hoyColombia()
 
-  const claseBoton =
-    'inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50'
+  const claseEnlace = claseBoton('secundario')
   const acciones = (
     <>
       {usuario.proveedor_id !== null && (
-        <Link to="/cartera/intereses" className={claseBoton}>
+        <Link to="/cartera/intereses" className={claseEnlace}>
           <Percent className="size-4" aria-hidden="true" /> Intereses de mora
         </Link>
       )}
       {gestionaEnCuenta(usuario, 'cartera:gestionar') && (
-        <Link to="/cartera/importar" className={claseBoton}>
+        <Link to="/cartera/importar" className={claseEnlace}>
           <Upload className="size-4" aria-hidden="true" /> Importar
         </Link>
       )}
       {puede(usuario, 'sucursales:administrar') && (
-        <Link to="/cartera/cuentas-bancarias" className={claseBoton}>
+        <Link to="/cartera/cuentas-bancarias" className={claseEnlace}>
           <Landmark className="size-4" aria-hidden="true" /> Cuentas bancarias
         </Link>
       )}
@@ -75,7 +75,7 @@ export function CarteraPage() {
           accion={
             <Link
               to="/pedidos"
-              className="inline-flex items-center rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               Ver pedidos
             </Link>

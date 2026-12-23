@@ -10,7 +10,7 @@ export type SubpedidoPanel = components['schemas']['SubpedidoPanel']
 
 export const POR_PAGINA = 50
 
-export function useBandeja(f: { estado?: EstadoPedido; q?: string; pagina?: number }) {
+export function useBandeja(f: { estado?: EstadoPedido; q?: string; pagina?: number }, o: { habilitado?: boolean } = {}) {
   // La sucursal elegida en el selector del panel filtra la bandeja.
   const { parametro: sucursal } = useSucursalActual()
   return useQuery({
@@ -24,6 +24,7 @@ export function useBandeja(f: { estado?: EstadoPedido; q?: string; pagina?: numb
         }),
       ),
     placeholderData: keepPreviousData,
+    enabled: o.habilitado ?? true,
     // Los pedidos llegan solos: la bandeja se refresca cada minuto mientras está abierta.
     refetchInterval: 60_000,
   })

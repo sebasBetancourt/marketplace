@@ -6,6 +6,7 @@ import { Logo } from '@/components/Logo'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { Campo } from '@/components/ui/Campo'
 import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
@@ -46,7 +47,7 @@ export function VentaPage() {
           {vende && (
             <Link
               to="/mostrador"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               <Store className="size-4" aria-hidden="true" /> Nueva venta
             </Link>
@@ -119,7 +120,7 @@ function Facturacion({ v }: { v: VentaMostrador }) {
       ) : (
         <Link
           to={`/facturacion/nueva?venta=${v.id}`}
-          className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+          className={`${claseBoton('secundario')} w-fit`}
         >
           <FileText className="size-4" aria-hidden="true" /> Facturar esta venta
         </Link>
@@ -207,7 +208,7 @@ function Anular({ id }: { id: number }) {
       <Campo etiqueta="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />
       {anular.isError && <Alerta tipo="error">{anular.error.message}</Alerta>}
       <div className="flex gap-2">
-        <Boton className="!bg-red-700 hover:!bg-red-800" cargando={anular.isPending} onClick={() => anular.mutate(motivo, { onSuccess: () => setAbierto(false) })}>
+        <Boton variante="peligro" cargando={anular.isPending} onClick={() => anular.mutate(motivo, { onSuccess: () => setAbierto(false) })}>
           Anular venta
         </Boton>
         <Boton variante="secundario" onClick={() => setAbierto(false)}>

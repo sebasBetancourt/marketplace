@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
 import { AbrirCaja } from '@/features/caja/AbrirCaja'
@@ -38,7 +39,7 @@ export function MostradorPage() {
   const acciones = (
     <Link
       to="/mostrador/ventas"
-      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+      className={claseBoton('secundario')}
     >
       <ReceiptText className="size-4" aria-hidden="true" /> Ventas
     </Link>
@@ -269,7 +270,7 @@ function Buscador({ onElegir }: { onElegir: (p: ProductoMostrador) => void }) {
 
   return (
     <div className="relative">
-      <label className="flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3 py-2.5 shadow-xs focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50">
+      <label className={`${claseBoton('secundario')} flex gap-2 rounded-xl focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50`}>
         <Search className="size-5 text-zinc-500" aria-hidden="true" />
         <input
           ref={entrada}

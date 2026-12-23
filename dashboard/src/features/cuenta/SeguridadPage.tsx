@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { DosPasos } from '@/features/cuenta/DosPasos'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 export function SeguridadPage() {
   return (
@@ -15,7 +16,7 @@ export function SeguridadPage() {
           <p className="mt-1 text-sm text-zinc-600">Al cambiarla se cierran tus sesiones en otros dispositivos.</p>
           <Link
             to="/cambiar-password"
-            className="mt-4 inline-block rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+            className={`${claseBoton('secundario')} mt-4`}
           >
             Cambiar contraseña
           </Link>

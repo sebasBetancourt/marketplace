@@ -1,11 +1,22 @@
-import { BarChart3, ChevronRight } from 'lucide-react'
+import { ArrowLeftRight, BarChart3, Banknote, ChevronRight, CircleX, Landmark, Percent, Receipt, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
-import { Tarjeta } from '@/components/Tarjeta'
+import { IconoTarjeta, Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
-import { useInformesDisponibles } from '@/features/informes/api'
+import { useInformesDisponibles, type ClaveInforme } from '@/features/informes/api'
 import { descripcionInforme } from '@/features/informes/textos'
+
+const iconos: Record<ClaveInforme, LucideIcon> = {
+  ventas: TrendingUp,
+  recaudo: Landmark,
+  caja: Banknote,
+  egresos: Receipt,
+  movimientos: ArrowLeftRight,
+  cartera: Wallet,
+  iva: Percent,
+  rechazados: CircleX,
+}
 
 // Informes (fase 9): los que el perfil puede ver, según los módulos de sus datos.
 export function InformesPage() {
@@ -23,8 +34,9 @@ export function InformesPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {items.map((i) => (
             <Link key={i.clave} to={`/informes/${i.clave}`} className="group">
-              <Tarjeta className="flex h-full items-center justify-between gap-3 p-4 transition group-hover:border-zinc-300 group-hover:shadow-sm">
-                <span>
+              <Tarjeta className="flex h-full items-center justify-between gap-3 p-4 transition group-hover:shadow-popover">
+                <IconoTarjeta icono={iconos[i.clave]} />
+                <span className="flex-1">
                   <span className="block text-sm font-semibold">{i.titulo}</span>
                   <span className="block text-xs text-zinc-600">{descripcionInforme[i.clave]}</span>
                 </span>

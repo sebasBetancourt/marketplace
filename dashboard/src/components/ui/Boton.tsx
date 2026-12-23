@@ -1,26 +1,24 @@
 import type { ButtonHTMLAttributes } from 'react'
+import { claseBoton, type TamanoBoton, type VarianteBoton } from '@/components/ui/claseBoton'
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  // primario (negro): la acción principal de la pantalla.
-  // marca (amarillo): solo para destacar algo de S.T.A.R, con moderación.
-  variante?: 'primario' | 'marca' | 'secundario' | 'texto'
+  // primario (negro): la acción principal de la pantalla, una por vista.
+  // secundario (blanco con relieve): el resto de acciones.
+  // marca (rojo): solo para destacar algo de S.T.A.R, con moderación.
+  // peligro: borrar, anular o rechazar (siempre con confirmación).
+  // texto: acciones de bajo peso dentro de tarjetas y tablas.
+  variante?: VarianteBoton
+  tamano?: TamanoBoton
   cargando?: boolean
 }
 
-const estilos = {
-  primario: 'bg-tinta font-semibold text-white shadow-sm hover:bg-tinta-hover',
-  marca: 'bg-marca font-semibold text-marca-contraste hover:bg-marca-hover',
-  secundario: 'border border-zinc-300 bg-white font-medium text-zinc-800 shadow-xs hover:bg-zinc-50',
-  texto: 'text-zinc-600 hover:text-zinc-900 hover:underline',
-}
-
-export function Boton({ variante = 'primario', cargando, disabled, className = '', children, ...props }: Props) {
+export function Boton({ variante = 'primario', tamano = 'mediano', cargando, disabled, className = '', children, ...props }: Props) {
   return (
     <button
       {...props}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={`inline-flex items-center justify-center rounded-lg px-3.5 py-2 font-titulo text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca disabled:cursor-not-allowed disabled:opacity-60 ${estilos[variante]} ${className}`}
+      className={`${claseBoton(variante, tamano)} ${className}`}
     >
       {cargando ? 'Un momento…' : children}
     </button>

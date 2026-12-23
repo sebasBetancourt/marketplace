@@ -3,6 +3,7 @@ import { Check, Copy, MessageCircle, Send } from 'lucide-react'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { useInvitarCliente, type ClienteDetalle } from '@/features/clientes/api'
 import { formatoFechaHora } from '@/lib/fecha'
 import { urlTienda } from '@/lib/urls'
@@ -70,7 +71,7 @@ export function TarjetaCuentaTienda({ cliente: c, puedeInvitar }: { cliente: Cli
                   href={`https://wa.me/${telefono}?text=${mensaje}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
+                  className={claseBoton('primario')}
                 >
                   <MessageCircle className="size-4" aria-hidden="true" /> Enviar por WhatsApp
                 </a>

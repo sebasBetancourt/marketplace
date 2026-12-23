@@ -343,7 +343,7 @@ function Activacion({ sucursal }: { sucursal: Sucursal }) {
       ) : confirmando ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-zinc-800">¿Desactivar {sucursal.nombre}?</span>
-          <Boton cargando={cambiar.isPending} onClick={() => aplicar(false)} className="!bg-red-700 hover:!bg-red-800">
+          <Boton cargando={cambiar.isPending} onClick={() => aplicar(false)} variante="peligro">
             Sí, desactivar
           </Boton>
           <Boton variante="texto" onClick={() => setConfirmando(false)}>

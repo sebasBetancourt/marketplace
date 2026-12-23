@@ -7,6 +7,7 @@ import { Logo } from '@/components/Logo'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { Campo } from '@/components/ui/Campo'
 import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
@@ -18,7 +19,7 @@ import { formatoCOP, formatoMiles } from '@/lib/formato'
 import { urlTienda } from '@/lib/urls'
 
 const claseEnlace =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50 [&_svg]:shrink-0'
+  `${claseBoton('secundario')} [&_svg]:shrink-0 px-2`
 
 // Guía de despacho (docs/plan-fase4-despacho.md): en pantalla, una copia con los botones
 // para entregar; al imprimir, dos copias (original para el cliente y copia para la distribuidora, D10).
@@ -282,7 +283,7 @@ function Compartir({ g }: { g: Guia }) {
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               <MessageCircle className="size-4" aria-hidden="true" /> Enviar por WhatsApp
             </a>
@@ -334,7 +335,7 @@ function Anular({ id }: { id: number }) {
       <Campo etiqueta="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />
       {anular.isError && <Alerta tipo="error">{anular.error.message}</Alerta>}
       <div className="flex gap-2">
-        <Boton className="!bg-red-700 hover:!bg-red-800" cargando={anular.isPending} onClick={() => anular.mutate(motivo, { onSuccess: () => setAbierto(false) })}>
+        <Boton variante="peligro" cargando={anular.isPending} onClick={() => anular.mutate(motivo, { onSuccess: () => setAbierto(false) })}>
           Anular guía
         </Boton>
         <Boton variante="secundario" onClick={() => setAbierto(false)}>

@@ -11,6 +11,7 @@ import { POR_PAGINA, useBandeja, type EstadoPedido, type FilaBandeja } from '@/f
 import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
+import { Paginacion } from '@/components/ui/Paginacion'
 
 // Primero lo que pide atención: los nuevos y los que están en negociación.
 const pestanas: { valor: EstadoPedido | undefined; texto: string }[] = [
@@ -83,9 +84,6 @@ export function PedidosPage() {
     )
   }
 
-  const desde = datos ? (datos.pagina - 1) * datos.por_pagina + 1 : 0
-  const hasta = datos ? Math.min(datos.pagina * datos.por_pagina, datos.total) : 0
-  const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / POR_PAGINA)) : 1
   const columnas = conProveedor ? 6 : 5
 
   return (
@@ -184,29 +182,7 @@ export function PedidosPage() {
           </div>
         )}
 
-        {datos && datos.total > 0 && (
-          <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2.5 text-sm text-zinc-600">
-            <span>
-              {desde}–{hasta} de {datos.total}
-            </span>
-            <div className="flex gap-2">
-              <button
-                onClick={() => irAPagina(pagina - 1)}
-                disabled={pagina <= 1}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50 disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              <button
-                onClick={() => irAPagina(pagina + 1)}
-                disabled={pagina >= totalPaginas}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50 disabled:opacity-40"
-              >
-                Siguiente
-              </button>
-            </div>
-          </div>
-        )}
+        {datos && <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={datos.total} onCambiar={irAPagina} />}
       </Tarjeta>
     </>
   )

@@ -162,7 +162,7 @@ function Sucursal({ clienteId, s, varias }: { clienteId: number; s: EstadoCuenta
       )}
 
       {cerradas.length > 0 && (
-        <details className="rounded-xl border border-zinc-200 bg-white text-sm">
+        <details className="rounded-xl bg-white text-sm shadow-tarjeta">
           <summary className="cursor-pointer px-4 py-3 font-semibold">Cuentas pagadas y anuladas ({cerradas.length})</summary>
           <ul className="divide-y divide-zinc-100 border-t border-zinc-100">
             {cerradas.map((c) => (
@@ -297,7 +297,7 @@ function FilaCuenta({ c, saldoFavor, gestiona }: { c: CuentaEstado; saldoFavor: 
                   />
                 </div>
                 <Boton
-                  className="!bg-red-700 hover:!bg-red-800"
+                  variante="peligro"
                   cargando={anular.isPending}
                   onClick={() => anular.mutate({ id: c.id, motivo }, { onSuccess: () => setAccion(null) })}
                 >

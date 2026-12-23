@@ -8,6 +8,7 @@ import { usePendientes } from '@/features/facturacion/api'
 import { textoEstado } from '@/features/facturacion/textos'
 import type { SubpedidoPanel } from '@/features/pedidos/api'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 // Facturas del pedido y lo que falta facturar (D8c): a mano cuando se quiera
 // desde que está confirmado; al entregarlo, el panel lo ofrece.
@@ -53,7 +54,7 @@ export function FacturasDelPedido({ sub }: { sub: SubpedidoPanel }) {
           {emite && (
             <Link
               to={`/facturacion/nueva?subpedido=${sub.id}`}
-              className="inline-flex items-center rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               Facturar
             </Link>

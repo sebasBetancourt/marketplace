@@ -139,7 +139,7 @@ function Anular({ id }: { id: number }) {
       <Campo etiqueta="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />
       {anular.isError && <Alerta tipo="error">{anular.error.message}</Alerta>}
       <div className="flex gap-2">
-        <Boton className="!bg-red-700 hover:!bg-red-800" cargando={anular.isPending} onClick={() => anular.mutate(motivo, { onSuccess: () => setAbierto(false) })}>
+        <Boton variante="peligro" cargando={anular.isPending} onClick={() => anular.mutate(motivo, { onSuccess: () => setAbierto(false) })}>
           Anular recibo
         </Boton>
         <Boton variante="secundario" onClick={() => setAbierto(false)}>

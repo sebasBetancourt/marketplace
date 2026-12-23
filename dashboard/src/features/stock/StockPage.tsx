@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
+import { claseBoton } from '@/components/ui/claseBoton'
 import { Campo } from '@/components/ui/Campo'
 import { Insignia } from '@/components/ui/Insignia'
 import { Selector } from '@/components/ui/Selector'
@@ -74,14 +75,14 @@ export function StockPage() {
     <div className="flex flex-wrap items-center gap-2">
       <Link
         to="/stock/movimientos"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+        className={claseBoton('secundario')}
       >
         Historial
       </Link>
       {puedeAjustar && (
         <Link
           to="/stock/importar"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+          className={claseBoton('secundario')}
         >
           <Upload className="size-4" aria-hidden="true" /> Importar CSV
         </Link>

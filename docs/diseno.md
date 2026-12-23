@@ -55,14 +55,37 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 - **Encabezado de sección** (`PageHeader`): compacto, con ícono, título y acciones a la derecha.
 - **Contenido** dentro de `Tarjeta` (blanca, borde gris, esquinas `xl`).
 
+### Kit de admin (desde el 23 de diciembre de 2026)
+
+El panel sigue la estructura del kit de admin tipo Polaris del archivo de la comunidad de Figma *Digital Downloads*
+(botones, tarjetas, métricas, banners, tablas y paginación), **con la paleta de S.T.A.R** (rojo, negro y blanco) y
+nuestros textos. No se copian logos, imágenes ni textos del kit.
+
+- **Fondo** gris claro (`#f1f1f1`); el contenido va en **tarjetas blancas sin borde** con sombra fina (`shadow-tarjeta`).
+- **Encabezado de tarjeta** (`EncabezadoTarjeta`): ícono en un cuadrito suave, título y, a la derecha, un dato
+  ("12 filas", "1 de 3 listos") o acciones (flechas, "Ver vencidos").
+- **Métricas** (`Metrica`): ícono y título, la cifra grande en Barlow, un pie corto y, si hay serie por día, una mini
+  gráfica de área (`Sparkline`). La primera métrica de un informe va en rojo; las demás en negro. La tarjeta entera
+  enlaza al detalle.
+- **Medidor de dona** (`Medidor`): una parte sobre un total (por ejemplo, vencido sobre lo que te deben).
+- **Banners** (`Alerta`): ícono a la izquierda, mensaje con su enlace de acción y, si es informativo, la X para
+  cerrarlo. Tipos: `info`, `exito`, `aviso` y `error`.
+- **Paginación** (`Paginacion`): "Mostrando 1 a 50 de 120" a la izquierda y páginas numeradas con flechas a la derecha.
+- Inicio: banner de pedidos por atender, métricas (pedidos, ventas del mes, por cobrar), cartera vencida en dona y por
+  edades, y los primeros pasos.
+
 ### Botones
+
+Relieve del kit: luz arriba y sombra abajo; al presionar quedan hundidos. Tres tamaños (`slim`, `mediano`, `grande`).
+Los enlaces que se ven como botón usan `claseBoton(variante, tamano)`; nunca clases sueltas.
 
 | Variante | Uso |
 |---|---|
 | `primario` (negro) | La acción principal de la pantalla. Una sola por pantalla. |
+| `secundario` (blanco con relieve) | Acciones alternativas, "Cancelar". |
 | `marca` (rojo) | Destacar algo propio de S.T.A.R. Con moderación. |
-| `secundario` (blanco con borde) | Acciones alternativas, "Cancelar". |
-| `texto` | Acciones menores dentro de un texto o una lista. |
+| `peligro` (rojo oscuro) | Anular, rechazar o desactivar, siempre después de confirmar. |
+| `texto` | Acciones menores dentro de un texto, una tarjeta o una lista. |
 
 ### Estados vacíos (`EstadoVacio`)
 

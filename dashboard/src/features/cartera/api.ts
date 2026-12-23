@@ -25,13 +25,14 @@ function useAlGuardar() {
   }
 }
 
-export function useResumenCartera(f: { q?: string; filtro?: FiltroCartera }) {
+export function useResumenCartera(f: { q?: string; filtro?: FiltroCartera }, o: { habilitado?: boolean } = {}) {
   const { parametro: sucursal } = useSucursalActual()
   return useQuery({
     queryKey: ['cartera', f, sucursal],
     queryFn: () =>
       llamar(api.GET('/cartera', { params: { query: { q: f.q || undefined, filtro: f.filtro, sucursal } } })),
     placeholderData: keepPreviousData,
+    enabled: o.habilitado ?? true,
   })
 }
 

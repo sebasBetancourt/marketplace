@@ -59,7 +59,7 @@ export function EntregaDelPedido({ sub }: { sub: SubpedidoPanel }) {
               <div className="flex gap-2">
                 <Boton
                   cargando={rechazar.isPending}
-                  className="!bg-red-700 hover:!bg-red-800"
+                  variante="peligro"
                   onClick={() => rechazar.mutate(motivo, { onSuccess: () => setRechazando(false) })}
                 >
                   Rechazar entrega

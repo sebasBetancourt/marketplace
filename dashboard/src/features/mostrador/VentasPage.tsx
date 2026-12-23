@@ -10,6 +10,7 @@ import { gestionaEnCuenta } from '@/features/auth/permisos'
 import { useVentasMostrador } from '@/features/mostrador/api'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 // Ventas de mostrador, de la más reciente. Se busca por número o cliente.
 export function VentasPage() {
@@ -43,7 +44,7 @@ export function VentasPage() {
           gestionaEnCuenta(usuario, 'mostrador:vender') && (
             <Link
               to="/mostrador"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+              className={claseBoton('primario')}
             >
               <Store className="size-4" aria-hidden="true" /> Vender
             </Link>

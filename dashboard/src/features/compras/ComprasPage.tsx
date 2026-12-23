@@ -12,8 +12,9 @@ import { useCompras, useTerceros, type SoporteCompra } from '@/features/compras/
 import { textoSoporte } from '@/features/compras/textos'
 import { textoEstado } from '@/features/facturacion/textos'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
-const botonPrincipal = 'inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover'
+const botonPrincipal = claseBoton('primario')
 
 // Compras (docs/plan-fase8-9-compras-informes.md): con factura del proveedor o
 // con documento soporte, y los terceros a quienes se les compra.

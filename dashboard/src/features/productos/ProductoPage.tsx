@@ -466,7 +466,7 @@ function Moderacion({ producto }: { producto: Producto }) {
               cargando={bloquear.isPending}
               disabled={!motivo.trim()}
               onClick={() => bloquear.mutate(motivo, { onSuccess: () => setAbierto(false) })}
-              className="!bg-red-700 hover:!bg-red-800"
+              variante="peligro"
             >
               Bloquear producto
             </Boton>

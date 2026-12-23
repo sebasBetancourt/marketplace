@@ -8,6 +8,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Insignia } from '@/components/ui/Insignia'
 import { POR_PAGINA, useProveedores, type EstadoProveedor, type ProveedorFila } from '@/features/proveedores/api'
 import { estadosProveedor, visibilidades } from '@/features/proveedores/visibilidad'
+import { Paginacion } from '@/components/ui/Paginacion'
 
 const pestanas: { valor: EstadoProveedor | undefined; texto: string }[] = [
   { valor: undefined, texto: 'Todas' },
@@ -69,9 +70,6 @@ export function ProveedoresPage() {
     )
   }
 
-  const desde = datos ? (datos.pagina - 1) * datos.por_pagina + 1 : 0
-  const hasta = datos ? Math.min(datos.pagina * datos.por_pagina, datos.total) : 0
-  const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / POR_PAGINA)) : 1
 
   return (
     <>
@@ -161,29 +159,7 @@ export function ProveedoresPage() {
           </div>
         )}
 
-        {datos && datos.total > 0 && (
-          <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2.5 text-sm text-zinc-600">
-            <span>
-              {desde}–{hasta} de {datos.total}
-            </span>
-            <div className="flex gap-2">
-              <button
-                onClick={() => irAPagina(pagina - 1)}
-                disabled={pagina <= 1}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50 disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              <button
-                onClick={() => irAPagina(pagina + 1)}
-                disabled={pagina >= totalPaginas}
-                className="rounded-md border border-zinc-300 px-2.5 py-1 hover:bg-zinc-50 disabled:opacity-40"
-              >
-                Siguiente
-              </button>
-            </div>
-          </div>
-        )}
+        {datos && <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={datos.total} onCambiar={irAPagina} />}
       </Tarjeta>
     </>
   )

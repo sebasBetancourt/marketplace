@@ -22,11 +22,12 @@ export function useInformesDisponibles() {
   return useQuery({ queryKey: ['informes'], queryFn: () => llamar(api.GET('/informes')) })
 }
 
-export function useInforme(clave: ClaveInforme, f: FiltroInforme) {
+export function useInforme(clave: ClaveInforme, f: FiltroInforme, o: { habilitado?: boolean } = {}) {
   return useQuery({
     queryKey: ['informe', clave, f],
     queryFn: () => llamar(api.GET('/informes/{clave}', { params: { path: { clave }, query: f } })),
     placeholderData: keepPreviousData,
+    enabled: o.habilitado ?? true,
   })
 }
 

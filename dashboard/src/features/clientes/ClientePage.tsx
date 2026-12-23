@@ -17,6 +17,7 @@ import { EstadoPedidoInsignia } from '@/features/pedidos/EstadoPedidoInsignia'
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 export function ClientePage() {
   const { id } = useParams()
@@ -167,7 +168,7 @@ function Detalle({ cliente: c, llegada }: { cliente: ClienteDetalle; llegada: { 
           {puede(usuario, 'cartera:ver') && (
             <Link
               to={`/cartera/clientes/${c.id}`}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium shadow-xs hover:bg-zinc-50"
+              className={claseBoton('secundario')}
             >
               <Wallet className="size-4" aria-hidden="true" /> Estado de cuenta y pagos
             </Link>

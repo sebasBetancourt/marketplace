@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
 import { resumenPermisos, useModulos, usePerfiles } from '@/features/perfiles/api'
+import { claseBoton } from '@/components/ui/claseBoton'
 
 // Configuración → Perfiles: qué módulos puede usar cada miembro del equipo.
 export function PerfilesPage() {
@@ -19,7 +20,7 @@ export function PerfilesPage() {
         acciones={
           <Link
             to="/perfiles/nuevo"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
+            className={claseBoton('primario')}
           >
             <Plus className="size-4" aria-hidden="true" /> Crear perfil
           </Link>

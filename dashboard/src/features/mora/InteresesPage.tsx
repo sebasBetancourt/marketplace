@@ -7,6 +7,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { Campo } from '@/components/ui/Campo'
 import { Insignia } from '@/components/ui/Insignia'
+import { Paginacion } from '@/components/ui/Paginacion'
 import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta } from '@/features/auth/permisos'
 import { formatoDia, nombreCuenta } from '@/features/cartera/textos'
@@ -62,7 +63,7 @@ export function InteresesPage() {
       </p>
       {calcular.isSuccess && (
         <div className="mb-4">
-          <Alerta tipo="info">
+          <Alerta tipo="exito">
             Listo: {calcular.data.propuestas} cuentas con intereses por aprobar
             {calcular.data.bonos_perdidos > 0 && ` y ${calcular.data.bonos_perdidos} bonos perdidos por mora`}.
           </Alerta>
@@ -169,20 +170,8 @@ export function InteresesPage() {
             </table>
           </div>
         )}
-        {consulta.data && consulta.data.total > consulta.data.filas.length && (
-          <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-            <Boton variante="texto" disabled={pagina <= 1} onClick={() => setParams({ estado, pagina: String(pagina - 1) })}>
-              Anterior
-            </Boton>
-            <span className="text-zinc-600">Página {pagina}</span>
-            <Boton
-              variante="texto"
-              disabled={pagina * 50 >= consulta.data.total}
-              onClick={() => setParams({ estado, pagina: String(pagina + 1) })}
-            >
-              Siguiente
-            </Boton>
-          </div>
+        {consulta.data && (
+          <Paginacion pagina={pagina} porPagina={50} total={consulta.data.total} onCambiar={(p) => setParams({ estado, pagina: String(p) })} />
         )}
       </Tarjeta>
     </>
