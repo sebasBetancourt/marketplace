@@ -172,6 +172,21 @@ type CuentaEstado struct {
 	Saldo           int64      `json:"saldo"`
 	Estado          string     `json:"estado"`
 	MotivoAnulacion *string    `json:"motivo_anulacion"`
+	// Fase 10: el bono ganado con el pedido que se pierde si no se paga a tiempo
+	// (desde 5 días antes) y, solo en el panel, los intereses por aprobar.
+	BonoEnRiesgo     *BonoEnRiesgo     `json:"bono_en_riesgo"`
+	InteresPropuesto *InteresPropuesto `json:"interes_propuesto,omitempty"`
+}
+
+type BonoEnRiesgo struct {
+	Valor       int64     `json:"valor"`
+	FechaLimite time.Time `json:"fecha_limite"` // último día para pagar sin perderlo
+}
+
+type InteresPropuesto struct {
+	Valor int64     `json:"valor"`
+	Desde time.Time `json:"desde"`
+	Hasta time.Time `json:"hasta"`
 }
 
 type ReciboEstado struct {
@@ -317,6 +332,9 @@ func (s *Service) armarEstado(ctx context.Context, clienteID int64, prov pgtype.
 				e.Edades.Mas90 += c.Saldo
 			}
 		}
+	}
+	if err := s.avisosMora(ctx, &res, clienteID, ids, pos, prov.Valid, hoy); err != nil {
+		return res, err
 	}
 	recibos, err := s.q.RecibosDeCliente(ctx, db.RecibosDeClienteParams{ClienteID: clienteID, SucursalIds: ids})
 	if err != nil {
@@ -519,4 +537,44 @@ func (s *Service) PagoFinal(ctx context.Context, actor auth.Sesion, cuentaID int
 		}
 	}
 	return res, nil
+}
+
+// avisosMora agrega a cada cuenta el bono en riesgo y, en el panel, los
+// intereses por aprobar (docs/plan-fase10-mora-entrega.md).
+func (s *Service) avisosMora(ctx context.Context, res *EstadoCuentaCliente, clienteID int64, ids []int64, pos map[int64]int, panel bool, hoy time.Time) error {
+	cuenta := func(suc, id int64) *CuentaEstado {
+		e := &res.Sucursales[pos[suc]]
+		for i := range e.Cuentas {
+			if e.Cuentas[i].ID == id {
+				return &e.Cuentas[i]
+			}
+		}
+		return nil
+	}
+	riesgo, err := s.q.BonosEnRiesgo(ctx, db.BonosEnRiesgoParams{ClienteID: clienteID, SucursalIds: ids, Hoy: Fecha(hoy)})
+	if err != nil {
+		return err
+	}
+	for _, b := range riesgo {
+		if c := cuenta(b.SucursalID, b.CuentaID); c != nil && b.Valor > 0 {
+			c.BonoEnRiesgo = &BonoEnRiesgo{Valor: b.Valor, FechaLimite: b.FechaLimite.Time}
+		}
+	}
+	if !panel {
+		return nil
+	}
+	props, err := s.q.InteresesPropuestosDeCliente(ctx, db.InteresesPropuestosDeClienteParams{ClienteID: clienteID, SucursalIds: ids})
+	if err != nil {
+		return err
+	}
+	for _, p := range props {
+		for _, e := range res.Sucursales {
+			for i := range e.Cuentas {
+				if e.Cuentas[i].ID == p.CuentaID {
+					e.Cuentas[i].InteresPropuesto = &InteresPropuesto{Valor: p.Valor, Desde: p.Desde.Time, Hasta: p.Hasta.Time}
+				}
+			}
+		}
+	}
+	return nil
 }

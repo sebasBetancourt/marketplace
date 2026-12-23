@@ -398,6 +398,8 @@ type SubpedidoCliente struct {
 	Totales Totales `json:"totales"`
 	// La guía de despacho vigente (la ferretería la ve y la descarga); null = sin despachar.
 	Despachado *GuiaPedido `json:"despachado"`
+	// Si la entrega confirmada tiene foto (se descarga por /pedidos/mios/subpedidos/{id}/entrega/foto).
+	FotoEntrega bool `json:"foto_entrega"`
 	// Sus facturas electrónicas validadas (solo las reales, no las de prueba).
 	Facturas      []FacturaPedido `json:"facturas"`
 	MotivoEstado  *string         `json:"motivo_estado"`
@@ -526,6 +528,13 @@ func (s *Service) ObtenerMio(ctx context.Context, clienteID, id int64) (PedidoCl
 	}
 	for i := range res.Subpedidos {
 		res.Subpedidos[i].Facturas = []FacturaPedido{}
+		if res.Subpedidos[i].Estado == db.EstadoPedidoEntregado {
+			_, err := s.q.FotoEntregaDeCliente(ctx, db.FotoEntregaDeClienteParams{SubpedidoID: res.Subpedidos[i].ID, ClienteID: clienteID})
+			if err != nil && !database.NoEncontrado(err) {
+				return PedidoCliente{}, err
+			}
+			res.Subpedidos[i].FotoEntrega = err == nil
+		}
 	}
 	facturas, err := s.q.FacturasDeSubpedidos(ctx, ids)
 	if err != nil {
@@ -772,6 +781,8 @@ type SubpedidoPanel struct {
 	Cuenta *cartera.CuentaPedido `json:"cuenta"`
 	// La guía de despacho vigente; null = sin guía.
 	Guia *GuiaPedido `json:"guia"`
+	// La prueba de entrega vigente: la confirmada o la que reportó el transportista (fase 10).
+	Entrega *EntregaPanel `json:"entrega"`
 	// Sus facturas electrónicas (también las de prueba y las que no se validaron).
 	Facturas []FacturaPedido `json:"facturas"`
 	// Condición del cliente en la sucursal y su cupo: la sugerencia al confirmar.
@@ -823,6 +834,9 @@ func (s *Service) ObtenerPanel(ctx context.Context, actor auth.Sesion, id int64)
 	}
 	for _, g := range guias {
 		res.Guia = guiaPedido(g)
+	}
+	if res.Entrega, err = entregaDe(ctx, s.q, p.ID); err != nil {
+		return SubpedidoPanel{}, err
 	}
 	facturas, err := s.q.FacturasDeSubpedidos(ctx, []int64{p.ID})
 	if err != nil {
@@ -909,6 +923,10 @@ func bloquear(ctx context.Context, q *db.Queries, actor auth.Sesion, id int64) (
 }
 
 func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64, nuevo db.EstadoPedido, motivo string, venta VentaPedida, m auth.Meta) error {
+	return s.cambiarEstado(ctx, actor, id, nuevo, motivo, venta, nil, m)
+}
+
+func (s *Service) cambiarEstado(ctx context.Context, actor auth.Sesion, id int64, nuevo db.EstadoPedido, motivo string, venta VentaPedida, prueba *PruebaEntrega, m auth.Meta) error {
 	motivo, err := validacion.Texto("motivo", motivo, motivoMaximo, false)
 	if err != nil {
 		return err
@@ -962,6 +980,10 @@ func (s *Service) CambiarEstado(ctx context.Context, actor auth.Sesion, id int64
 			}
 		}
 		if nuevo == db.EstadoPedidoEntregado {
+			// La prueba de entrega: la foto del panel, la que reportó el transportista o ninguna (fase 10, D7).
+			if err := s.registrarEntrega(ctx, q, actor, sp, prueba, m); err != nil {
+				return err
+			}
 			if err := ganarBono(ctx, q, sp.ID, actor.UsuarioID); err != nil {
 				return err
 			}

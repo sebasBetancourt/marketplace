@@ -21,6 +21,7 @@ const maxBytesPrivado = 10 << 20 // 10 MiB: un PDF escaneado pesa más que una f
 var (
 	ErrSoporteMuyGrande = errors.New("el archivo pesa más de 10 MB")
 	ErrSoporteTipo      = errors.New("solo se aceptan fotos (JPEG, PNG o WebP) o PDF")
+	ErrFotoTipo         = errors.New("solo se aceptan fotos (JPEG, PNG o WebP)")
 	nombrePrivadoValido = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|webp|pdf|xml)$`)
 )
 
@@ -51,6 +52,25 @@ func (a *Privado) Guardar(r io.Reader) (string, error) {
 			return "", ErrSoporteTipo
 		}
 		ext, err = ".pdf", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return a.escribir(datos, ext)
+}
+
+// GuardarFoto es Guardar solo para imágenes (la prueba de entrega).
+func (a *Privado) GuardarFoto(r io.Reader) (string, error) {
+	datos, err := io.ReadAll(io.LimitReader(r, maxBytesPrivado+1))
+	if err != nil {
+		return "", err
+	}
+	if len(datos) > maxBytesPrivado {
+		return "", ErrSoporteMuyGrande
+	}
+	ext, err := extensionDe(datos)
+	if errors.Is(err, ErrTipo) {
+		return "", ErrFotoTipo
 	}
 	if err != nil {
 		return "", err

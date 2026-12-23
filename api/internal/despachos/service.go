@@ -39,6 +39,7 @@ var (
 	ErrSoloCuenta  = errors.New("solo la distribuidora despacha")
 	ErrYaTieneGuia = errors.New("el pedido ya tiene una guía vigente")
 	ErrGuiaAnulada = errors.New("la guía está anulada")
+	ErrYaReportada = errors.New("la entrega ya se reportó")
 )
 
 type Service struct {
@@ -347,6 +348,8 @@ type GuiaPublica struct {
 		Cantidad int32  `json:"cantidad"`
 	} `json:"productos"`
 	CobrarAlEntregar *int64 `json:"cobrar_al_entregar"` // de contado: el total con IVA
+	// Cuándo reportó el transportista la entrega (fase 10); null = sin reportar.
+	EntregaReportada *time.Time `json:"entrega_reportada"`
 }
 
 func (s *Service) Publica(ctx context.Context, token string) (GuiaPublica, error) {
@@ -389,7 +392,67 @@ func (s *Service) Publica(ctx context.Context, token string) (GuiaPublica, error
 		total := d.Totales.Total
 		res.CobrarAlEntregar = &total
 	}
+	rep, err := s.q.EntregaReportada(ctx, g.SubpedidoID)
+	if err == nil {
+		res.EntregaReportada = &rep.CreadoEn.Time
+	} else if !database.NoEncontrado(err) {
+		return GuiaPublica{}, err
+	}
 	return res, nil
+}
+
+const notaEntregaMaxima = 500
+
+// ReportarEntrega: el transportista, desde el enlace de la guía, sube la foto
+// de la entrega. Queda "reportada" hasta que la oficina la confirme al marcar
+// entregado (o la rechace); el pedido no cambia de estado (fase 10, D7).
+func (s *Service) ReportarEntrega(ctx context.Context, token, foto, nota string, m auth.Meta) error {
+	token = strings.TrimSpace(token)
+	if token == "" || len(token) > 100 {
+		return auth.ErrNoEncontrado
+	}
+	if foto == "" {
+		return validacion.Nuevo("foto", "Toma la foto de la entrega")
+	}
+	nota, err := validacion.Texto("nota", nota, notaEntregaMaxima, false)
+	if err != nil {
+		return err
+	}
+	return database.EnTx(ctx, s.pool, func(q *db.Queries) error {
+		id, err := q.GuiaPorEnlace(ctx, auth.HashToken(token))
+		if database.NoEncontrado(err) {
+			return auth.ErrNoEncontrado
+		}
+		if err != nil {
+			return err
+		}
+		g, err := q.ObtenerGuia(ctx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := q.EntregaReportada(ctx, g.SubpedidoID); err == nil {
+			return ErrYaReportada
+		} else if !database.NoEncontrado(err) {
+			return err
+		}
+		eid, err := q.CrearEntrega(ctx, db.CrearEntregaParams{
+			ProveedorID: g.ProveedorID, SucursalID: g.SucursalID, SubpedidoID: g.SubpedidoID,
+			GuiaID: pgtype.Int8{Int64: g.ID, Valid: true}, Foto: pgtype.Text{String: foto, Valid: true},
+			Nota: pgtype.Text{String: nota, Valid: nota != ""}, Origen: "enlace", Estado: "reportada",
+		})
+		if _, dup := database.ViolacionUnica(err); dup {
+			return ErrYaReportada
+		}
+		if err != nil {
+			return err
+		}
+		prov := g.ProveedorID
+		s.audit.RegistrarCon(ctx, q, auditoria.Evento{
+			ProveedorID: &prov, Accion: auditoria.EntregaReportada, Entidad: "entrega", EntidadID: &eid,
+			IP: m.IP, UserAgent: m.UserAgent, Datos: map[string]any{"subpedido_id": g.SubpedidoID, "guia_id": g.ID},
+		})
+		return nil
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -502,6 +565,8 @@ type Despacho struct {
 	ConfirmadoEn *time.Time   `json:"confirmado_en"`
 	Dias         int          `json:"dias"` // desde la confirmación
 	Guia         *ResumenGuia `json:"guia"`
+	// La entrega que reportó el transportista y falta confirmar (fase 10).
+	EntregaReportadaEn *time.Time `json:"entrega_reportada_en"`
 }
 
 func (s *Service) Despachos(ctx context.Context, actor auth.Sesion, sucursal *int64, conGuia *bool) ([]Despacho, error) {
@@ -557,6 +622,10 @@ func (s *Service) Despachos(ctx context.Context, actor auth.Sesion, sucursal *in
 			t := f.ConfirmadoEn.Time
 			d.ConfirmadoEn = &t
 			d.Dias = int(hoy.Sub(cartera.Dia(t)).Hours() / 24)
+		}
+		if f.EntregaID.Valid {
+			t := f.EntregaReportadaEn.Time
+			d.EntregaReportadaEn = &t
 		}
 		if f.GuiaID.Valid {
 			d.Guia = &ResumenGuia{ID: f.GuiaID.Int64, Numero: NumeroGuia(f.GuiaPrefijo.String, f.GuiaNumero.Int32), CreadoEn: f.GuiaEn.Time}

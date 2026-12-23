@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, ClipboardX, FileText, Gift, MessageCircle, Truck } from "lucide-react";
+import { Camera, CircleCheck, ClipboardX, FileText, Gift, MessageCircle, Truck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EstadoVacio } from "@/components/EstadoVacio";
@@ -139,6 +139,18 @@ function Subpedido({ pedidoId, sub, alCambiar }: { pedidoId: number; sub: Subped
           <Link href={`/mis-pedidos/guias/${sub.despachado.id}`} className="font-semibold underline">
             Ver guía
           </Link>
+        </div>
+      )}
+
+      {sub.foto_entrega && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-100 p-3 text-sm">
+          <p className="flex items-center gap-2">
+            <Camera className="size-4 shrink-0" aria-hidden="true" />
+            <span>El proveedor dejó una foto de la entrega</span>
+          </p>
+          <a href={`/api/pedidos/mios/subpedidos/${sub.id}/entrega/foto`} target="_blank" rel="noreferrer" className="font-semibold underline">
+            Ver foto
+          </a>
         </div>
       )}
 

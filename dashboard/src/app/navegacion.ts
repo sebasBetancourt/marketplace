@@ -10,6 +10,7 @@ import {
   Inbox,
   LayoutGrid,
   Plug,
+  Scale,
   ShieldCheck,
   ShoppingBag,
   ShoppingBasket,
@@ -67,6 +68,7 @@ export const navegacion: ItemNavegacion[] = [
   { ruta: '/integraciones', etiqueta: 'Integraciones', icono: Plug, grupo: 'administracion', permisos: ['distribuidora:configurar'], soloCuenta: true, sinonimos: ['factus', 'conexiones', 'credenciales', 'API'] },
   { ruta: '/mi-distribuidora', etiqueta: 'Mi distribuidora', icono: Building2, grupo: 'administracion', permisos: ['distribuidora:configurar'], sinonimos: ['configuración', 'precios', 'visibilidad', 'whatsapp'] },
   { ruta: '/proveedores', etiqueta: 'Proveedores', icono: Store, grupo: 'administracion', permisos: ['proveedores:administrar'], sinonimos: ['distribuidoras'] },
+  { ruta: '/usura', etiqueta: 'Tasa de usura', icono: Scale, grupo: 'administracion', permisos: ['proveedores:administrar'], sinonimos: ['intereses', 'mora', 'superfinanciera'] },
 ]
 
 export function visible(item: ItemNavegacion, usuario: Usuario) {

@@ -187,6 +187,11 @@ Desde la fase 3 (`docs/plan-fase3-cartera.md`): `cartera:ver` y `cartera:gestion
 | Superadmin | Todas las cuentas | Nada (403) |
 | Ferretería (tienda) | Su estado de cuenta con cada sucursal, con su cupo (`/ferreteria/estado-cuenta`) | — |
 
+- **Intereses de mora** (fase 10): los ve `cartera:ver` y los aprueba o descarta `cartera:gestionar`, igual que el
+  interés propio de un cliente. La tasa de la sucursal (y si la foto de entrega es obligatoria) la fija el dueño con
+  `sucursales:administrar`. La **tasa de usura** solo la registra el superadmin (`POST /mora/usura`).
+- **Prueba de entrega** (fase 10): subir la foto y confirmar o rechazar la reportada, `pedidos:gestionar`; ver la
+  foto, `pedidos:ver`. El transportista reporta sin sesión con el token de la guía.
 - Quien confirma pedidos (`pedidos:gestionar`) elige contado o crédito; el **cupo** en el detalle del pedido solo lo ve
   quien tiene `cartera:ver`.
 - Las cuentas bancarias se ven con `cartera:ver`, `caja:ver`, `mostrador:vender` o `pedidos:gestionar` (para elegir la

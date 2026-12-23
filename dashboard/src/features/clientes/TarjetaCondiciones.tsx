@@ -17,6 +17,7 @@ import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
 import { VendedorDelCliente } from '@/features/vendedores/Vendedor'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
+import { TasaMoraDelCliente } from '@/features/mora/TasaMoraDelCliente'
 
 // Condiciones comerciales y bloqueo, una tarjeta por sucursal donde es cliente
 // (la del selector, o todas las visibles). Las define la cuenta; el superadmin
@@ -95,6 +96,7 @@ function TarjetaSucursal({
       )}
 
       {!conCuenta && <VendedorDelCliente clienteId={clienteId} sucursalId={c.sucursal_id} vendedorId={c.vendedor_id} vendedor={c.vendedor} />}
+      {!conCuenta && c.forma_pago === 'credito' && <TasaMoraDelCliente clienteId={clienteId} sucursalId={c.sucursal_id} />}
 
       <div className="border-t border-zinc-100 px-4 py-3">
         {editando === 'bloqueo' ? (

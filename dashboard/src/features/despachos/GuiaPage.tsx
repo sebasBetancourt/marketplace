@@ -12,7 +12,6 @@ import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta, puede } from '@/features/auth/permisos'
 import { CobroEntrega } from '@/features/caja/CobroEntrega'
 import { generaGuias, useAnularGuia, useCompartirGuia, useGuia, type Guia } from '@/features/despachos/api'
-import { useCambiarEstado } from '@/features/pedidos/api'
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
@@ -213,9 +212,8 @@ function Fila({ texto, valor, fuerte }: { texto: string; valor: number; fuerte?:
 }
 
 function MarcarEntregado({ g }: { g: Guia }) {
-  const cambiar = useCambiarEstado(g.subpedido_id)
   const queryClient = useQueryClient()
-  // De contado: entregar registra el cobro en la caja.
+  // Entregar pide la prueba de entrega y, de contado, el cobro (entra a la caja).
   const [cobrando, setCobrando] = useState(false)
   const conCobro = g.datos.forma_pago === 'contado' && g.datos.totales.total > 0
   const alEntregar = () => {
@@ -227,7 +225,7 @@ function MarcarEntregado({ g }: { g: Guia }) {
         <CobroEntrega
           subpedidoId={g.subpedido_id}
           sucursalId={g.sucursal_id}
-          total={g.datos.totales.total}
+          total={conCobro ? g.datos.totales.total : 0}
           onListo={alEntregar}
           onCancelar={() => setCobrando(false)}
         />
@@ -237,15 +235,7 @@ function MarcarEntregado({ g }: { g: Guia }) {
   return (
     <Tarjeta className="flex flex-col gap-2 p-4 text-sm">
       <p className="text-zinc-700">¿Ya la recibieron? Al marcarlo, la cuenta por cobrar empieza a vencer y el enlace externo deja de servir.</p>
-      {cambiar.isError && <Alerta tipo="error">{cambiar.error.message}</Alerta>}
-      <Boton
-        className="w-full sm:w-fit"
-        cargando={cambiar.isPending}
-        onClick={() => {
-          if (conCobro) return setCobrando(true)
-          if (confirm(`¿Marcar el pedido #${g.pedido_id} como entregado?`)) cambiar.mutate({ estado: 'entregado' }, { onSuccess: alEntregar })
-        }}
-      >
+      <Boton className="w-full sm:w-fit" onClick={() => setCobrando(true)}>
         Marcar como entregado
       </Boton>
     </Tarjeta>

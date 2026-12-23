@@ -104,10 +104,18 @@ Las cinco fases están hechas (11 de diciembre de 2026).
   *Bonos → Reporte*: hoy (saldo que se debe, por vencer en 15 días, reservado) y en el periodo (entregado, usado
   neto de devoluciones, vencido y ajustes), más los 10 clientes con más saldo.
 
+## Pérdida por mora (fase 10)
+
+- Cada sucursal fija los **días vencida** para perder el bono (`sucursales.dias_perdida_bono`; 0 = no se pierde).
+- La tarea de `internal/mora` (cada hora) busca las cuentas de pedidos a crédito con saldo, vencidas hace N días o
+  más y con bono ganado: reduce sus lotes hasta donde alcance y registra `perdida_por_mora`, **una sola vez** por
+  cuenta (`cuentas_por_cobrar.bono_perdido_en`). No se recupera al pagar.
+- Aviso desde **5 días antes** del último día para pagar, en el estado de cuenta del panel y de la tienda.
+
 ## Pendiente
 
 - El "pendiente por ganar" de *Mi billetera* no descuenta el saldo reservado en esos pedidos (el estimado de cada
   pedido sí). Es una guía.
-- Con el módulo contable (`contabilidad.md`): billetera por sucursal, pérdida del bono ganado con una factura en
-  mora (`perdida_por_mora`) y reversión del bono cuando hay devolución con nota crédito. En la factura electrónica el
+- Con el módulo contable (`contabilidad.md`): billetera por sucursal y reversión del bono cuando hay devolución con
+  nota crédito. En la factura electrónica el
   bono va como descuento comercial antes del IVA (decidido el 15 de diciembre de 2026).

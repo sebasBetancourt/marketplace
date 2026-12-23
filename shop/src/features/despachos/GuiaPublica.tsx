@@ -6,6 +6,7 @@ import { EstadoVacio } from "@/components/EstadoVacio";
 import { Logo } from "@/components/Logo";
 import { Seccion } from "@/components/Seccion";
 import { Alerta } from "@/components/ui/Alerta";
+import { ReportarEntrega } from "@/features/despachos/ReportarEntrega";
 import type { components } from "@/lib/api/schema";
 import { api } from "@/lib/api/client";
 import { esErrorApi, llamar } from "@/lib/api/errores";
@@ -127,6 +128,8 @@ export function GuiaPublica({ token }: { token: string }) {
         </ul>
         {guia.notas && <p className="mt-3 text-sm text-zinc-800">Notas: {guia.notas}</p>}
       </Seccion>
+
+      <ReportarEntrega token={token} reportadaEn={guia.entrega_reportada} />
 
       {whatsappProveedor && (
         <p className="text-center text-sm text-zinc-700">

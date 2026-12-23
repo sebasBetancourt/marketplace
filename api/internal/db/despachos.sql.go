@@ -275,13 +275,15 @@ SELECT pp.id, pp.pedido_id, pp.sucursal_id, su.nombre AS sucursal_nombre, pp.for
        m.nombre AS municipio, m.departamento,
        (SELECT max(e.creado_en) FROM pedido_eventos e
          WHERE e.pedido_proveedor_id = pp.id AND e.estado_nuevo = 'confirmado')::timestamptz AS confirmado_en,
-       g.id AS guia_id, g.prefijo AS guia_prefijo, g.numero AS guia_numero, g.creado_en AS guia_en
+       g.id AS guia_id, g.prefijo AS guia_prefijo, g.numero AS guia_numero, g.creado_en AS guia_en,
+       er.id AS entrega_id, er.creado_en AS entrega_reportada_en
 FROM pedidos_proveedor pp
 JOIN pedidos p ON p.id = pp.pedido_id
 JOIN clientes c ON c.id = p.cliente_id
 JOIN sucursales su ON su.id = pp.sucursal_id
 LEFT JOIN municipios m ON m.codigo = c.municipio_codigo
 LEFT JOIN guias_despacho g ON g.subpedido_id = pp.id AND g.anulada_en IS NULL
+LEFT JOIN entregas_subpedido er ON er.subpedido_id = pp.id AND er.estado = 'reportada'
 WHERE pp.estado = 'confirmado'
   AND ($1::bigint IS NULL OR pp.proveedor_id = $1)
   AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))
@@ -297,25 +299,27 @@ type ListarDespachosParams struct {
 }
 
 type ListarDespachosRow struct {
-	ID               int64
-	PedidoID         int64
-	SucursalID       int64
-	SucursalNombre   string
-	FormaPago        pgtype.Text
-	BonoAplicado     pgtype.Int8
-	DireccionEntrega string
-	ClienteID        int64
-	RazonSocial      string
-	Telefono         string
-	Latitud          pgtype.Numeric
-	Longitud         pgtype.Numeric
-	Municipio        pgtype.Text
-	Departamento     pgtype.Text
-	ConfirmadoEn     pgtype.Timestamptz
-	GuiaID           pgtype.Int8
-	GuiaPrefijo      pgtype.Text
-	GuiaNumero       pgtype.Int4
-	GuiaEn           pgtype.Timestamptz
+	ID                 int64
+	PedidoID           int64
+	SucursalID         int64
+	SucursalNombre     string
+	FormaPago          pgtype.Text
+	BonoAplicado       pgtype.Int8
+	DireccionEntrega   string
+	ClienteID          int64
+	RazonSocial        string
+	Telefono           string
+	Latitud            pgtype.Numeric
+	Longitud           pgtype.Numeric
+	Municipio          pgtype.Text
+	Departamento       pgtype.Text
+	ConfirmadoEn       pgtype.Timestamptz
+	GuiaID             pgtype.Int8
+	GuiaPrefijo        pgtype.Text
+	GuiaNumero         pgtype.Int4
+	GuiaEn             pgtype.Timestamptz
+	EntregaID          pgtype.Int8
+	EntregaReportadaEn pgtype.Timestamptz
 }
 
 // Lo confirmado sin entregar, para organizar la salida (con o sin guía).
@@ -348,6 +352,8 @@ func (q *Queries) ListarDespachos(ctx context.Context, arg ListarDespachosParams
 			&i.GuiaPrefijo,
 			&i.GuiaNumero,
 			&i.GuiaEn,
+			&i.EntregaID,
+			&i.EntregaReportadaEn,
 		); err != nil {
 			return nil, err
 		}

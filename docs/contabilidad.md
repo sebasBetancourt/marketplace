@@ -424,7 +424,7 @@ mostrador copian el suyo (o el de quien confirma o vende) y se puede corregir en
 | Bonos | Reglas y **billetera por sucursal**. La billetera actual de cada proveedor pasa a su sucursal *Principal*. Nuevos movimientos: `perdida_por_mora` y reversión por devolución. |
 | Bono en el pedido | Sin cambios: sigue como descuento antes del IVA. |
 | Permisos | De roles fijos a módulos, niveles y sucursales por usuario. |
-| Despacho | La guía puede, a futuro, marcar el pedido como entregado con foto. |
+| Despacho | El transportista reporta la entrega con foto desde la guía y la oficina la confirma (fase 10). |
 
 ## 16. Fases
 
@@ -454,8 +454,11 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 9. ✅ **Informes y exportación** (ocho informes, CSV y vendedores).
    Implementadas el 22 de diciembre de 2026 contra un Factus falso; el documento soporte y su nota quedan por probar en
    el sandbox real. Detalle en [`plan-fase8-9-compras-informes.md`](plan-fase8-9-compras-informes.md).
-10. **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.** Plan en
-    [`plan-fase10-mora-entrega.md`](plan-fase10-mora-entrega.md) (para aprobar).
+10. ✅ **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto.** Implementada el 23 de
+    diciembre de 2026 con valores por defecto apagados (tasa 0, sin pérdida de bono, foto opcional) mientras la
+    distribuidora responde; detalle en [`plan-fase10-mora-entrega.md`](plan-fase10-mora-entrega.md).
+
+**Con la fase 10 queda completo el módulo contable** (falta probar Factus contra el sandbox real).
 
 **Después del módulo contable**: lo que se decidió traer del sistema que usa hoy la distribuidora (listas de precios
 por cliente, presentaciones, cotizaciones desde el panel, costo de ventas y estado de resultados, cuentas por pagar,

@@ -2,6 +2,7 @@ import { CamposVenta } from '@/features/cartera/CamposVenta'
 import { CuentaDelPedido } from '@/features/cartera/CuentaDelPedido'
 import { CobroEntrega } from '@/features/caja/CobroEntrega'
 import { GuiaDelPedido } from '@/features/despachos/GuiaDelPedido'
+import { EntregaDelPedido } from '@/features/pedidos/EntregaDelPedido'
 import { FacturasDelPedido } from '@/features/facturacion/FacturasDelPedido'
 import { ventaInicial, type Venta } from '@/features/cartera/textos'
 import { useState } from 'react'
@@ -304,6 +305,7 @@ function Detalle({
 
         <div className="flex min-w-0 flex-col gap-4">
           <Acciones sub={sub} preciosSinGuardar={cambiados.length > 0} setAviso={setAviso} />
+          <EntregaDelPedido sub={sub} />
           <GuiaDelPedido sub={sub} />
           <FacturasDelPedido sub={sub} />
           <CuentaDelPedido sub={sub} />
@@ -506,7 +508,7 @@ function Acciones({
   const [rechazando, setRechazando] = useState(false)
   // Al confirmar se elige contado o crédito (sugerido por la condición del cliente).
   const [confirmando, setConfirmando] = useState(false)
-  // Entregar uno de contado pide el cobro (entra a la caja).
+  // Entregar pide la prueba de entrega y, si es de contado, el cobro (entra a la caja).
   const [cobrando, setCobrando] = useState(false)
   const conCobro = sub.forma_pago === 'contado' && sub.totales.total > 0
   const [venta, setVenta] = useState<Venta>(() => ventaInicial(sub))
@@ -552,10 +554,11 @@ function Acciones({
         <CobroEntrega
           subpedidoId={sub.id}
           sucursalId={sub.sucursal.id}
-          total={sub.totales.total}
+          total={conCobro ? sub.totales.total : 0}
+          hayReportada={sub.entrega?.estado === 'reportada'}
           onListo={() => {
             setCobrando(false)
-            setAviso('Pedido entregado y cobro registrado en la caja.')
+            setAviso(conCobro ? 'Pedido entregado y cobro registrado en la caja.' : 'Pedido entregado. La ferretería ya ve el cambio.')
           }}
           onCancelar={() => setCobrando(false)}
         />
@@ -582,7 +585,7 @@ function Acciones({
               key={t}
               variante={t === 'en_negociacion' ? 'secundario' : 'primario'}
               onClick={() =>
-                t === 'confirmado' ? setConfirmando(true) : t === 'entregado' && conCobro ? setCobrando(true) : ir(t)
+                t === 'confirmado' ? setConfirmando(true) : t === 'entregado' ? setCobrando(true) : ir(t)
               }
               disabled={preciosSinGuardar || cambiar.isPending}
               className="w-full"

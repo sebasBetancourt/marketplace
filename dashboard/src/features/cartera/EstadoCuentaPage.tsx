@@ -251,9 +251,21 @@ function FilaCuenta({ c, saldoFavor, gestiona }: { c: CuentaEstado; saldoFavor: 
           <p className="text-xs text-zinc-500">
             {c.vence_en ? formatoDia(c.vence_en) : `${c.plazo_dias ?? '—'} días después de entregar`}
           </p>
+          {c.bono_en_riesgo && (
+            <p className="mt-1 text-xs text-amber-800">
+              Pierde {formatoCOP(c.bono_en_riesgo.valor)} de bono si no paga hasta el {formatoDia(c.bono_en_riesgo.fecha_limite)}
+            </p>
+          )}
         </td>
         <td className="px-4 py-3 text-right tabular-nums text-zinc-600">{formatoCOP(c.total)}</td>
-        <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatoCOP(c.saldo)}</td>
+        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+          {formatoCOP(c.saldo)}
+          {c.interes_propuesto && (
+            <Link to="/cartera/intereses" className="block text-xs font-normal text-red-700 hover:underline print:hidden">
+              + {formatoCOP(c.interes_propuesto.valor)} de mora por aprobar
+            </Link>
+          )}
+        </td>
         {gestiona && (
           <td className="px-4 py-3 text-right whitespace-nowrap print:hidden">
             {saldoFavor > 0 && (

@@ -93,8 +93,12 @@ Todas las respuestas llevan:
 - **Exportación de informes** (CSV): solo con `informes:exportar` y el módulo de los datos, 20 descargas por minuto por
   IP, sin caché y con auditoría (sin los datos). Las celdas de texto que empiezan por `=`, `+`, `-`, `@`, tabulador o
   retorno llevan un apóstrofo delante, para que Excel no las ejecute como fórmulas (inyección de fórmulas).
-- **Archivos privados** (soportes de egresos, facturas de proveedores, PDF y XML de documentos electrónicos): en `SOPORTES_DIR`, fuera de la carpeta pública,
+- **Archivos privados** (soportes de egresos, facturas de proveedores, PDF y XML de documentos electrónicos y **fotos de entrega**, que pueden mostrar la firma y la cédula de quien recibe): en `SOPORTES_DIR`, fuera de la carpeta pública,
   con nombre opaco, permisos 0600 y sin caché. Se sirven solo con sesión y permiso, y los PDF y XML como descarga.
+  La foto de entrega la ve el panel con `pedidos:ver` (de sus sucursales) y la ferretería solo la confirmada de su
+  pedido. Solo se aceptan JPEG, PNG o WebP (por el contenido, no por la extensión).
+- **Reporte de entrega por el enlace de la guía** (sin sesión): el token vigente, una reportada pendiente por pedido
+  y 5 envíos por IP cada 10 minutos. No cambia el estado del pedido: la oficina la confirma.
 
 ## Cabeceras del dashboard y la tienda
 

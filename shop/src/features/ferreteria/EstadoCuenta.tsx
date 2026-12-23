@@ -108,6 +108,14 @@ function Proveedor({ s }: { s: PorSucursal }) {
         />
       </dl>
 
+      {s.cuentas.some((c) => c.bono_en_riesgo) && (
+        <div className="mb-4">
+          <Alerta tipo="aviso">
+            Tienes bonos que se pierden si no pagas a tiempo: {formatoCOP(s.cuentas.reduce((t, c) => t + (c.bono_en_riesgo?.valor ?? 0), 0))}. Mira las fechas abajo.
+          </Alerta>
+        </div>
+      )}
+
       {s.vencido > 0 && (
         <div className="mb-4">
           <Alerta>
@@ -141,6 +149,11 @@ function Proveedor({ s }: { s: PorSucursal }) {
                       {c.vence_en ? formatoDia(c.vence_en) : "Al entregar empieza el plazo"}
                     </span>
                     <span className="block text-xs text-zinc-600">{textoEstado[c.estado]}</span>
+                    {c.bono_en_riesgo && (
+                      <span className="mt-1 block text-xs font-semibold text-amber-900">
+                        Paga hasta el {formatoDia(c.bono_en_riesgo.fecha_limite)} para no perder {formatoCOP(c.bono_en_riesgo.valor)} de bono
+                      </span>
+                    )}
                   </td>
                   <td className="py-2.5 pr-3 text-right tabular-nums text-zinc-600">{formatoCOP(c.total)}</td>
                   <td className="py-2.5 text-right font-bold tabular-nums">{formatoCOP(c.saldo)}</td>

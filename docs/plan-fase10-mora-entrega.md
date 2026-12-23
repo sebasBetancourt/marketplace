@@ -1,9 +1,43 @@
 # Plan de implementación — Fase 10: intereses de mora, pérdida de bonos por mora y prueba de entrega
 
 Fase 10 de [`contabilidad.md`](contabilidad.md) (secciones 6 y 8), la última del módulo contable. Plan del 22 de
-diciembre de 2026, **para aprobar**: las preguntas están al final y algunas decisiones dependen de ellas. Lo que viene
-después (funciones tomadas de Siscontri y cotizaciones) está en
+diciembre de 2026, **implementado el 23 de diciembre de 2026**. La distribuidora todavía no respondió las preguntas
+del final: se implementó con valores por defecto **seguros y configurables** (todo arranca apagado), anotados en
+cada pregunta. Lo que viene después (funciones tomadas de Siscontri y cotizaciones) está en
 [`retroalimentacion-siscontri.md`](retroalimentacion-siscontri.md).
+
+## Estado de la implementación (23 de diciembre de 2026)
+
+- [x] **Base de datos**: `00017_mora_entrega.sql` (probada arriba, abajo y arriba) y `db/queries/mora.sql`.
+- [x] **Cálculo** (`internal/mora/calculo.go`) con pruebas unitarias: día por día con el saldo al final del día,
+  redondeo al peso, usura mensual, desde el día siguiente al vencimiento o a lo ya resuelto.
+- [x] **Tarea** (`mora.Service.Trabajar`): al arrancar y **cada hora** (no a las 2 a. m.: es idempotente y así un
+  reinicio no la salta), con `pg_try_advisory_xact_lock` para que dos instancias no la corran a la vez.
+- [x] **Aprobar y descartar**: con factura validada de producción, nota débito concepto 1 (`facturacion.NotaIntereses`);
+  sin ella, movimiento `intereses` en la misma cuenta. Si Factus falla, la propuesta vuelve a quedar abierta.
+- [x] **Pérdida de bonos** y aviso desde 5 días antes en el estado de cuenta (panel y tienda).
+- [x] **Prueba de entrega**: foto y nota desde el panel (con el cobro de contado), reporte del transportista por el
+  enlace de la guía, confirmar (al marcar entregado) o rechazar. Fotos en el almacenamiento privado.
+- [x] **Panel**: *Cartera → Intereses de mora*, avisos en el estado de cuenta, tarjeta *Mora y entregas* en cada
+  sucursal, interés propio en las condiciones del cliente, *Tasa de usura* (superadmin), prueba de entrega en el
+  pedido y en la guía, aviso en *Despachos*.
+- [x] **Tienda**: *Reportar entrega* con la cámara en la guía virtual, foto de la entrega en *Mis pedidos* y aviso de
+  bono en riesgo en el estado de cuenta.
+- [x] **Pruebas**: `e2e-fase10-mora.sh` (77 comprobaciones) y la regresión de las fases anteriores.
+- [ ] Pendiente: aviso en el panel cuando la usura registrada tiene más de 35 días, y avisos por WhatsApp.
+
+Cómo quedó la API (cambia algo respecto a la sección 2):
+
+- `/mora/usura` (GET con sesión; POST solo el superadmin), `/mora/config`, `PUT /mora/sucursales/{id}`,
+  `GET|PUT /mora/clientes/{id}/tasa`, `GET /mora/intereses`, `POST /mora/intereses/{id}/aprobar`,
+  `POST /mora/intereses/aprobar` (varios), `POST /mora/intereses/{id}/descartar` y `POST /mora/calcular` (correr la
+  tarea ya para la cuenta).
+- `POST /pedidos/{id}/entrega` (multipart con `datos` y `foto`, o JSON), `POST /pedidos/{id}/entrega/rechazar`,
+  `GET /pedidos/{id}/entrega/foto` y, para la ferretería, `GET /pedidos/mios/subpedidos/{id}/entrega/foto`.
+  No hay `.../confirmar`: marcar entregado (por `/estado` o `/entrega`) confirma la reportada.
+- `POST /guias/publica/{token}/entrega` (sin sesión, 5 por IP cada 10 minutos, una reportada pendiente por pedido).
+- La foto obligatoria es configurable por sucursal (`sucursales.foto_entrega_obligatoria`); la entrega reportada vive
+  en `entregas_subpedido` (no hizo falta `pedidos_proveedor.entrega_reportada_en`).
 
 ## Qué entrega
 
@@ -61,7 +95,7 @@ después (funciones tomadas de Siscontri y cotizaciones) está en
 7. **El cobro de contado al entregar** lo registra alguien con caja (fase 5). El transportista sin cuenta no puede
    registrar dinero en la caja: por eso su foto deja la entrega **reportada**, no *entregada*.
 
-## Decisiones de diseño (para aprobar)
+## Decisiones de diseño
 
 - **D1 · Configuración de mora por sucursal**:
   - `tasa_mora_mensual` en centésimas de punto (por ejemplo, 200 = 2 %), con 0 = no cobra intereses;
@@ -202,17 +236,25 @@ después (funciones tomadas de Siscontri y cotizaciones) está en
 - **Bonos perdidos por error** (una cuenta mal confirmada a crédito): la pérdida se revierte con un ajuste manual de
   bono, que ya existe.
 
-## Preguntas
+## Preguntas (y lo que se implementó mientras tanto)
 
 1. **Tasa de mora**: ¿cuánto cobran hoy de interés de mora (porcentaje mensual)? ¿A todos los clientes igual o a
    algunos distinto? ¿Lo cobran en la práctica o solo está en el papel?
+   → **Arranca en 0** (no cobra). La pone el dueño en cada sucursal y, si hace falta, una distinta por cliente.
 2. **Ventas sin factura**: los intereses de una cuenta que no tiene factura electrónica (o de la cartera inicial de
    Siscontri), ¿se suman a la cuenta sin documento (propuesta) o se emite una factura aparte por los intereses?
+   → **Movimiento `intereses` en la misma cuenta**, sin documento electrónico.
 3. **Cartera inicial de Siscontri**: ¿le corren intereses desde su vencimiento original o desde que entra a S.T.A.R?
+   → **Desde que entra a S.T.A.R** (o desde el día siguiente al vencimiento, si es posterior).
 4. **Días para perder el bono**: ¿5, 6 u otro número? ¿Igual en todas las sucursales?
+   → **0 (no se pierde)** hasta que el dueño lo configure, por sucursal.
 5. **Aviso previo**: ¿cuántos días antes se le avisa a la ferretería que va a perder el bono? ¿Solo en la tienda o
    también por WhatsApp cuando haya avisos?
+   → **5 días antes**, en el estado de cuenta del panel y de la tienda. WhatsApp, cuando existan los avisos.
 6. **Foto de entrega**: ¿obligatoria para marcar *entregado*, u opcional? ¿Foto de la guía firmada, de la mercancía o
    de las dos?
+   → **Opcional**, con un interruptor por sucursal para volverla obligatoria. Una sola foto (de lo que sirva).
 7. **Transportista**: ¿quién reparte hoy (alguien con cuenta en el panel o un tercero)? Si es un tercero, ¿basta con
    que reporte la entrega y alguien de la oficina la confirme?
+   → **Sí**: el tercero reporta desde el enlace y la oficina confirma al marcar entregado (o rechaza con motivo).
+   Los intereses propuestos solo se ven en el panel; la tienda solo muestra el aviso de bono.

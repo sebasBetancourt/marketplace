@@ -12,6 +12,8 @@ import { ClientesPage } from '@/features/clientes/ClientesPage'
 import { CarteraPage } from '@/features/cartera/CarteraPage'
 import { CuentasBancariasPage } from '@/features/cartera/CuentasBancariasPage'
 import { EstadoCuentaPage } from '@/features/cartera/EstadoCuentaPage'
+import { InteresesPage } from '@/features/mora/InteresesPage'
+import { UsuraPage } from '@/features/mora/UsuraPage'
 import { ImportarCarteraPage } from '@/features/cartera/ImportarCarteraPage'
 import { PagoFinalPage } from '@/features/cartera/PagoFinalPage'
 import { ReciboPage } from '@/features/cartera/ReciboPage'
@@ -114,6 +116,8 @@ export const router = createBrowserRouter([
           { path: 'cartera/cuentas/:id/pago-final', element: <PagoFinalPage /> },
           { path: 'cartera/cuentas-bancarias', element: <CuentasBancariasPage /> },
           { path: 'cartera/importar', element: <ImportarCarteraPage /> },
+          { path: 'cartera/intereses', element: <InteresesPage /> },
+          { path: 'usura', element: <UsuraPage /> },
           { path: 'categorias', element: <CategoriasPage /> },
           { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'proveedores/:id', element: <ProveedorPage /> },

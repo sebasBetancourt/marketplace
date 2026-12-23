@@ -128,6 +128,7 @@ function Fila({ d, verPedido, genera, conSucursal }: { d: Despacho; verPedido: b
         </p>
         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
           <span className="tabular-nums">{formatoCOP(d.total)}</span>
+          {d.entrega_reportada_en && <Insignia tono="verde">Entrega reportada: confírmala</Insignia>}
           {d.forma_pago === 'contado' && <Insignia tono="amarillo">Cobrar al entregar</Insignia>}
           {!d.con_ubicacion && <Insignia>Sin ubicación</Insignia>}
           <Insignia tono={d.dias >= 3 ? 'rojo' : 'gris'}>

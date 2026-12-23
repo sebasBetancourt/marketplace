@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Landmark, Search, Upload, Wallet } from 'lucide-react'
+import { Landmark, Percent, Search, Upload, Wallet } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { PageHeader } from '@/components/PageHeader'
@@ -46,6 +46,11 @@ export function CarteraPage() {
     'inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50'
   const acciones = (
     <>
+      {usuario.proveedor_id !== null && (
+        <Link to="/cartera/intereses" className={claseBoton}>
+          <Percent className="size-4" aria-hidden="true" /> Intereses de mora
+        </Link>
+      )}
       {gestionaEnCuenta(usuario, 'cartera:gestionar') && (
         <Link to="/cartera/importar" className={claseBoton}>
           <Upload className="size-4" aria-hidden="true" /> Importar

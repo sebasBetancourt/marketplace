@@ -1129,6 +1129,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pedidos/mios/subpedidos/{id}/entrega/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** La foto de la entrega confirmada de un subpedido de la ferretería */
+        get: operations["miFotoEntrega"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pedidos/{id}": {
         parameters: {
             query?: never;
@@ -1170,6 +1189,72 @@ export interface paths {
          *     dinero entra a la caja de la sucursal; el efectivo exige la caja abierta (422 con `campo: caja`).
          */
         post: operations["cambiarEstadoSubpedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/entrega": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar entregado con prueba de entrega (permiso pedidos:gestionar)
+         * @description Igual que pasar a `entregado` por /estado, con la foto (JPEG, PNG o WebP de hasta 10 MB) y una nota.
+         *     Multipart con `datos` (JSON con `nota` y `pagos`) y `foto`, o solo JSON. La foto queda privada.
+         *     Si el transportista ya reportó la entrega por el enlace, la del panel la reemplaza; marcar entregado
+         *     sin foto confirma la reportada. Si la sucursal exige foto y no hay ninguna: 422 con `campo: foto`.
+         */
+        post: operations["entregarSubpedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/entrega/rechazar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rechazar la entrega que reportó el transportista (permiso pedidos:gestionar)
+         * @description El pedido sigue confirmado. 409 sin_entrega_reportada si no hay una pendiente.
+         */
+        post: operations["rechazarEntregaReportada"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/entrega/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** La foto de la entrega vigente (permiso pedidos:ver) */
+        get: operations["fotoEntregaSubpedido"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1809,6 +1894,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guias/publica/{token}/entrega": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * El transportista reporta la entrega con foto (público, 5 por IP cada 10 minutos)
+         * @description Queda "reportada" hasta que la oficina la confirme al marcar entregado o la rechace; el pedido no cambia.
+         *     Una sola reportada pendiente por pedido (409 entrega_reportada). 404 enlace_invalido.
+         */
+        post: operations["reportarEntrega"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ferreteria/guias/{id}": {
         parameters: {
             query?: never;
@@ -2411,6 +2519,188 @@ export interface paths {
         /** Cambiar el vendedor de un pedido (pedidos:gestionar) */
         put: operations["cambiarVendedorPedido"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/usura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tasas de usura registradas (cualquier sesión del panel) */
+        get: operations["listarUsura"];
+        put?: never;
+        /**
+         * Registrar la tasa de usura certificada (solo el superadmin)
+         * @description Si ya hay una con esa fecha, la reemplaza. La tasa va en centésimas de punto efectivo anual (2502 = 25,02 %).
+         */
+        post: operations["registrarUsura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuración de mora y entregas por sucursal, con la usura vigente (sucursales:administrar o cartera:ver) */
+        get: operations["configMora"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/sucursales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configurar la mora y la prueba de entrega de una sucursal (sucursales:administrar)
+         * @description Una tasa mayor que 0 exige la usura registrada y no puede superar su equivalente mensual.
+         */
+        put: operations["configurarMoraSucursal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/clientes/{id}/tasa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Tasa de mora de un cliente en una sucursal (cartera:ver) */
+        get: operations["tasaMoraCliente"];
+        /** Fijar o quitar la tasa propia de un cliente (cartera:gestionar) */
+        put: operations["fijarTasaMoraCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/intereses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intereses de mora (cartera:ver), por estado; por defecto los propuestos */
+        get: operations["listarIntereses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/intereses/{id}/aprobar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aprobar (cobrar) unos intereses propuestos (cartera:gestionar)
+         * @description Si la venta tiene factura de producción validada, sale una nota débito concepto 1 (la cuenta sube cuando se
+         *     valida); si no, un movimiento "intereses" en la misma cuenta. 409 interes_resuelto.
+         */
+        post: operations["aprobarInteres"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/intereses/aprobar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aprobar varios intereses (hasta 100), uno por uno (cartera:gestionar)
+         * @description Se detiene en el primer error; devuelve los aprobados hasta ahí y el error.
+         */
+        post: operations["aprobarIntereses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/intereses/{id}/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Descartar unos intereses propuestos, con motivo (cartera:gestionar)
+         * @description El periodo queda cubierto y no vuelve a proponerse.
+         */
+        post: operations["descartarInteres"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mora/calcular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recalcular ya las propuestas y la pérdida de bonos de la cuenta (cartera:gestionar)
+         * @description La tarea corre sola cada hora; esto no espera. Es idempotente.
+         */
+        post: operations["calcularMora"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3597,6 +3887,8 @@ export interface components {
             bono_bp: number | null;
         };
         SubpedidoCliente: components["schemas"]["SubpedidoResumen"] & {
+            /** @description La entrega confirmada tiene foto (/pedidos/mios/subpedidos/{id}/entrega/foto) */
+            foto_entrega: boolean;
             /** @description Validadas y de producción */
             facturas: components["schemas"]["FacturaPedido"][];
             /** @description La guía de despacho vigente (la ferretería la ve en /ferreteria/guias/{id}); null = sin despachar */
@@ -3686,6 +3978,8 @@ export interface components {
             stock_insuficiente: boolean;
         };
         SubpedidoPanel: {
+            /** @description La prueba de entrega vigente (la confirmada o la que reportó el transportista); null = ninguna */
+            entrega: null | components["schemas"]["EntregaPanel"];
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -4554,6 +4848,22 @@ export interface components {
                 /** @enum {string} */
                 estado: "por_entregar" | "al_dia" | "vencida" | "pagada" | "anulada";
                 motivo_anulacion: string | null;
+                /** @description El bono ganado con el pedido que se pierde si no se paga hasta fecha_limite (desde 5 días antes) */
+                bono_en_riesgo: null | {
+                    /** Format: int64 */
+                    valor: number;
+                    /** Format: date-time */
+                    fecha_limite: string;
+                };
+                /** @description Solo en el panel. Intereses de mora por aprobar de la cuenta */
+                interes_propuesto?: {
+                    /** Format: int64 */
+                    valor: number;
+                    /** Format: date-time */
+                    desde: string;
+                    /** Format: date-time */
+                    hasta: string;
+                };
             }[];
             recibos: {
                 /** Format: int64 */
@@ -4814,6 +5124,103 @@ export interface components {
             /** @description false = el enlace busca la dirección */
             con_ubicacion: boolean;
         };
+        EntregaPanel: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            estado: "reportada" | "confirmada";
+            /**
+             * @description enlace = el transportista desde la guía
+             * @enum {string}
+             */
+            origen: "panel" | "enlace";
+            tiene_foto: boolean;
+            nota: string | null;
+            /** Format: date-time */
+            creado_en: string;
+            /** @description null = el transportista */
+            creado_por: string | null;
+            /** Format: date-time */
+            resuelto_en: string | null;
+            resuelto_por: string | null;
+        };
+        TasaUsura: {
+            /** Format: date-time */
+            vigente_desde: string;
+            /** @description Centésimas de punto efectivo anual */
+            tasa_ea: number;
+            /** @description Su equivalente mensual (el tope de la mora), en centésimas */
+            tasa_mensual: number;
+            creado_por?: string;
+        };
+        ConfigMora: {
+            /** @description La vigente hoy; null = sin registrar (no se pueden cobrar intereses) */
+            usura: null | components["schemas"]["TasaUsura"];
+            sucursales: {
+                /** Format: int64 */
+                sucursal_id: number;
+                sucursal: string;
+                activa: boolean;
+                tasa_mora_mensual: number;
+                dias_perdida_bono: number;
+                foto_entrega_obligatoria: boolean;
+            }[];
+        };
+        TasaMoraCliente: {
+            /** @description null = la de la sucursal */
+            tasa_propia: number | null;
+            tasa_sucursal: number;
+            tasa_aplicable: number;
+        };
+        InteresMora: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sucursal_id: number;
+            sucursal: string;
+            /** Format: int64 */
+            cliente_id: number;
+            cliente: string;
+            /** Format: int64 */
+            cuenta_id: number;
+            origen: string;
+            /** Format: int64 */
+            pedido_id: number | null;
+            numero_externo: string | null;
+            /** Format: date-time */
+            vence_en: string | null;
+            /** Format: int64 */
+            saldo_cuenta: number;
+            /** Format: date-time */
+            desde: string;
+            /** Format: date-time */
+            hasta: string;
+            dias: number;
+            /** Format: int64 */
+            valor: number;
+            /** @description La usada: la menor entre la configurada y la usura */
+            tasa_mensual: number;
+            /** @enum {string} */
+            estado: "propuesto" | "aprobado" | "descartado";
+            /**
+             * Format: int64
+             * @description La nota débito, si salió con factura
+             */
+            documento_id: number | null;
+            documento_numero: string | null;
+            motivo_descarte: string | null;
+            /** Format: date-time */
+            resuelto_en: string | null;
+            resuelto_por: string | null;
+        };
+        InteresAprobado: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            valor: number;
+            /** Format: int64 */
+            documento_id: number | null;
+        };
         GuiaPublica: {
             numero: string;
             /** Format: int64 */
@@ -4840,6 +5247,11 @@ export interface components {
              * @description Solo de contado: el total con IVA
              */
             cobrar_al_entregar: number | null;
+            /**
+             * Format: date-time
+             * @description Cuándo reportó el transportista la entrega; null = sin reportar
+             */
+            entrega_reportada: string | null;
         };
         Despacho: {
             /** Format: int64 */
@@ -4863,6 +5275,11 @@ export interface components {
             confirmado_en: string | null;
             /** @description Desde la confirmación */
             dias: number;
+            /**
+             * Format: date-time
+             * @description La entrega que reportó el transportista y falta confirmar
+             */
+            entrega_reportada_en: string | null;
             guia: null | {
                 /** Format: int64 */
                 id: number;
@@ -8001,6 +8418,29 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    miFotoEntrega: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La imagen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     obtenerSubpedido: {
         parameters: {
             query?: never;
@@ -8060,6 +8500,98 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    entregarSubpedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description JSON: { nota?, pagos? } */
+                    datos?: string;
+                    /** Format: binary */
+                    foto?: string;
+                };
+                "application/json": {
+                    nota?: string;
+                    pagos?: components["schemas"]["PagoCaja"][];
+                };
+            };
+        };
+        responses: {
+            /** @description El subpedido actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubpedidoPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    rechazarEntregaReportada: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description El subpedido actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubpedidoPanel"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    fotoEntregaSubpedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La imagen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     registrarEnCartera: {
@@ -9024,6 +9556,41 @@ export interface operations {
             429: components["responses"]["Error"];
         };
     };
+    reportarEntrega: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description JPEG, PNG o WebP de hasta 10 MB
+                     */
+                    foto: string;
+                    nota?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Reportada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
     miGuia: {
         parameters: {
             query?: never;
@@ -9968,6 +10535,305 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    listarUsura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De la más reciente a la más antigua */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasaUsura"][];
+                };
+            };
+        };
+    };
+    registrarUsura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    vigente_desde: string;
+                    tasa_ea: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Las tasas registradas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasaUsura"][];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    configMora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigMora"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    configurarMoraSucursal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Centésimas de punto mensual (200 = 2 %). 0 = no cobra */
+                    tasa_mora_mensual: number;
+                    /** @description Días vencida para perder el bono. 0 = no se pierde */
+                    dias_perdida_bono: number;
+                    foto_entrega_obligatoria: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description La configuración actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigMora"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    tasaMoraCliente: {
+        parameters: {
+            query: {
+                sucursal: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasaMoraCliente"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    fijarTasaMoraCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    sucursal_id: number;
+                    /** @description null = la de la sucursal */
+                    tasa: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasaMoraCliente"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listarIntereses: {
+        parameters: {
+            query?: {
+                sucursal?: number;
+                estado?: "propuesto" | "aprobado" | "descartado";
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filas: components["schemas"]["InteresMora"][];
+                        total: number;
+                        pagina: number;
+                    };
+                };
+            };
+        };
+    };
+    aprobarInteres: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteresAprobado"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    aprobarIntereses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        aprobados: components["schemas"]["InteresAprobado"][];
+                        error?: string;
+                    };
+                };
+            };
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    descartarInteres: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    motivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Descartado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    calcularMora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        propuestas: number;
+                        bonos_perdidos: number;
+                    };
+                };
+            };
         };
     };
     informesDisponibles: {

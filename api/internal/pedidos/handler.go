@@ -1,12 +1,16 @@
 package pedidos
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/sebasBetancourt/marketplace/api/internal/archivos"
 	"github.com/sebasBetancourt/marketplace/api/internal/auth"
 	"github.com/sebasBetancourt/marketplace/api/internal/bonos"
 	"github.com/sebasBetancourt/marketplace/api/internal/caja"
@@ -20,12 +24,19 @@ const (
 )
 
 type Handler struct {
-	svc  *Service
-	auth *auth.Handler
+	svc   *Service
+	auth  *auth.Handler
+	fotos *archivos.Privado // fotos de entrega (privadas); nil = sin prueba de entrega
 }
 
 func NuevoHandler(svc *Service, authHandler *auth.Handler) *Handler {
 	return &Handler{svc: svc, auth: authHandler}
+}
+
+// ConFotos activa la prueba de entrega con el almacenamiento privado.
+func (h *Handler) ConFotos(p *archivos.Privado) *Handler {
+	h.fotos = p
+	return h
 }
 
 // Routes se monta en /pedidos.
@@ -38,6 +49,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/entrega", h.entrega)
 		r.Get("/{id}", h.obtenerMio)
 		r.Post("/subpedidos/{id}/cancelar", h.cancelarMio)
+		r.Get("/subpedidos/{id}/entrega/foto", h.fotoEntregaMia)
 	})
 
 	// Distribuidora y plataforma (dashboard). El {id} es el del subpedido.
@@ -45,11 +57,14 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermPedidosVer))
 		r.Get("/", h.bandeja)
 		r.Get("/{id}", h.obtenerPanel)
+		r.Get("/{id}/entrega/foto", h.fotoEntrega)
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(h.auth.RequerirPermiso(auth.PermPedidosGestionar))
 		r.Post("/{id}/estado", h.cambiarEstado)
 		r.Put("/{id}/precios", h.editarPrecios)
+		r.Post("/{id}/entrega", h.entregar)
+		r.Post("/{id}/entrega/rechazar", h.rechazarReportada)
 	})
 	// Pedidos confirmados antes de la cartera (docs/plan-fase3-cartera.md, D12).
 	r.With(h.auth.RequerirPermiso(auth.PermCarteraGestionar)).Post("/{id}/cartera", h.registrarEnCartera)
@@ -82,6 +97,10 @@ func (h *Handler) responderError(w http.ResponseWriter, r *http.Request, err err
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "faltan_precios", "Pon el precio acordado de todos los productos antes de confirmar.")
 	case errors.Is(err, ErrYaEnCartera):
 		httpx.WriteError(w, http.StatusConflict, "ya_en_cartera", "Este pedido ya tiene su forma de pago registrada.")
+	case errors.Is(err, ErrSinReportada):
+		httpx.WriteError(w, http.StatusConflict, "sin_entrega_reportada", "No hay una entrega reportada pendiente. Recarga para ver cómo está.")
+	case errors.Is(err, ErrSinFoto):
+		httpx.WriteError(w, http.StatusNotFound, "no_encontrado", "La entrega no tiene foto.")
 	case errors.Is(err, ErrPreciosCerrados):
 		httpx.WriteError(w, http.StatusConflict, "precios_cerrados", "Los precios ya no se pueden cambiar: el pedido está confirmado o cerrado.")
 	default:
@@ -380,4 +399,122 @@ func (h *Handler) registrarEnCartera(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.obtenerPanel(w, r)
+}
+
+// ---------------------------------------------------------------------------
+// Prueba de entrega (fase 10)
+// ---------------------------------------------------------------------------
+
+// entregar marca entregado con la prueba: multipart con "datos" (JSON con
+// nota y pagos) y la "foto" (JPEG, PNG o WebP de hasta 10 MB), o solo JSON.
+func (h *Handler) entregar(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Nota  string      `json:"nota"`
+		Pagos []caja.Pago `json:"pagos"`
+	}
+	foto := ""
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if h.fotos == nil {
+			httpx.WriteValidacion(w, "foto", "Las fotos de entrega no están disponibles")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 11<<20)
+		if err := r.ParseMultipartForm(11 << 20); err != nil {
+			httpx.WriteValidacion(w, "foto", "Sube una foto de hasta 10 MB")
+			return
+		}
+		if d := r.FormValue("datos"); d != "" {
+			if err := json.Unmarshal([]byte(d), &in); err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", "datos inválidos")
+				return
+			}
+		}
+		if f, _, err := r.FormFile("foto"); err == nil {
+			defer f.Close()
+			nombre, err := h.fotos.GuardarFoto(f)
+			if errors.Is(err, archivos.ErrFotoTipo) || errors.Is(err, archivos.ErrSoporteMuyGrande) {
+				httpx.WriteValidacion(w, "foto", err.Error())
+				return
+			}
+			if err != nil {
+				h.responderError(w, r, err)
+				return
+			}
+			foto = nombre
+		}
+	} else if err := httpx.DecodeJSON(w, r, &in); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	err := h.svc.Entregar(r.Context(), s, id, PruebaEntrega{Foto: foto, Nota: in.Nota}, VentaPedida{Pagos: in.Pagos}, auth.MetaDe(r))
+	if err != nil {
+		if foto != "" {
+			_ = h.fotos.Borrar(foto)
+		}
+		h.responderError(w, r, err)
+		return
+	}
+	h.obtenerPanel(w, r)
+}
+
+func (h *Handler) rechazarReportada(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Motivo string `json:"motivo"`
+	}
+	if err := httpx.DecodeJSON(w, r, &in); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "solicitud_invalida", err.Error())
+		return
+	}
+	if err := h.svc.RechazarReportada(r.Context(), s, id, in.Motivo, auth.MetaDe(r)); err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	h.obtenerPanel(w, r)
+}
+
+func (h *Handler) fotoEntrega(w http.ResponseWriter, r *http.Request) {
+	s, _ := auth.SesionDe(r.Context())
+	id, ok := idDeRuta(w, r)
+	if !ok || h.fotos == nil {
+		if ok {
+			httpx.WriteError(w, http.StatusNotFound, "no_encontrado", "La entrega no tiene foto.")
+		}
+		return
+	}
+	nombre, err := h.svc.FotoEntrega(r.Context(), s, id)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	h.fotos.Servir(w, r, nombre, fmt.Sprintf("entrega-%d", id))
+}
+
+func (h *Handler) fotoEntregaMia(w http.ResponseWriter, r *http.Request) {
+	s, ok := clienteDe(w, r)
+	if !ok {
+		return
+	}
+	id, ok := idDeRuta(w, r)
+	if !ok || h.fotos == nil {
+		if ok {
+			httpx.WriteError(w, http.StatusNotFound, "no_encontrado", "La entrega no tiene foto.")
+		}
+		return
+	}
+	nombre, err := h.svc.FotoEntregaMia(r.Context(), *s.ClienteID, id)
+	if err != nil {
+		h.responderError(w, r, err)
+		return
+	}
+	h.fotos.Servir(w, r, nombre, fmt.Sprintf("entrega-%d", id))
 }

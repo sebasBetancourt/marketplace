@@ -1277,6 +1277,20 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
+  /pedidos/mios/subpedidos/{id}/entrega/foto:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [pedidos]
+      summary: La foto de la entrega confirmada de un subpedido de la ferretería
+      operationId: miFotoEntrega
+      responses:
+        "200":
+          description: La imagen
+          content:
+            image/*: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+
   /pedidos/{id}:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -1333,6 +1347,84 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}/entrega:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [pedidos]
+      summary: Marcar entregado con prueba de entrega (permiso pedidos:gestionar)
+      description: |
+        Igual que pasar a `entregado` por /estado, con la foto (JPEG, PNG o WebP de hasta 10 MB) y una nota.
+        Multipart con `datos` (JSON con `nota` y `pagos`) y `foto`, o solo JSON. La foto queda privada.
+        Si el transportista ya reportó la entrega por el enlace, la del panel la reemplaza; marcar entregado
+        sin foto confirma la reportada. Si la sucursal exige foto y no hay ninguna: 422 con `campo: foto`.
+      operationId: entregarSubpedido
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                datos: { type: string, description: "JSON: { nota?, pagos? }" }
+                foto: { type: string, format: binary }
+          application/json:
+            schema:
+              type: object
+              properties:
+                nota: { type: string, maxLength: 500 }
+                pagos: { type: array, maxItems: 2, items: { $ref: "#/components/schemas/PagoCaja" } }
+      responses:
+        "200":
+          description: El subpedido actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubpedidoPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}/entrega/rechazar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [pedidos]
+      summary: Rechazar la entrega que reportó el transportista (permiso pedidos:gestionar)
+      description: El pedido sigue confirmado. 409 sin_entrega_reportada si no hay una pendiente.
+      operationId: rechazarEntregaReportada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: El subpedido actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubpedidoPanel" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /pedidos/{id}/entrega/foto:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [pedidos]
+      summary: La foto de la entrega vigente (permiso pedidos:ver)
+      operationId: fotoEntregaSubpedido
+      responses:
+        "200":
+          description: La imagen
+          content:
+            image/*: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
 
   /pedidos/{id}/cartera:
     parameters:
@@ -2089,6 +2181,33 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
 
+  /guias/publica/{token}/entrega:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string, maxLength: 100 } }
+    post:
+      tags: [despachos]
+      summary: El transportista reporta la entrega con foto (público, 5 por IP cada 10 minutos)
+      description: |
+        Queda "reportada" hasta que la oficina la confirme al marcar entregado o la rechace; el pedido no cambia.
+        Una sola reportada pendiente por pedido (409 entrega_reportada). 404 enlace_invalido.
+      operationId: reportarEntrega
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto: { type: string, format: binary, description: "JPEG, PNG o WebP de hasta 10 MB" }
+                nota: { type: string, maxLength: 500 }
+      responses:
+        "204": { description: Reportada }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
   /ferreteria/guias/{id}:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -2805,6 +2924,233 @@ paths:
         "204": { description: Cambiado }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /mora/usura:
+    get:
+      tags: [mora]
+      summary: Tasas de usura registradas (cualquier sesión del panel)
+      operationId: listarUsura
+      responses:
+        "200":
+          description: De la más reciente a la más antigua
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TasaUsura" } }
+    post:
+      tags: [mora]
+      summary: Registrar la tasa de usura certificada (solo el superadmin)
+      description: Si ya hay una con esa fecha, la reemplaza. La tasa va en centésimas de punto efectivo anual (2502 = 25,02 %).
+      operationId: registrarUsura
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vigente_desde, tasa_ea]
+              properties:
+                vigente_desde: { type: string, format: date }
+                tasa_ea: { type: integer, minimum: 1, maximum: 20000 }
+      responses:
+        "200":
+          description: Las tasas registradas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TasaUsura" } }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mora/config:
+    get:
+      tags: [mora]
+      summary: Configuración de mora y entregas por sucursal, con la usura vigente (sucursales:administrar o cartera:ver)
+      operationId: configMora
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigMora" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /mora/sucursales/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [mora]
+      summary: Configurar la mora y la prueba de entrega de una sucursal (sucursales:administrar)
+      description: Una tasa mayor que 0 exige la usura registrada y no puede superar su equivalente mensual.
+      operationId: configurarMoraSucursal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tasa_mora_mensual, dias_perdida_bono, foto_entrega_obligatoria]
+              properties:
+                tasa_mora_mensual: { type: integer, minimum: 0, maximum: 1000, description: "Centésimas de punto mensual (200 = 2 %). 0 = no cobra" }
+                dias_perdida_bono: { type: integer, minimum: 0, maximum: 365, description: "Días vencida para perder el bono. 0 = no se pierde" }
+                foto_entrega_obligatoria: { type: boolean }
+      responses:
+        "200":
+          description: La configuración actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigMora" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mora/clientes/{id}/tasa:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [mora]
+      summary: Tasa de mora de un cliente en una sucursal (cartera:ver)
+      operationId: tasaMoraCliente
+      parameters:
+        - { name: sucursal, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TasaMoraCliente" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [mora]
+      summary: Fijar o quitar la tasa propia de un cliente (cartera:gestionar)
+      operationId: fijarTasaMoraCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sucursal_id, tasa]
+              properties:
+                sucursal_id: { type: integer, format: int64 }
+                tasa: { type: [integer, "null"], minimum: 0, maximum: 1000, description: "null = la de la sucursal" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TasaMoraCliente" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mora/intereses:
+    get:
+      tags: [mora]
+      summary: Intereses de mora (cartera:ver), por estado; por defecto los propuestos
+      operationId: listarIntereses
+      parameters:
+        - { name: sucursal, in: query, schema: { type: integer, format: int64 } }
+        - { name: estado, in: query, schema: { type: string, enum: [propuesto, aprobado, descartado] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [filas, total, pagina]
+                properties:
+                  filas: { type: array, items: { $ref: "#/components/schemas/InteresMora" } }
+                  total: { type: integer }
+                  pagina: { type: integer }
+
+  /mora/intereses/{id}/aprobar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [mora]
+      summary: Aprobar (cobrar) unos intereses propuestos (cartera:gestionar)
+      description: |
+        Si la venta tiene factura de producción validada, sale una nota débito concepto 1 (la cuenta sube cuando se
+        valida); si no, un movimiento "intereses" en la misma cuenta. 409 interes_resuelto.
+      operationId: aprobarInteres
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InteresAprobado" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mora/intereses/aprobar:
+    post:
+      tags: [mora]
+      summary: Aprobar varios intereses (hasta 100), uno por uno (cartera:gestionar)
+      description: Se detiene en el primer error; devuelve los aprobados hasta ahí y el error.
+      operationId: aprobarIntereses
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 100, items: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [aprobados]
+                properties:
+                  aprobados: { type: array, items: { $ref: "#/components/schemas/InteresAprobado" } }
+                  error: { type: string }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mora/intereses/{id}/descartar:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [mora]
+      summary: Descartar unos intereses propuestos, con motivo (cartera:gestionar)
+      description: El periodo queda cubierto y no vuelve a proponerse.
+      operationId: descartarInteres
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        "204": { description: Descartado }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /mora/calcular:
+    post:
+      tags: [mora]
+      summary: Recalcular ya las propuestas y la pérdida de bonos de la cuenta (cartera:gestionar)
+      description: La tarea corre sola cada hora; esto no espera. Es idempotente.
+      operationId: calcularMora
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [propuestas, bonos_perdidos]
+                properties:
+                  propuestas: { type: integer }
+                  bonos_perdidos: { type: integer }
 
   /informes:
     get:
@@ -4310,8 +4656,9 @@ components:
       allOf:
         - { $ref: "#/components/schemas/SubpedidoResumen" }
         - type: object
-          required: [bono, totales, despachado, facturas, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
+          required: [bono, totales, despachado, foto_entrega, facturas, motivo_estado, actualizado_en, puede_cancelar, items, eventos]
           properties:
+            foto_entrega: { type: boolean, description: "La entrega confirmada tiene foto (/pedidos/mios/subpedidos/{id}/entrega/foto)" }
             facturas: { type: array, items: { $ref: "#/components/schemas/FacturaPedido" }, description: "Validadas y de producción" }
             despachado:
               description: La guía de despacho vigente (la ferretería la ve en /ferreteria/guias/{id}); null = sin despachar
@@ -4397,8 +4744,13 @@ components:
 
     SubpedidoPanel:
       type: object
-      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion, guia, facturas]
+      required: [id, pedido_id, estado, motivo_estado, creado_en, actualizado_en, direccion_entrega, notas, proveedor, sucursal, operador, cliente, items, eventos, transiciones, precios_editables, bono, totales, forma_pago, cuenta, condicion, guia, entrega, facturas]
       properties:
+        entrega:
+          description: La prueba de entrega vigente (la confirmada o la que reportó el transportista); null = ninguna
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/EntregaPanel"
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
         estado: { $ref: "#/components/schemas/EstadoPedido" }
@@ -5136,7 +5488,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, origen, pedido_id, subpedido_id, numero_externo, fecha, plazo_dias, entregado_en, vence_en, total, saldo, estado, motivo_anulacion]
+            required: [id, origen, pedido_id, subpedido_id, numero_externo, fecha, plazo_dias, entregado_en, vence_en, total, saldo, estado, motivo_anulacion, bono_en_riesgo]
             properties:
               id: { type: integer, format: int64 }
               origen: { type: string, enum: [pedido, saldo_inicial] }
@@ -5151,6 +5503,23 @@ components:
               saldo: { type: integer, format: int64 }
               estado: { type: string, enum: [por_entregar, al_dia, vencida, pagada, anulada] }
               motivo_anulacion: { type: [string, "null"] }
+              bono_en_riesgo:
+                description: El bono ganado con el pedido que se pierde si no se paga hasta fecha_limite (desde 5 días antes)
+                oneOf:
+                  - type: "null"
+                  - type: object
+                    required: [valor, fecha_limite]
+                    properties:
+                      valor: { type: integer, format: int64 }
+                      fecha_limite: { type: string, format: date-time }
+              interes_propuesto:
+                description: Solo en el panel. Intereses de mora por aprobar de la cuenta
+                type: object
+                required: [valor, desde, hasta]
+                properties:
+                  valor: { type: integer, format: int64 }
+                  desde: { type: string, format: date-time }
+                  hasta: { type: string, format: date-time }
         recibos:
           type: array
           items:
@@ -5370,9 +5739,97 @@ components:
         enlace_maps: { type: string }
         con_ubicacion: { type: boolean, description: "false = el enlace busca la dirección" }
 
+    EntregaPanel:
+      type: object
+      required: [id, estado, origen, tiene_foto, nota, creado_en, creado_por, resuelto_en, resuelto_por]
+      properties:
+        id: { type: integer, format: int64 }
+        estado: { type: string, enum: [reportada, confirmada] }
+        origen: { type: string, enum: [panel, enlace], description: "enlace = el transportista desde la guía" }
+        tiene_foto: { type: boolean }
+        nota: { type: [string, "null"] }
+        creado_en: { type: string, format: date-time }
+        creado_por: { type: [string, "null"], description: "null = el transportista" }
+        resuelto_en: { type: [string, "null"], format: date-time }
+        resuelto_por: { type: [string, "null"] }
+
+    TasaUsura:
+      type: object
+      required: [vigente_desde, tasa_ea, tasa_mensual]
+      properties:
+        vigente_desde: { type: string, format: date-time }
+        tasa_ea: { type: integer, description: "Centésimas de punto efectivo anual" }
+        tasa_mensual: { type: integer, description: "Su equivalente mensual (el tope de la mora), en centésimas" }
+        creado_por: { type: string }
+
+    ConfigMora:
+      type: object
+      required: [usura, sucursales]
+      properties:
+        usura:
+          description: La vigente hoy; null = sin registrar (no se pueden cobrar intereses)
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/TasaUsura"
+        sucursales:
+          type: array
+          items:
+            type: object
+            required: [sucursal_id, sucursal, activa, tasa_mora_mensual, dias_perdida_bono, foto_entrega_obligatoria]
+            properties:
+              sucursal_id: { type: integer, format: int64 }
+              sucursal: { type: string }
+              activa: { type: boolean }
+              tasa_mora_mensual: { type: integer }
+              dias_perdida_bono: { type: integer }
+              foto_entrega_obligatoria: { type: boolean }
+
+    TasaMoraCliente:
+      type: object
+      required: [tasa_propia, tasa_sucursal, tasa_aplicable]
+      properties:
+        tasa_propia: { type: [integer, "null"], description: "null = la de la sucursal" }
+        tasa_sucursal: { type: integer }
+        tasa_aplicable: { type: integer }
+
+    InteresMora:
+      type: object
+      required: [id, sucursal_id, sucursal, cliente_id, cliente, cuenta_id, origen, pedido_id, numero_externo, vence_en, saldo_cuenta, desde, hasta, dias, valor, tasa_mensual, estado, documento_id, documento_numero, motivo_descarte, resuelto_en, resuelto_por]
+      properties:
+        id: { type: integer, format: int64 }
+        sucursal_id: { type: integer, format: int64 }
+        sucursal: { type: string }
+        cliente_id: { type: integer, format: int64 }
+        cliente: { type: string }
+        cuenta_id: { type: integer, format: int64 }
+        origen: { type: string }
+        pedido_id: { type: [integer, "null"], format: int64 }
+        numero_externo: { type: [string, "null"] }
+        vence_en: { type: [string, "null"], format: date-time }
+        saldo_cuenta: { type: integer, format: int64 }
+        desde: { type: string, format: date-time }
+        hasta: { type: string, format: date-time }
+        dias: { type: integer }
+        valor: { type: integer, format: int64 }
+        tasa_mensual: { type: integer, description: "La usada: la menor entre la configurada y la usura" }
+        estado: { type: string, enum: [propuesto, aprobado, descartado] }
+        documento_id: { type: [integer, "null"], format: int64, description: "La nota débito, si salió con factura" }
+        documento_numero: { type: [string, "null"] }
+        motivo_descarte: { type: [string, "null"] }
+        resuelto_en: { type: [string, "null"], format: date-time }
+        resuelto_por: { type: [string, "null"] }
+
+    InteresAprobado:
+      type: object
+      required: [id, valor, documento_id]
+      properties:
+        id: { type: integer, format: int64 }
+        valor: { type: integer, format: int64 }
+        documento_id: { type: [integer, "null"], format: int64 }
+
     GuiaPublica:
       type: object
-      required: [numero, pedido_id, sucursal, sucursal_whatsapp, despachador_nombre, notas, creado_en, cliente, entrega, productos, cobrar_al_entregar]
+      required: [numero, pedido_id, sucursal, sucursal_whatsapp, despachador_nombre, notas, creado_en, cliente, entrega, productos, cobrar_al_entregar, entrega_reportada]
       properties:
         numero: { type: string }
         pedido_id: { type: integer, format: int64 }
@@ -5399,10 +5856,11 @@ components:
               unidad: { type: string }
               cantidad: { type: integer }
         cobrar_al_entregar: { type: [integer, "null"], format: int64, description: "Solo de contado: el total con IVA" }
+        entrega_reportada: { type: [string, "null"], format: date-time, description: "Cuándo reportó el transportista la entrega; null = sin reportar" }
 
     Despacho:
       type: object
-      required: [subpedido_id, pedido_id, sucursal, cliente_id, cliente, telefono, direccion, municipio, enlace_maps, con_ubicacion, forma_pago, total, confirmado_en, dias, guia]
+      required: [subpedido_id, pedido_id, sucursal, cliente_id, cliente, telefono, direccion, municipio, enlace_maps, con_ubicacion, forma_pago, total, confirmado_en, dias, guia, entrega_reportada_en]
       properties:
         subpedido_id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
@@ -5418,6 +5876,7 @@ components:
         total: { type: integer, format: int64 }
         confirmado_en: { type: [string, "null"], format: date-time }
         dias: { type: integer, description: "Desde la confirmación" }
+        entrega_reportada_en: { type: [string, "null"], format: date-time, description: "La entrega que reportó el transportista y falta confirmar" }
         guia:
           oneOf:
             - type: "null"

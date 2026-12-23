@@ -27,6 +27,7 @@ const (
 	NCRebaja            = 3
 	NCAjustePrecio      = 4
 
+	NDIntereses   = 1 // intereses de mora (fase 10): solo los emite la aprobación de intereses
 	NDGastos      = 2
 	NDCambioValor = 3
 	NDOtros       = 4
@@ -164,12 +165,25 @@ func (s *Service) NotaCredito(ctx context.Context, actor auth.Sesion, facturaID 
 }
 
 func (s *Service) NotaDebito(ctx context.Context, actor auth.Sesion, facturaID int64, in NuevaNota, m auth.Meta) (Documento, error) {
+	if in.Concepto != NDGastos && in.Concepto != NDCambioValor && in.Concepto != NDOtros {
+		return Documento{}, validacion.Nuevo("concepto", "Elige el concepto: gastos por cobrar, cambio del valor u otros")
+	}
+	return s.notaDebito(ctx, actor, facturaID, in, m)
+}
+
+// NotaIntereses: la nota débito (concepto 1, intereses) de unos intereses de
+// mora aprobados (fase 10). Sin IVA: los intereses de mora no lo causan.
+func (s *Service) NotaIntereses(ctx context.Context, actor auth.Sesion, facturaID, valor int64, desde, hasta string, m auth.Meta) (Documento, error) {
+	concepto := fmt.Sprintf("Intereses de mora del %s al %s", desde, hasta)
+	return s.notaDebito(ctx, actor, facturaID, NuevaNota{
+		Concepto: NDIntereses, Motivo: concepto, Lineas: []LineaNota{{Nombre: concepto, Valor: valor}},
+	}, m)
+}
+
+func (s *Service) notaDebito(ctx context.Context, actor auth.Sesion, facturaID int64, in NuevaNota, m auth.Meta) (Documento, error) {
 	motivo, err := validacion.Texto("motivo", in.Motivo, maxObservacion, true)
 	if err != nil {
 		return Documento{}, validacion.Nuevo("motivo", "Escribe el motivo de la nota")
-	}
-	if in.Concepto != NDGastos && in.Concepto != NDCambioValor && in.Concepto != NDOtros {
-		return Documento{}, validacion.Nuevo("concepto", "Elige el concepto: gastos por cobrar, cambio del valor u otros")
 	}
 	if len(in.Lineas) == 0 || len(in.Lineas) > maxLineas {
 		return Documento{}, validacion.Nuevo("lineas", "Agrega lo que se cobra")

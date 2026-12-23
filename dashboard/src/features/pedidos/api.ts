@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/lib/api/schema'
 import { api } from '@/lib/api/client'
-import { llamar } from '@/lib/api/errores'
+import { ErrorApi, llamar } from '@/lib/api/errores'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 
 export type EstadoPedido = components['schemas']['EstadoPedido']
@@ -68,4 +68,59 @@ export function useEditarPrecios(id: number) {
       llamar(api.PUT('/pedidos/{id}/precios', { params: { path: { id } }, body: { items } })),
     onSuccess: alGuardar,
   })
+}
+
+// Marcar entregado con la prueba de entrega (fase 10): foto (multipart) y nota;
+// de contado, también el cobro. Sin foto, confirma la que reportó el transportista.
+export function useEntregar(id: number) {
+  const alGuardar = useAlGuardar()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { foto?: File | null; nota?: string; pagos?: components['schemas']['PagoCaja'][] }) => {
+      if (!v.foto) {
+        return llamar(api.POST('/pedidos/{id}/entrega', { params: { path: { id } }, body: { nota: v.nota, pagos: v.pagos } }))
+      }
+      const body = new FormData()
+      body.append('datos', JSON.stringify({ nota: v.nota ?? '', pagos: v.pagos ?? [] }))
+      body.append('foto', v.foto)
+      let res: Response
+      try {
+        res = await fetch(`/api/pedidos/${id}/entrega`, { method: 'POST', body, credentials: 'include' })
+      } catch {
+        throw new ErrorApi(0, 'sin_conexion', 'No hay conexión con el servidor. Revisa tu internet.')
+      }
+      const cuerpo = await res.json().catch(() => null)
+      if (!res.ok) {
+        throw new ErrorApi(
+          res.status,
+          cuerpo?.error?.code ?? 'error_desconocido',
+          cuerpo?.error?.message ?? 'Ocurrió un error. Intenta de nuevo.',
+          cuerpo?.error?.campo,
+        )
+      }
+      return cuerpo as SubpedidoPanel
+    },
+    onSuccess: (p) => {
+      alGuardar(p)
+      for (const k of ['caja', 'caja-movimientos', 'guia', 'despachos', 'cartera']) void queryClient.invalidateQueries({ queryKey: [k] })
+    },
+  })
+}
+
+export function useRechazarEntrega(id: number) {
+  const alGuardar = useAlGuardar()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (motivo: string) =>
+      llamar(api.POST('/pedidos/{id}/entrega/rechazar', { params: { path: { id } }, body: { motivo } })),
+    onSuccess: (p) => {
+      alGuardar(p)
+      void queryClient.invalidateQueries({ queryKey: ['despachos'] })
+    },
+  })
+}
+
+// La foto se sirve por la API con sesión (nunca como archivo público).
+export function urlFotoEntrega(id: number) {
+  return `/api/pedidos/${id}/entrega/foto`
 }

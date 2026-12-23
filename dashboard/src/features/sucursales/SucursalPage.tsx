@@ -18,6 +18,7 @@ import {
   type DatosSucursal,
   type Sucursal,
 } from '@/features/sucursales/api'
+import { TarjetaMoraSucursal } from '@/features/mora/TarjetaMoraSucursal'
 import { esErrorApi } from '@/lib/api/errores'
 
 type Valores = Required<DatosSucursal>
@@ -306,6 +307,7 @@ function Formulario({ sucursal }: { sucursal?: Sucursal }) {
         </div>
       </form>
 
+      {sucursal && <TarjetaMoraSucursal sucursalId={sucursal.id} />}
       {sucursal && !sucursal.es_principal && <Activacion sucursal={sucursal} />}
     </div>
   )

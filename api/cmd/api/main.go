@@ -30,6 +30,7 @@ import (
 	"github.com/sebasBetancourt/marketplace/api/internal/facturacion"
 	"github.com/sebasBetancourt/marketplace/api/internal/facturacion/factus"
 	"github.com/sebasBetancourt/marketplace/api/internal/informes"
+	"github.com/sebasBetancourt/marketplace/api/internal/mora"
 	"github.com/sebasBetancourt/marketplace/api/internal/mostrador"
 	"github.com/sebasBetancourt/marketplace/api/internal/pedidos"
 	"github.com/sebasBetancourt/marketplace/api/internal/platform/cifrado"
@@ -85,18 +86,19 @@ func run() error {
 	categoriasHandler := categorias.NuevoHandler(categorias.NuevoService(pool, audit), authHandler)
 	catalogoHandler := catalogo.NuevoHandler(catalogo.NuevoService(pool), authHandler)
 	carritoHandler := carrito.NuevoHandler(carrito.NuevoService(pool), authHandler)
-	pedidosHandler := pedidos.NuevoHandler(pedidos.NuevoService(pool, audit), authHandler)
 	clientesHandler := clientes.NuevoHandler(clientes.NuevoService(pool, authSvc, audit), authHandler)
 	proveedoresHandler := proveedores.NuevoHandler(proveedores.NuevoService(pool, authSvc, audit), authHandler)
 	stockHandler := stock.NuevoHandler(stock.NuevoService(pool, audit), authHandler)
 	bonosHandler := bonos.NuevoHandler(bonos.NuevoService(pool, audit), authHandler)
 	sucursalesHandler := sucursales.NuevoHandler(sucursales.NuevoService(pool, authSvc, audit), authHandler)
 	carteraHandler := cartera.NuevoHandler(cartera.NuevoService(pool, audit, authSvc.NormalizarTelefono), authHandler)
-	despachosHandler := despachos.NuevoHandler(despachos.NuevoService(pool, audit), authHandler)
 	soportes, err := archivos.NuevoPrivado(cfg.SoportesDir)
 	if err != nil {
 		return fmt.Errorf("carpeta de soportes: %w", err)
 	}
+	// Las fotos de entrega van con los soportes: privadas, solo por la API.
+	pedidosHandler := pedidos.NuevoHandler(pedidos.NuevoService(pool, audit), authHandler).ConFotos(soportes)
+	despachosHandler := despachos.NuevoHandler(despachos.NuevoService(pool, audit), authHandler).ConFotos(soportes)
 	cajaHandler := caja.NuevoHandler(caja.NuevoService(pool, audit), authHandler, soportes)
 	mostradorHandler := mostrador.NuevoHandler(mostrador.NuevoService(pool, audit), authHandler)
 	cif, err := cifrado.Nuevo(cfg.AuthEncryptionKey)
@@ -106,6 +108,8 @@ func run() error {
 	facturacionSvc := facturacion.NuevoService(pool, audit, cif, factus.Nuevo(), cfg.FactusURLSandbox, cfg.FactusURLProduccion, soportes, logger).
 		ConTelefono(authSvc.NormalizarTelefono)
 	facturacionHandler := facturacion.NuevoHandler(facturacionSvc, authHandler)
+	moraSvc := mora.NuevoService(pool, audit, facturacionSvc, logger)
+	moraHandler := mora.NuevoHandler(moraSvc, authHandler)
 	informesHandler := informes.NuevoHandler(informes.NuevoService(pool, audit), authHandler)
 	vendedoresHandler := vendedores.NuevoHandler(vendedores.NuevoService(pool, audit, authSvc.NormalizarTelefono), authHandler)
 
@@ -117,7 +121,7 @@ func run() error {
 			Catalogo: catalogoHandler,
 			Carrito:  carritoHandler,
 			Pedidos:  pedidosHandler,
-			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Facturacion: facturacionHandler, Vendedores: vendedoresHandler, Informes: informesHandler, Archivos: media,
+			Clientes: clientesHandler, Proveedores: proveedoresHandler, Stock: stockHandler, Bonos: bonosHandler, Sucursales: sucursalesHandler, Cartera: carteraHandler, Despachos: despachosHandler, Caja: cajaHandler, Mostrador: mostradorHandler, Facturacion: facturacionHandler, Vendedores: vendedoresHandler, Informes: informesHandler, Mora: moraHandler, Archivos: media,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -130,6 +134,8 @@ func run() error {
 	bonos.IniciarVencimiento(ctx, pool, logger)
 	// Reintenta los documentos electrónicos que quedaron "enviando" (docs/plan-fase6-7-facturacion.md, D9).
 	go facturacionSvc.Trabajar(ctx)
+	// Propone intereses de mora y registra la pérdida de bonos al arrancar y cada hora (docs/plan-fase10-mora-entrega.md).
+	go moraSvc.Trabajar(ctx)
 
 	serveErr := make(chan error, 1)
 	go func() {
