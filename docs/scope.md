@@ -167,7 +167,10 @@ Un solo proveedor (la distribuidora de Cristian) y 5 ferreterías.
   invitaciones. ✅ Fase 3: cartera, recibos de caja, saldo a favor y cartera inicial. ✅ Fase 4: guía de despacho.
   ✅ Fase 5: mostrador y caja. ✅ Fases 6 y 7: facturación electrónica con Factus (falta el sandbox real).
   ✅ Fases 8 y 9: compras, documento soporte, informes y vendedores. Siguiente: fase 10 (intereses de mora, pérdida de
-  bonos por mora y prueba de entrega).
+  bonos por mora y prueba de entrega; [`plan-fase10-mora-entrega.md`](plan-fase10-mora-entrega.md)).
+- **Funciones tomadas de Siscontri** (hoja de ruta, para aprobar): listas de precios por cliente, presentaciones,
+  **cotizaciones desde el panel**, costo de ventas y estado de resultados, cuentas por pagar, inventario, rutas de
+  preventa y comisiones. Ver [`retroalimentacion-siscontri.md`](retroalimentacion-siscontri.md).
 - **Pedido mínimo y máximo** por proveedor o por producto.
 - **Bonos** para clientes: diseño cerrado en [`bonos.md`](bonos.md) (billetera por sucursal, bono al entregar,
   redimible en el siguiente pedido). ✅ Fase 1: reglas de bono en el dashboard (crear, editar, desactivar, con vista
