@@ -16,6 +16,7 @@ import { soloPesos } from '@/features/caja/textos'
 import { formatoDia } from '@/features/cartera/textos'
 import { useCuentasBancarias } from '@/features/cartera/api'
 import { useDescartar, useDocumento, useNota, useNotaAjuste, useReintentar, type DocumentoElectronico } from '@/features/facturacion/api'
+import { VistaPdf } from '@/features/facturacion/VistaPdf'
 import { conceptosAjuste, conceptosCredito, conceptosDebito, textoConcepto, textoEstado, textoTipo } from '@/features/facturacion/textos'
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
@@ -139,6 +140,7 @@ export function DocumentoPage() {
           )}
           {d.estado === 'validada' && (
             <div className="flex flex-wrap gap-2 sm:col-span-2">
+              {d.con_pdf && <VistaPdf url={`/api/facturacion/documentos/${d.id}/pdf`} titulo={`${textoTipo[d.tipo]} ${d.numero ?? ''}`} />}
               <a href={`/api/facturacion/documentos/${d.id}/pdf`} className={claseEnlace}>
                 <Download className="size-4" aria-hidden="true" /> PDF
               </a>

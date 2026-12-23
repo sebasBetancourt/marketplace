@@ -120,6 +120,13 @@ envía `X-Powered-By`.
 Probado en el navegador: en las dos se bloquean `eval`, los scripts de otros dominios y **el envío de datos a otros
 dominios**. En el dashboard también se bloquea un script inline inyectado.
 
+### Vista previa de PDF en el panel (`frame-src 'self' blob:`)
+
+La factura se ve dentro del panel sin descargarla. La API sigue sin dejarse meter en un iframe (`X-Frame-Options:
+DENY`): el panel pide el PDF con la sesión, lo guarda en la memoria del navegador (`blob:`) y lo muestra desde ahí.
+Por eso la CSP del panel (en `vercel.json` y en `deploy/nginx-star.conf`) permite `frame-src 'self' blob:`. Un
+`blob:` solo lo puede crear la propia página, así que no abre la puerta a contenido de otros dominios.
+
 ### Por qué la tienda permite scripts inline
 
 Next.js mete **inline** los datos de hidratación de React (`self.__next_f.push(...)`). Con `script-src 'self'` el
