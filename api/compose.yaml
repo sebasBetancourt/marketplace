@@ -30,12 +30,16 @@ services:
       # Dentro de la red de Compose el host es `db`, no localhost.
       DATABASE_URL: postgres://marketplace:${POSTGRES_PASSWORD:-marketplace}@db:5432/marketplace?sslmode=disable
       MEDIA_DIR: /data/archivos
+      # Privado (soportes de egresos, facturas de proveedores, PDF y XML de Factus): nunca se sirve como estático.
+      SOPORTES_DIR: /data/soportes
       PORT: "8080"
     ports:
       - "${API_BIND:-8080}:8080"
     volumes:
       - archivos:/data/archivos
+      - soportes:/data/soportes
 
 volumes:
   pgdata:
   archivos:
+  soportes:
