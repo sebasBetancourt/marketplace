@@ -10,7 +10,9 @@ export type SubpedidoPanel = components['schemas']['SubpedidoPanel']
 
 export const POR_PAGINA = 50
 
-export function useBandeja(f: { estado?: EstadoPedido; q?: string; pagina?: number }, o: { habilitado?: boolean } = {}) {
+export function useBandeja(
+  f: { estado?: EstadoPedido; q?: string; pagina?: number; forma_pago?: string; desde?: string; hasta?: string; orden?: string },
+  o: { habilitado?: boolean } = {}) {
   // La sucursal elegida en el selector del panel filtra la bandeja.
   const { parametro: sucursal } = useSucursalActual()
   return useQuery({
@@ -19,7 +21,17 @@ export function useBandeja(f: { estado?: EstadoPedido; q?: string; pagina?: numb
       llamar(
         api.GET('/pedidos', {
           params: {
-            query: { estado: f.estado, q: f.q || undefined, pagina: f.pagina, por_pagina: POR_PAGINA, sucursal },
+            query: {
+              estado: f.estado,
+              q: f.q || undefined,
+              pagina: f.pagina,
+              por_pagina: POR_PAGINA,
+              sucursal,
+              forma_pago: (f.forma_pago || undefined) as 'contado' | 'credito' | 'sin' | undefined,
+              desde: f.desde || undefined,
+              hasta: f.hasta || undefined,
+              orden: (f.orden || undefined) as 'recientes' | 'antiguos' | 'cliente' | 'mayor_valor' | 'menor_valor' | undefined,
+            },
           },
         }),
       ),

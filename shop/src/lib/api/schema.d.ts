@@ -3918,6 +3918,11 @@ export interface components {
             nombre: string;
         };
         FilaBandeja: {
+            /**
+             * @description null = sin confirmar
+             * @enum {string|null}
+             */
+            forma_pago: "contado" | "credito" | null;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -7762,6 +7767,9 @@ export interface operations {
                 q?: string;
                 estado?: components["schemas"]["EstadoProducto"];
                 categoria_id?: number;
+                /** @description bajo = en el mínimo o por debajo, sin agotar */
+                stock?: "agotado" | "bajo" | "disponible";
+                orden?: "recientes" | "nombre" | "precio_asc" | "precio_desc" | "stock_asc";
                 /** @description Solo superadmin */
                 proveedor_id?: number;
                 /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
@@ -8251,10 +8259,16 @@ export interface operations {
         parameters: {
             query?: {
                 estado?: components["schemas"]["EstadoPedido"];
-                /** @description Razón social de la ferretería */
+                /** @description Razón social de la ferretería o número de pedido (12 o #12) */
                 q?: string;
                 /** @description Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver */
                 sucursal?: number;
+                /** @description sin = sin forma de pago (sin confirmar) */
+                forma_pago?: "contado" | "credito" | "sin";
+                /** @description Día de creación, hora de Colombia */
+                desde?: string;
+                hasta?: string;
+                orden?: "recientes" | "antiguos" | "cliente" | "mayor_valor" | "menor_valor";
                 pagina?: number;
                 por_pagina?: number;
             };

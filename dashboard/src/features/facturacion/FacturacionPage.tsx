@@ -12,6 +12,8 @@ import { textoEstado, textoTipo } from '@/features/facturacion/textos'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
 import { claseBoton } from '@/components/ui/claseBoton'
+import { Paginacion } from '@/components/ui/Paginacion'
+import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
 
 const pestanas: { valor?: EstadoDocumento; texto: string }[] = [
   { texto: 'Todos' },
@@ -86,20 +88,20 @@ export function FacturacionPage() {
               </button>
             ))}
           </nav>
-          <div className="mb-2 flex gap-2">
-            <select
-              value={tipo ?? ''}
-              onChange={(e) => poner('tipo', e.target.value)}
-              aria-label="Tipo de documento"
-              className="rounded-lg border border-zinc-300 px-2 py-1.5 text-sm"
-            >
-              <option value="">Facturas y notas</option>
-              <option value="factura">Facturas</option>
-              <option value="nota_credito">Notas crédito</option>
-              <option value="nota_debito">Notas débito</option>
-              <option value="documento_soporte">Documentos soporte</option>
-              <option value="nota_ajuste">Notas de ajuste</option>
-            </select>
+          <div className="mb-2 flex items-center gap-2">
+            <FiltroOpcion
+              etiqueta="Tipo"
+              titulo="Tipo de documento"
+              valor={tipo ?? ''}
+              onCambiar={(v) => poner('tipo', v)}
+              opciones={[
+                { valor: 'factura', texto: 'Facturas' },
+                { valor: 'nota_credito', texto: 'Notas crédito' },
+                { valor: 'nota_debito', texto: 'Notas débito' },
+                { valor: 'documento_soporte', texto: 'Documentos soporte' },
+                { valor: 'nota_ajuste', texto: 'Notas de ajuste' },
+              ]}
+            />
             <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50 sm:w-60">
               <Search className="size-4 text-zinc-500" aria-hidden="true" />
               <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Número o cliente" aria-label="Buscar" className="w-full bg-transparent outline-none" />
@@ -139,16 +141,7 @@ export function FacturacionPage() {
             ))}
           </ul>
         )}
-        {d && d.total > 50 && (
-          <div className="flex justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-            <button disabled={pagina <= 1} onClick={() => setParams((p) => (p.set('pagina', String(pagina - 1)), p))} className="disabled:opacity-40">
-              Anteriores
-            </button>
-            <button disabled={pagina * 50 >= d.total} onClick={() => setParams((p) => (p.set('pagina', String(pagina + 1)), p))} className="disabled:opacity-40">
-              Siguientes
-            </button>
-          </div>
-        )}
+        {d && <Paginacion pagina={pagina} porPagina={50} total={d.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
       </Tarjeta>
     </>
   )

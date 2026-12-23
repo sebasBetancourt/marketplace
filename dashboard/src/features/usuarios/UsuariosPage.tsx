@@ -12,6 +12,7 @@ import { useProveedores } from '@/features/proveedores/api'
 import { POR_PAGINA, useUsuarios, type UsuarioAdmin } from '@/features/usuarios/api'
 import { formatoFechaHora } from '@/lib/fecha'
 import { claseBoton } from '@/components/ui/claseBoton'
+import { Paginacion } from '@/components/ui/Paginacion'
 
 type Pestana = 'activos' | 'inactivos' | 'ferreterias'
 
@@ -101,9 +102,6 @@ export function UsuariosPage() {
     )
   }
 
-  const desde = datos ? (datos.pagina - 1) * datos.por_pagina + 1 : 0
-  const hasta = datos ? Math.min(datos.pagina * datos.por_pagina, datos.total) : 0
-  const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / POR_PAGINA)) : 1
 
   return (
     <>
@@ -218,41 +216,7 @@ export function UsuariosPage() {
           </table>
         </div>
 
-        {datos && datos.total > 0 && (
-          <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-2.5 text-xs text-zinc-600">
-            <span>
-              {desde}–{hasta} de {datos.total}
-            </span>
-            {totalPaginas > 1 && (
-              <div className="flex gap-2">
-                <button
-                  disabled={pagina <= 1}
-                  onClick={() =>
-                    setParams((p) => {
-                      p.set('pagina', String(pagina - 1))
-                      return p
-                    })
-                  }
-                  className="disabled:opacity-40"
-                >
-                  Anterior
-                </button>
-                <button
-                  disabled={pagina >= totalPaginas}
-                  onClick={() =>
-                    setParams((p) => {
-                      p.set('pagina', String(pagina + 1))
-                      return p
-                    })
-                  }
-                  className="disabled:opacity-40"
-                >
-                  Siguiente
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        {datos && <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={datos.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
       </Tarjeta>
     </>
   )

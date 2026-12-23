@@ -11,6 +11,7 @@ import { useVentasMostrador } from '@/features/mostrador/api'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
 import { claseBoton } from '@/components/ui/claseBoton'
+import { Paginacion } from '@/components/ui/Paginacion'
 
 // Ventas de mostrador, de la más reciente. Se busca por número o cliente.
 export function VentasPage() {
@@ -103,16 +104,7 @@ export function VentasPage() {
             </table>
           </div>
         )}
-        {d && d.total > d.filas.length && (
-          <div className="flex justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-            <button disabled={pagina <= 1} onClick={() => setParams((p) => (p.set('pagina', String(pagina - 1)), p))} className="disabled:opacity-40">
-              Anteriores
-            </button>
-            <button disabled={pagina * 50 >= d.total} onClick={() => setParams((p) => (p.set('pagina', String(pagina + 1)), p))} className="disabled:opacity-40">
-              Siguientes
-            </button>
-          </div>
-        )}
+        {d && <Paginacion pagina={pagina} porPagina={50} total={d.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
       </Tarjeta>
     </>
   )

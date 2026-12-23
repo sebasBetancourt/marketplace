@@ -159,7 +159,11 @@ JOIN clientes c ON c.id = p.cliente_id
 WHERE ($1::bigint IS NULL OR pp.proveedor_id = $1)
   AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))
   AND ($3::estado_pedido IS NULL OR pp.estado = $3)
-  AND ($4::text IS NULL OR c.razon_social ILIKE '%' || $4 || '%')
+  AND ($4::text IS NULL OR c.razon_social ILIKE '%' || $4 || '%'
+       OR pp.pedido_id::text = ltrim($4, '#'))
+  AND ($5::text IS NULL OR coalesce(pp.forma_pago, 'sin') = $5)
+  AND ($6::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date >= $6)
+  AND ($7::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date <= $7)
 `
 
 type ContarBandejaParams struct {
@@ -167,6 +171,9 @@ type ContarBandejaParams struct {
 	SucursalIds []int64
 	Estado      NullEstadoPedido
 	Busqueda    pgtype.Text
+	FormaPago   pgtype.Text
+	Desde       pgtype.Date
+	Hasta       pgtype.Date
 }
 
 func (q *Queries) ContarBandeja(ctx context.Context, arg ContarBandejaParams) (int64, error) {
@@ -175,6 +182,9 @@ func (q *Queries) ContarBandeja(ctx context.Context, arg ContarBandejaParams) (i
 		arg.SucursalIds,
 		arg.Estado,
 		arg.Busqueda,
+		arg.FormaPago,
+		arg.Desde,
+		arg.Hasta,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -508,7 +518,7 @@ func (q *Queries) FijarPreciosAlConfirmar(ctx context.Context, pedidoProveedorID
 
 const listarBandeja = `-- name: ListarBandeja :many
 
-SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pp.actualizado_en,
+SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pp.actualizado_en, pp.forma_pago,
        pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.ciudad AS cliente_ciudad,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
@@ -524,9 +534,20 @@ JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE ($1::bigint IS NULL OR pp.proveedor_id = $1)
   AND ($2::bigint[] IS NULL OR pp.sucursal_id = ANY($2::bigint[]))
   AND ($3::estado_pedido IS NULL OR pp.estado = $3)
-  AND ($4::text IS NULL OR c.razon_social ILIKE '%' || $4 || '%')
-ORDER BY pp.creado_en DESC, pp.id DESC
-LIMIT $6 OFFSET $5
+  AND ($4::text IS NULL OR c.razon_social ILIKE '%' || $4 || '%'
+       OR pp.pedido_id::text = ltrim($4, '#'))
+  AND ($5::text IS NULL OR coalesce(pp.forma_pago, 'sin') = $5)
+  AND ($6::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date >= $6)
+  AND ($7::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date <= $7)
+ORDER BY
+  CASE WHEN $8::text = 'cliente' THEN c.razon_social END ASC,
+  CASE WHEN $8::text = 'mayor_valor' THEN (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
+          FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) END DESC,
+  CASE WHEN $8::text = 'menor_valor' THEN (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
+          FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) END ASC,
+  CASE WHEN $8::text = 'antiguos' THEN pp.creado_en END ASC,
+  pp.creado_en DESC, pp.id DESC
+LIMIT $10 OFFSET $9
 `
 
 type ListarBandejaParams struct {
@@ -534,6 +555,10 @@ type ListarBandejaParams struct {
 	SucursalIds    []int64
 	Estado         NullEstadoPedido
 	Busqueda       pgtype.Text
+	FormaPago      pgtype.Text
+	Desde          pgtype.Date
+	Hasta          pgtype.Date
+	Orden          string
 	Desplazamiento int32
 	Limite         int32
 }
@@ -544,6 +569,7 @@ type ListarBandejaRow struct {
 	Estado             EstadoPedido
 	CreadoEn           pgtype.Timestamptz
 	ActualizadoEn      pgtype.Timestamptz
+	FormaPago          pgtype.Text
 	ProveedorID        int64
 	ProveedorNombre    string
 	SucursalID         int64
@@ -559,12 +585,17 @@ type ListarBandejaRow struct {
 // ---------------------------------------------------------------------------
 // Bandeja del dashboard
 // ---------------------------------------------------------------------------
+// orden: recientes (por defecto), antiguos, cliente, mayor_valor, menor_valor.
 func (q *Queries) ListarBandeja(ctx context.Context, arg ListarBandejaParams) ([]ListarBandejaRow, error) {
 	rows, err := q.db.Query(ctx, listarBandeja,
 		arg.ProveedorID,
 		arg.SucursalIds,
 		arg.Estado,
 		arg.Busqueda,
+		arg.FormaPago,
+		arg.Desde,
+		arg.Hasta,
+		arg.Orden,
 		arg.Desplazamiento,
 		arg.Limite,
 	)
@@ -581,6 +612,7 @@ func (q *Queries) ListarBandeja(ctx context.Context, arg ListarBandejaParams) ([
 			&i.Estado,
 			&i.CreadoEn,
 			&i.ActualizadoEn,
+			&i.FormaPago,
 			&i.ProveedorID,
 			&i.ProveedorNombre,
 			&i.SucursalID,

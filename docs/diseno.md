@@ -70,6 +70,9 @@ nuestros textos. No se copian logos, imágenes ni textos del kit.
 - **Medidor de dona** (`Medidor`): una parte sobre un total (por ejemplo, vencido sobre lo que te deben).
 - **Banners** (`Alerta`): ícono a la izquierda, mensaje con su enlace de acción y, si es informativo, la X para
   cerrarlo. Tipos: `info`, `exito`, `aviso` y `error`.
+- **Filtros desplegables** (`BarraFiltros`, `Desplegable`, `FiltroOpcion`, `FiltroFechas`, `Ordenar`): buscador a lo
+  ancho, botones de filtro con panel y los aplicados como etiquetas con X. Detalle en
+  [`handoff-listas.md`](handoff-listas.md).
 - **Paginación** (`Paginacion`): "Mostrando 1 a 50 de 120" a la izquierda y páginas numeradas con flechas a la derecha.
 - Inicio: banner de pedidos por atender, métricas (pedidos, ventas del mes, por cobrar), cartera vencida en dona y por
   edades, y los primeros pasos.

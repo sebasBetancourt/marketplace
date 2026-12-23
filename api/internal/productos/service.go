@@ -105,9 +105,16 @@ type Filtro struct {
 	CategoriaID *int64
 	Estado      *Estado
 	Busqueda    string
+	Stock       string // agotado | bajo | disponible
+	Orden       string // recientes | nombre | precio_asc | precio_desc | stock_asc
 	Limite      int32
 	Desde       int32
 }
+
+var (
+	ordenesProductos = []string{"", "recientes", "nombre", "precio_asc", "precio_desc", "stock_asc"}
+	filtrosStock     = []string{"", "agotado", "bajo", "disponible"}
+)
 
 func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Producto, int64, error) {
 	// Un usuario de una cuenta (dueño o equipo) solo ve su catálogo, diga lo
@@ -131,16 +138,24 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Pr
 		estado = pgtype.Text{String: string(*f.Estado), Valid: true}
 	}
 
+	if !slices.Contains(ordenesProductos, f.Orden) {
+		return nil, 0, validacion.Nuevo("orden", "Orden inválido")
+	}
+	if !slices.Contains(filtrosStock, f.Stock) {
+		return nil, 0, validacion.Nuevo("stock", "Filtro de stock inválido")
+	}
+	stock := pgtype.Text{String: f.Stock, Valid: f.Stock != ""}
+
 	filas, err := s.q.ListarProductos(ctx, db.ListarProductosParams{
 		ProveedorID: pgInt8(f.ProveedorID), SucursalIds: sucursales, CategoriaID: pgInt8(f.CategoriaID),
-		Estado: estado, Busqueda: busqueda, Limite: f.Limite, Desplazamiento: f.Desde,
+		Estado: estado, Busqueda: busqueda, Stock: stock, Orden: f.Orden, Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
 		return nil, 0, err
 	}
 	total, err := s.q.ContarProductos(ctx, db.ContarProductosParams{
 		ProveedorID: pgInt8(f.ProveedorID), SucursalIds: sucursales, CategoriaID: pgInt8(f.CategoriaID),
-		Estado: estado, Busqueda: busqueda,
+		Estado: estado, Busqueda: busqueda, Stock: stock,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -159,6 +174,21 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f Filtro) ([]Pr
 			ActualizadoEn: f.ActualizadoEn.Time,
 		}
 		res[i].Estado = estadoDe(res[i].Activo, res[i].BloqueadoEn)
+	}
+	// Las fotos de la página, en una sola consulta (la lista muestra la primera).
+	ids := make([]int64, len(res))
+	for i := range res {
+		ids[i] = res[i].ID
+	}
+	imgs, err := s.imagenesDe(ctx, ids...)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range res {
+		res[i].Imagenes = imgs[res[i].ID]
+		if res[i].Imagenes == nil {
+			res[i].Imagenes = []Imagen{}
+		}
 	}
 	return res, total, nil
 }

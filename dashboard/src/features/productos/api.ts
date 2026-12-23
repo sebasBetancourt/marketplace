@@ -15,6 +15,9 @@ export type FiltroProductos = {
   q?: string
   estado?: EstadoProducto
   pagina?: number
+  categoria?: number
+  stock?: 'agotado' | 'bajo' | 'disponible'
+  orden?: 'recientes' | 'nombre' | 'precio_asc' | 'precio_desc' | 'stock_asc'
 }
 
 export const POR_PAGINA = 50
@@ -30,7 +33,16 @@ export function useProductos(f: FiltroProductos, opciones: { habilitado?: boolea
       llamar(
         api.GET('/productos', {
           params: {
-            query: { q: f.q || undefined, estado: f.estado, pagina: f.pagina, por_pagina: POR_PAGINA, sucursal },
+            query: {
+              q: f.q || undefined,
+              estado: f.estado,
+              pagina: f.pagina,
+              por_pagina: POR_PAGINA,
+              sucursal,
+              categoria_id: f.categoria,
+              stock: f.stock,
+              orden: f.orden,
+            },
           },
         }),
       ),

@@ -13,7 +13,9 @@ JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
   AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
-  AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id'))
+  -- Una categoría principal incluye sus subcategorías.
+  AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id')
+       OR p.categoria_id IN (SELECT ch.id FROM categorias ch WHERE ch.padre_id = sqlc.narg('categoria_id')))
   AND (sqlc.narg('estado')::text IS NULL
        OR (sqlc.narg('estado') = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
        OR (sqlc.narg('estado') = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
@@ -22,7 +24,18 @@ WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('
        OR p.nombre ILIKE '%' || sqlc.narg('busqueda') || '%'
        OR p.sku ILIKE '%' || sqlc.narg('busqueda') || '%'
        OR p.marca ILIKE '%' || sqlc.narg('busqueda') || '%')
-ORDER BY p.actualizado_en DESC, p.id DESC
+  -- stock: agotado (0 o menos), bajo (en el mínimo o por debajo, sin agotar) o disponible.
+  AND (sqlc.narg('stock')::text IS NULL
+       OR (sqlc.narg('stock') = 'agotado' AND p.stock <= 0)
+       OR (sqlc.narg('stock') = 'bajo' AND p.stock > 0 AND p.stock_minimo > 0 AND p.stock <= p.stock_minimo)
+       OR (sqlc.narg('stock') = 'disponible' AND p.stock > 0))
+-- orden: recientes (por defecto), nombre, precio_asc, precio_desc, stock_asc.
+ORDER BY
+  CASE WHEN sqlc.arg('orden')::text = 'nombre' THEN p.nombre END ASC,
+  CASE WHEN sqlc.arg('orden')::text = 'precio_asc' THEN p.precio END ASC NULLS LAST,
+  CASE WHEN sqlc.arg('orden')::text = 'precio_desc' THEN p.precio END DESC NULLS LAST,
+  CASE WHEN sqlc.arg('orden')::text = 'stock_asc' THEN p.stock END ASC,
+  p.actualizado_en DESC, p.id DESC
 LIMIT @limite OFFSET @desplazamiento;
 
 -- name: ContarProductos :one
@@ -30,7 +43,9 @@ SELECT count(*)
 FROM productos p
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('proveedor_id'))
   AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR p.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
-  AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id'))
+  -- Una categoría principal incluye sus subcategorías.
+  AND (sqlc.narg('categoria_id')::bigint IS NULL OR p.categoria_id = sqlc.narg('categoria_id')
+       OR p.categoria_id IN (SELECT ch.id FROM categorias ch WHERE ch.padre_id = sqlc.narg('categoria_id')))
   AND (sqlc.narg('estado')::text IS NULL
        OR (sqlc.narg('estado') = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
        OR (sqlc.narg('estado') = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
@@ -38,7 +53,12 @@ WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR p.proveedor_id = sqlc.narg('
   AND (sqlc.narg('busqueda')::text IS NULL
        OR p.nombre ILIKE '%' || sqlc.narg('busqueda') || '%'
        OR p.sku ILIKE '%' || sqlc.narg('busqueda') || '%'
-       OR p.marca ILIKE '%' || sqlc.narg('busqueda') || '%');
+       OR p.marca ILIKE '%' || sqlc.narg('busqueda') || '%')
+  -- stock: agotado (0 o menos), bajo (en el mínimo o por debajo, sin agotar) o disponible.
+  AND (sqlc.narg('stock')::text IS NULL
+       OR (sqlc.narg('stock') = 'agotado' AND p.stock <= 0)
+       OR (sqlc.narg('stock') = 'bajo' AND p.stock > 0 AND p.stock_minimo > 0 AND p.stock <= p.stock_minimo)
+       OR (sqlc.narg('stock') = 'disponible' AND p.stock > 0));
 
 -- name: ObtenerProducto :one
 SELECT p.id, p.proveedor_id, pr.nombre AS proveedor_nombre, p.sucursal_id, su.nombre AS sucursal_nombre,

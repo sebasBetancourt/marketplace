@@ -7,12 +7,13 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Boton } from '@/components/ui/Boton'
 import { claseBoton } from '@/components/ui/claseBoton'
 import { Insignia } from '@/components/ui/Insignia'
-import { Selector } from '@/components/ui/Selector'
 import { useUsuario } from '@/features/auth/contexto'
 import { gestionaEnCuenta } from '@/features/auth/permisos'
 import { useCategoriasEgreso, useEgresos, useGuardarCategoria, type CategoriaEgreso } from '@/features/caja/api'
 import { formatoDia } from '@/features/cartera/textos'
 import { formatoCOP } from '@/lib/formato'
+import { Paginacion } from '@/components/ui/Paginacion'
+import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
 
 // Egresos de la sucursal, con su categoría y si son deducibles (caja:ver).
 export function EgresosPage() {
@@ -66,20 +67,22 @@ export function EgresosPage() {
       {editarCategorias && categorias.data && <Categorias items={categorias.data.items} />}
       {consulta.isError && <Alerta tipo="error">No pudimos cargar los egresos. {consulta.error.message}</Alerta>}
       <Tarjeta className="overflow-hidden">
-        <div className="grid gap-3 border-b border-zinc-200 p-3 sm:grid-cols-3">
-          <Selector etiqueta="Categoría" value={f.categoria ?? ''} onChange={(e) => poner('categoria', e.target.value)}>
-            <option value="">Todas</option>
-            {categorias.data?.items.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </Selector>
-          <Selector etiqueta="Deducible" value={f.deducible ?? ''} onChange={(e) => poner('deducible', e.target.value)}>
-            <option value="">Todos</option>
-            <option value="si">Deducibles</option>
-            <option value="no">No deducibles</option>
-          </Selector>
+        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
+          <FiltroOpcion
+            etiqueta="Categoría"
+            valor={f.categoria ? String(f.categoria) : ''}
+            onCambiar={(v) => poner('categoria', v)}
+            opciones={(categorias.data?.items ?? []).map((c) => ({ valor: String(c.id), texto: c.nombre }))}
+          />
+          <FiltroOpcion
+            etiqueta="Deducible"
+            valor={f.deducible ?? ''}
+            onCambiar={(v) => poner('deducible', v)}
+            opciones={[
+              { valor: 'si', texto: 'Deducibles' },
+              { valor: 'no', texto: 'No deducibles' },
+            ]}
+          />
         </div>
         {!d ? (
           <div className="h-40 animate-pulse" aria-label="Cargando" />
@@ -106,16 +109,7 @@ export function EgresosPage() {
             ))}
           </ul>
         )}
-        {d && d.total > 50 && (
-          <div className="flex justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-            <button disabled={f.pagina <= 1} onClick={() => setParams((p) => (p.set('pagina', String(f.pagina - 1)), p))} className="disabled:opacity-40">
-              Anteriores
-            </button>
-            <button disabled={f.pagina * 50 >= d.total} onClick={() => setParams((p) => (p.set('pagina', String(f.pagina + 1)), p))} className="disabled:opacity-40">
-              Siguientes
-            </button>
-          </div>
-        )}
+        {d && <Paginacion pagina={f.pagina} porPagina={50} total={d.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
       </Tarjeta>
     </>
   )

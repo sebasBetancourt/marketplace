@@ -3,11 +3,13 @@ import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
-import { Selector } from '@/components/ui/Selector'
 import { etiquetaMotivo, POR_PAGINA, useMovimientos, type MotivoMovimiento } from '@/features/stock/api'
 import { useSucursalActual } from '@/features/sucursales/contexto'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
+import { Paginacion } from '@/components/ui/Paginacion'
+import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
+import { FiltroFechas } from '@/components/filtros/FiltroFechas'
 
 export function MovimientosPage() {
   const { actual, sucursales } = useSucursalActual()
@@ -27,7 +29,15 @@ export function MovimientosPage() {
   })
 
   const datos = consulta.data
-  const totalPaginas = datos ? Math.max(1, Math.ceil(datos.total / POR_PAGINA)) : 1
+  const poner = (cambios: Record<string, string>) =>
+    setParams((p) => {
+      for (const [k, v] of Object.entries(cambios)) {
+        if (v) p.set(k, v)
+        else p.delete(k)
+      }
+      p.delete('pagina')
+      return p
+    })
 
   return (
     <>
@@ -43,58 +53,15 @@ export function MovimientosPage() {
       )}
 
       <Tarjeta className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-zinc-200 p-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <Selector
+        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
+          <FiltroOpcion
             etiqueta="Tipo"
-            value={motivo ?? ''}
-            onChange={(e) =>
-              setParams((p) => {
-                if (e.target.value) p.set('motivo', e.target.value)
-                else p.delete('motivo')
-                p.delete('pagina')
-                return p
-              })
-            }
-          >
-            <option value="">Todos</option>
-            {(Object.keys(etiquetaMotivo) as MotivoMovimiento[]).map((m) => (
-              <option key={m} value={m}>
-                {etiquetaMotivo[m]}
-              </option>
-            ))}
-          </Selector>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-zinc-800">Desde</span>
-            <input
-              type="date"
-              value={desde}
-              onChange={(e) =>
-                setParams((p) => {
-                  if (e.target.value) p.set('desde', e.target.value)
-                  else p.delete('desde')
-                  p.delete('pagina')
-                  return p
-                })
-              }
-              className="rounded-md border border-zinc-300 px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-zinc-800">Hasta</span>
-            <input
-              type="date"
-              value={hasta}
-              onChange={(e) =>
-                setParams((p) => {
-                  if (e.target.value) p.set('hasta', e.target.value)
-                  else p.delete('hasta')
-                  p.delete('pagina')
-                  return p
-                })
-              }
-              className="rounded-md border border-zinc-300 px-3 py-2"
-            />
-          </label>
+            titulo="Tipo de movimiento"
+            valor={motivo ?? ''}
+            onCambiar={(v) => poner({ motivo: v })}
+            opciones={(Object.keys(etiquetaMotivo) as MotivoMovimiento[]).map((m) => ({ valor: m, texto: etiquetaMotivo[m] }))}
+          />
+          <FiltroFechas desde={desde} hasta={hasta} onCambiar={(d, h) => poner({ desde: d, hasta: h })} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -143,32 +110,7 @@ export function MovimientosPage() {
             </tbody>
           </table>
         </div>
-        {datos && totalPaginas > 1 && (
-          <div className="flex justify-end gap-2 border-t border-zinc-200 px-4 py-2.5 text-xs">
-            <button
-              disabled={pagina <= 1}
-              onClick={() =>
-                setParams((p) => {
-                  p.set('pagina', String(pagina - 1))
-                  return p
-                })
-              }
-            >
-              Anterior
-            </button>
-            <button
-              disabled={pagina >= totalPaginas}
-              onClick={() =>
-                setParams((p) => {
-                  p.set('pagina', String(pagina + 1))
-                  return p
-                })
-              }
-            >
-              Siguiente
-            </button>
-          </div>
-        )}
+        {datos && <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={datos.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
       </Tarjeta>
     </>
   )

@@ -3,11 +3,13 @@ import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
-import { Selector } from '@/components/ui/Selector'
 import { useMovimientosCaja, type MedioPago, type MovimientoCaja, type OrigenMovimiento } from '@/features/caja/api'
 import { conSigno, textoOrigen } from '@/features/caja/textos'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
+import { Paginacion } from '@/components/ui/Paginacion'
+import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
+import { FiltroFechas } from '@/components/filtros/FiltroFechas'
 
 // A dónde lleva cada documento de origen.
 function enlace(m: MovimientoCaja) {
@@ -47,28 +49,36 @@ export function MovimientosPage() {
       <PageHeader titulo={f.turno ? 'Movimientos del turno' : 'Movimientos de caja'} icono={List} />
       {consulta.isError && <Alerta tipo="error">No pudimos cargar los movimientos. {consulta.error.message}</Alerta>}
       <Tarjeta className="overflow-hidden">
-        <div className="grid gap-3 border-b border-zinc-200 p-3 sm:grid-cols-4">
-          <Selector etiqueta="Medio" value={f.medio ?? ''} onChange={(e) => poner('medio', e.target.value)}>
-            <option value="">Todos</option>
-            <option value="efectivo">Efectivo</option>
-            <option value="transferencia">Transferencia</option>
-          </Selector>
-          <Selector etiqueta="Origen" value={f.origen ?? ''} onChange={(e) => poner('origen', e.target.value)}>
-            <option value="">Todos</option>
-            {Object.entries(textoOrigen).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </Selector>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-zinc-800">Desde</span>
-            <input type="date" value={f.desde ?? ''} onChange={(e) => poner('desde', e.target.value)} className="rounded-md border border-zinc-300 px-3 py-2" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-zinc-800">Hasta</span>
-            <input type="date" value={f.hasta ?? ''} onChange={(e) => poner('hasta', e.target.value)} className="rounded-md border border-zinc-300 px-3 py-2" />
-          </label>
+        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-3">
+          <FiltroOpcion
+            etiqueta="Medio"
+            valor={f.medio ?? ''}
+            onCambiar={(v) => poner('medio', v)}
+            opciones={[
+              { valor: 'efectivo', texto: 'Efectivo' },
+              { valor: 'transferencia', texto: 'Transferencia' },
+            ]}
+          />
+          <FiltroOpcion
+            etiqueta="Origen"
+            valor={f.origen ?? ''}
+            onCambiar={(v) => poner('origen', v)}
+            opciones={Object.entries(textoOrigen).map(([v, t]) => ({ valor: v, texto: t }))}
+          />
+          <FiltroFechas
+            desde={f.desde ?? ''}
+            hasta={f.hasta ?? ''}
+            onCambiar={(d, h) =>
+              setParams((p) => {
+                for (const [k, v] of [['desde', d], ['hasta', h]] as const) {
+                  if (v) p.set(k, v)
+                  else p.delete(k)
+                }
+                p.delete('pagina')
+                return p
+              })
+            }
+          />
         </div>
         {!d ? (
           <div className="h-40 animate-pulse" aria-label="Cargando" />
@@ -117,16 +127,7 @@ export function MovimientosPage() {
             </table>
           </div>
         )}
-        {d && d.total > 50 && (
-          <div className="flex justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-            <button disabled={f.pagina <= 1} onClick={() => setParams((p) => (p.set('pagina', String(f.pagina - 1)), p))} className="disabled:opacity-40">
-              Anteriores
-            </button>
-            <button disabled={f.pagina * 50 >= d.total} onClick={() => setParams((p) => (p.set('pagina', String(f.pagina + 1)), p))} className="disabled:opacity-40">
-              Siguientes
-            </button>
-          </div>
-        )}
+        {d && <Paginacion pagina={f.pagina} porPagina={50} total={d.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
       </Tarjeta>
     </>
   )

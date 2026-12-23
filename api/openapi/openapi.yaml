@@ -778,6 +778,8 @@ paths:
         - { name: q, in: query, description: "Busca en nombre, SKU y marca", schema: { type: string } }
         - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoProducto" } }
         - { name: categoria_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: stock, in: query, schema: { type: string, enum: [agotado, bajo, disponible] }, description: "bajo = en el mínimo o por debajo, sin agotar" }
+        - { name: orden, in: query, schema: { type: string, enum: [recientes, nombre, precio_asc, precio_desc, stock_asc], default: recientes } }
         - { name: proveedor_id, in: query, description: "Solo superadmin", schema: { type: integer, format: int64 } }
         - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -1190,8 +1192,12 @@ paths:
       operationId: bandejaPedidos
       parameters:
         - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoPedido" } }
-        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social de la ferretería" }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Razón social de la ferretería o número de pedido (12 o #12)" }
         - { name: sucursal, in: query, description: "Sucursal elegida en el selector del panel. Sin ella, todas las que el usuario puede ver", schema: { type: integer, format: int64 } }
+        - { name: forma_pago, in: query, schema: { type: string, enum: [contado, credito, sin] }, description: "sin = sin forma de pago (sin confirmar)" }
+        - { name: desde, in: query, schema: { type: string, format: date }, description: "Día de creación, hora de Colombia" }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: orden, in: query, schema: { type: string, enum: [recientes, antiguos, cliente, mayor_valor, menor_valor], default: recientes } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -4692,8 +4698,9 @@ components:
 
     FilaBandeja:
       type: object
-      required: [id, pedido_id, estado, creado_en, actualizado_en, proveedor, sucursal, cliente, productos, total_sin_iva, sin_precio]
+      required: [id, pedido_id, estado, creado_en, actualizado_en, proveedor, sucursal, cliente, productos, total_sin_iva, sin_precio, forma_pago]
       properties:
+        forma_pago: { type: [string, "null"], enum: [contado, credito, null], description: "null = sin confirmar" }
         id: { type: integer, format: int64 }
         pedido_id: { type: integer, format: int64 }
         estado: { $ref: "#/components/schemas/EstadoPedido" }

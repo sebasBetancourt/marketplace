@@ -13,6 +13,8 @@ import { textoSoporte } from '@/features/compras/textos'
 import { textoEstado } from '@/features/facturacion/textos'
 import { formatoCOP } from '@/lib/formato'
 import { claseBoton } from '@/components/ui/claseBoton'
+import { Paginacion } from '@/components/ui/Paginacion'
+import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
 
 const botonPrincipal = claseBoton('primario')
 
@@ -92,12 +94,16 @@ function ListaCompras({ params, poner }: { params: URLSearchParams; poner: (clav
 
   return (
     <Tarjeta className="overflow-hidden">
-      <div className="flex flex-col gap-2 border-b border-zinc-200 p-3 sm:flex-row sm:justify-end">
-        <select value={soporte ?? ''} onChange={(e) => poner('soporte', e.target.value)} aria-label="Soporte" className="rounded-lg border border-zinc-300 px-2 py-1.5 text-sm">
-          <option value="">Todos los soportes</option>
-          <option value="factura_proveedor">Factura del proveedor</option>
-          <option value="documento_soporte">Documento soporte</option>
-        </select>
+      <div className="flex flex-col gap-2 border-b border-zinc-200 p-3 sm:flex-row sm:items-center sm:justify-end">
+        <FiltroOpcion
+          etiqueta="Soporte"
+          valor={soporte ?? ''}
+          onCambiar={(v) => poner('soporte', v)}
+          opciones={[
+            { valor: 'factura_proveedor', texto: 'Factura del proveedor' },
+            { valor: 'documento_soporte', texto: 'Documento soporte' },
+          ]}
+        />
         <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50 sm:w-64">
           <Search className="size-4 text-zinc-500" aria-hidden="true" />
           <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Tercero o número" aria-label="Buscar" className="w-full bg-transparent outline-none" />
@@ -138,16 +144,7 @@ function ListaCompras({ params, poner }: { params: URLSearchParams; poner: (clav
           ))}
         </ul>
       )}
-      {d && d.total > 50 && (
-        <div className="flex justify-between border-t border-zinc-200 px-4 py-2 text-sm">
-          <button disabled={pagina <= 1} onClick={() => poner('pagina', String(pagina - 1))} className="disabled:opacity-40">
-            Anteriores
-          </button>
-          <button disabled={pagina * 50 >= d.total} onClick={() => poner('pagina', String(pagina + 1))} className="disabled:opacity-40">
-            Siguientes
-          </button>
-        </div>
-      )}
+      {d && <Paginacion pagina={pagina} porPagina={50} total={d.total} onCambiar={(n) => poner('pagina', String(n))} />}
     </Tarjeta>
   )
 }

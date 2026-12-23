@@ -100,7 +100,7 @@ type paginaResponse struct {
 
 func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := Filtro{Busqueda: q.Get("q")}
+	f := Filtro{Busqueda: q.Get("q"), Stock: q.Get("stock"), Orden: q.Get("orden")}
 
 	if v := q.Get("estado"); v != "" {
 		e := Estado(v)

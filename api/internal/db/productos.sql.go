@@ -92,7 +92,9 @@ SELECT count(*)
 FROM productos p
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
   AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
-  AND ($3::bigint IS NULL OR p.categoria_id = $3)
+  -- Una categoría principal incluye sus subcategorías.
+  AND ($3::bigint IS NULL OR p.categoria_id = $3
+       OR p.categoria_id IN (SELECT ch.id FROM categorias ch WHERE ch.padre_id = $3))
   AND ($4::text IS NULL
        OR ($4 = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
        OR ($4 = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
@@ -101,6 +103,11 @@ WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
        OR p.nombre ILIKE '%' || $5 || '%'
        OR p.sku ILIKE '%' || $5 || '%'
        OR p.marca ILIKE '%' || $5 || '%')
+  -- stock: agotado (0 o menos), bajo (en el mínimo o por debajo, sin agotar) o disponible.
+  AND ($6::text IS NULL
+       OR ($6 = 'agotado' AND p.stock <= 0)
+       OR ($6 = 'bajo' AND p.stock > 0 AND p.stock_minimo > 0 AND p.stock <= p.stock_minimo)
+       OR ($6 = 'disponible' AND p.stock > 0))
 `
 
 type ContarProductosParams struct {
@@ -109,6 +116,7 @@ type ContarProductosParams struct {
 	CategoriaID pgtype.Int8
 	Estado      pgtype.Text
 	Busqueda    pgtype.Text
+	Stock       pgtype.Text
 }
 
 func (q *Queries) ContarProductos(ctx context.Context, arg ContarProductosParams) (int64, error) {
@@ -118,6 +126,7 @@ func (q *Queries) ContarProductos(ctx context.Context, arg ContarProductosParams
 		arg.CategoriaID,
 		arg.Estado,
 		arg.Busqueda,
+		arg.Stock,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -305,7 +314,9 @@ JOIN sucursales su ON su.id = p.sucursal_id
 LEFT JOIN categorias c ON c.id = p.categoria_id
 WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
   AND ($2::bigint[] IS NULL OR p.sucursal_id = ANY($2::bigint[]))
-  AND ($3::bigint IS NULL OR p.categoria_id = $3)
+  -- Una categoría principal incluye sus subcategorías.
+  AND ($3::bigint IS NULL OR p.categoria_id = $3
+       OR p.categoria_id IN (SELECT ch.id FROM categorias ch WHERE ch.padre_id = $3))
   AND ($4::text IS NULL
        OR ($4 = 'activo' AND p.activo AND p.bloqueado_en IS NULL)
        OR ($4 = 'inactivo' AND NOT p.activo AND p.bloqueado_en IS NULL)
@@ -314,8 +325,18 @@ WHERE ($1::bigint IS NULL OR p.proveedor_id = $1)
        OR p.nombre ILIKE '%' || $5 || '%'
        OR p.sku ILIKE '%' || $5 || '%'
        OR p.marca ILIKE '%' || $5 || '%')
-ORDER BY p.actualizado_en DESC, p.id DESC
-LIMIT $7 OFFSET $6
+  -- stock: agotado (0 o menos), bajo (en el mínimo o por debajo, sin agotar) o disponible.
+  AND ($6::text IS NULL
+       OR ($6 = 'agotado' AND p.stock <= 0)
+       OR ($6 = 'bajo' AND p.stock > 0 AND p.stock_minimo > 0 AND p.stock <= p.stock_minimo)
+       OR ($6 = 'disponible' AND p.stock > 0))
+ORDER BY
+  CASE WHEN $7::text = 'nombre' THEN p.nombre END ASC,
+  CASE WHEN $7::text = 'precio_asc' THEN p.precio END ASC NULLS LAST,
+  CASE WHEN $7::text = 'precio_desc' THEN p.precio END DESC NULLS LAST,
+  CASE WHEN $7::text = 'stock_asc' THEN p.stock END ASC,
+  p.actualizado_en DESC, p.id DESC
+LIMIT $9 OFFSET $8
 `
 
 type ListarProductosParams struct {
@@ -324,6 +345,8 @@ type ListarProductosParams struct {
 	CategoriaID    pgtype.Int8
 	Estado         pgtype.Text
 	Busqueda       pgtype.Text
+	Stock          pgtype.Text
+	Orden          string
 	Desplazamiento int32
 	Limite         int32
 }
@@ -356,6 +379,7 @@ type ListarProductosRow struct {
 // proveedor_id (lo fuerza el servicio, no el cliente).
 // estado: 'activo' (visible si el proveedor no está suspendido), 'inactivo'
 // (lo apagó el proveedor) o 'bloqueado' (lo bloqueó el superadmin).
+// orden: recientes (por defecto), nombre, precio_asc, precio_desc, stock_asc.
 func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams) ([]ListarProductosRow, error) {
 	rows, err := q.db.Query(ctx, listarProductos,
 		arg.ProveedorID,
@@ -363,6 +387,8 @@ func (q *Queries) ListarProductos(ctx context.Context, arg ListarProductosParams
 		arg.CategoriaID,
 		arg.Estado,
 		arg.Busqueda,
+		arg.Stock,
+		arg.Orden,
 		arg.Desplazamiento,
 		arg.Limite,
 	)

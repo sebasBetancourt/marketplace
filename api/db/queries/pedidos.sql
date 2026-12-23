@@ -137,7 +137,7 @@ WHERE pedido_proveedor_id = @pedido_proveedor_id AND precio_acordado IS NULL AND
 -- ---------------------------------------------------------------------------
 
 -- name: ListarBandeja :many
-SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pp.actualizado_en,
+SELECT pp.id, pp.pedido_id, pp.estado, pp.creado_en, pp.actualizado_en, pp.forma_pago,
        pr.id AS proveedor_id, pr.nombre AS proveedor_nombre, su.id AS sucursal_id, su.nombre AS sucursal_nombre,
        c.id AS cliente_id, c.razon_social AS cliente_razon_social, c.ciudad AS cliente_ciudad,
        (SELECT count(*) FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) AS productos,
@@ -153,8 +153,20 @@ JOIN sucursales su ON su.id = pp.sucursal_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'))
   AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pp.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('estado')::estado_pedido IS NULL OR pp.estado = sqlc.narg('estado'))
-  AND (sqlc.narg('busqueda')::text IS NULL OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%')
-ORDER BY pp.creado_en DESC, pp.id DESC
+  AND (sqlc.narg('busqueda')::text IS NULL OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%'
+       OR pp.pedido_id::text = ltrim(sqlc.narg('busqueda'), '#'))
+  AND (sqlc.narg('forma_pago')::text IS NULL OR coalesce(pp.forma_pago, 'sin') = sqlc.narg('forma_pago'))
+  AND (sqlc.narg('desde')::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date >= sqlc.narg('desde'))
+  AND (sqlc.narg('hasta')::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date <= sqlc.narg('hasta'))
+-- orden: recientes (por defecto), antiguos, cliente, mayor_valor, menor_valor.
+ORDER BY
+  CASE WHEN sqlc.arg('orden')::text = 'cliente' THEN c.razon_social END ASC,
+  CASE WHEN sqlc.arg('orden')::text = 'mayor_valor' THEN (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
+          FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) END DESC,
+  CASE WHEN sqlc.arg('orden')::text = 'menor_valor' THEN (SELECT coalesce(sum(coalesce(d.precio_acordado, d.precio_estandar) * d.cantidad), 0)
+          FROM detalle_pedido d WHERE d.pedido_proveedor_id = pp.id) END ASC,
+  CASE WHEN sqlc.arg('orden')::text = 'antiguos' THEN pp.creado_en END ASC,
+  pp.creado_en DESC, pp.id DESC
 LIMIT @limite OFFSET @desplazamiento;
 
 -- name: ContarBandeja :one
@@ -165,7 +177,11 @@ JOIN clientes c ON c.id = p.cliente_id
 WHERE (sqlc.narg('proveedor_id')::bigint IS NULL OR pp.proveedor_id = sqlc.narg('proveedor_id'))
   AND (sqlc.narg('sucursal_ids')::bigint[] IS NULL OR pp.sucursal_id = ANY(sqlc.narg('sucursal_ids')::bigint[]))
   AND (sqlc.narg('estado')::estado_pedido IS NULL OR pp.estado = sqlc.narg('estado'))
-  AND (sqlc.narg('busqueda')::text IS NULL OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%');
+  AND (sqlc.narg('busqueda')::text IS NULL OR c.razon_social ILIKE '%' || sqlc.narg('busqueda') || '%'
+       OR pp.pedido_id::text = ltrim(sqlc.narg('busqueda'), '#'))
+  AND (sqlc.narg('forma_pago')::text IS NULL OR coalesce(pp.forma_pago, 'sin') = sqlc.narg('forma_pago'))
+  AND (sqlc.narg('desde')::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date >= sqlc.narg('desde'))
+  AND (sqlc.narg('hasta')::date IS NULL OR (pp.creado_en AT TIME ZONE 'America/Bogota')::date <= sqlc.narg('hasta'));
 
 -- Para los números de las pestañas.
 -- name: ContarBandejaPorEstado :many

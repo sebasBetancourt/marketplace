@@ -273,7 +273,10 @@ type bandejaResponse struct {
 func (h *Handler) bandeja(w http.ResponseWriter, r *http.Request) {
 	s, _ := auth.SesionDe(r.Context())
 	q := r.URL.Query()
-	f := Filtro{Busqueda: q.Get("q"), SucursalID: sucursalDeConsulta(r)}
+	f := Filtro{
+		Busqueda: q.Get("q"), SucursalID: sucursalDeConsulta(r), FormaPago: q.Get("forma_pago"),
+		FechaDesde: q.Get("desde"), FechaHasta: q.Get("hasta"), Orden: q.Get("orden"),
+	}
 	if v := q.Get("estado"); v != "" {
 		e := db.EstadoPedido(v)
 		if !e.Valid() {

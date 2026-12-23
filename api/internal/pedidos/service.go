@@ -649,8 +649,25 @@ type Filtro struct {
 	SucursalID *int64 // la elegida en el selector del panel
 	Estado     *db.EstadoPedido
 	Busqueda   string
+	FormaPago  string // contado | credito | sin (confirmado sin forma de pago o sin confirmar)
+	FechaDesde string // AAAA-MM-DD, día de creación en hora de Colombia
+	FechaHasta string
+	Orden      string // recientes | antiguos | cliente | mayor_valor | menor_valor
 	Limite     int32
 	Desde      int32
+}
+
+var ordenesBandeja = []string{"", "recientes", "antiguos", "cliente", "mayor_valor", "menor_valor"}
+
+func fechaFiltro(campo, v string) (pgtype.Date, error) {
+	if v == "" {
+		return pgtype.Date{}, nil
+	}
+	t, err := time.Parse(time.DateOnly, v)
+	if err != nil {
+		return pgtype.Date{}, validacion.Nuevo(campo, "Fecha inválida (AAAA-MM-DD)")
+	}
+	return pgtype.Date{Time: t, Valid: true}, nil
 }
 
 type Referencia struct {
@@ -674,6 +691,8 @@ type FilaBandeja struct {
 	Productos   int64 `json:"productos"`
 	TotalSinIva int64 `json:"total_sin_iva"`
 	SinPrecio   int64 `json:"sin_precio"`
+	// contado | credito; null = sin confirmar (o confirmado antes de la cartera).
+	FormaPago *string `json:"forma_pago"`
 }
 
 func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]FilaBandeja, int64, map[db.EstadoPedido]int64, error) {
@@ -694,8 +713,24 @@ func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]F
 	if f.Estado != nil {
 		estado = db.NullEstadoPedido{EstadoPedido: *f.Estado, Valid: true}
 	}
+	if !slices.Contains(ordenesBandeja, f.Orden) {
+		return nil, 0, nil, validacion.Nuevo("orden", "Orden inválido")
+	}
+	if f.FormaPago != "" && f.FormaPago != "contado" && f.FormaPago != "credito" && f.FormaPago != "sin" {
+		return nil, 0, nil, validacion.Nuevo("forma_pago", "Forma de pago inválida")
+	}
+	formaPago := pgtype.Text{String: f.FormaPago, Valid: f.FormaPago != ""}
+	desde, err := fechaFiltro("desde", f.FechaDesde)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	hasta, err := fechaFiltro("hasta", f.FechaHasta)
+	if err != nil {
+		return nil, 0, nil, err
+	}
 	filas, err := s.q.ListarBandeja(ctx, db.ListarBandejaParams{
 		ProveedorID: prov, SucursalIds: sucursales, Estado: estado, Busqueda: busqueda,
+		FormaPago: formaPago, Desde: desde, Hasta: hasta, Orden: f.Orden,
 		Limite: f.Limite, Desplazamiento: f.Desde,
 	})
 	if err != nil {
@@ -703,6 +738,7 @@ func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]F
 	}
 	total, err := s.q.ContarBandeja(ctx, db.ContarBandejaParams{
 		ProveedorID: prov, SucursalIds: sucursales, Estado: estado, Busqueda: busqueda,
+		FormaPago: formaPago, Desde: desde, Hasta: hasta,
 	})
 	if err != nil {
 		return nil, 0, nil, err
@@ -721,7 +757,7 @@ func (s *Service) Bandeja(ctx context.Context, actor auth.Sesion, f Filtro) ([]F
 			ID: f.ID, PedidoID: f.PedidoID, Estado: f.Estado, CreadoEn: f.CreadoEn.Time, ActualizadoEn: f.ActualizadoEn.Time,
 			Proveedor: Referencia{ID: f.ProveedorID, Nombre: f.ProveedorNombre},
 			Sucursal:  Referencia{ID: f.SucursalID, Nombre: f.SucursalNombre},
-			Productos: f.Productos, TotalSinIva: f.TotalSinIva, SinPrecio: f.SinPrecio,
+			Productos: f.Productos, TotalSinIva: f.TotalSinIva, SinPrecio: f.SinPrecio, FormaPago: ptrTexto(f.FormaPago),
 		}
 		res[i].Cliente.ID, res[i].Cliente.RazonSocial, res[i].Cliente.Ciudad = f.ClienteID, f.ClienteRazonSocial, f.ClienteCiudad
 	}
