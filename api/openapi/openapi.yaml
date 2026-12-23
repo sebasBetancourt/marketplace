@@ -2395,6 +2395,9 @@ paths:
         - { name: estado, in: query, schema: { $ref: "#/components/schemas/EstadoDocumentoElectronico" } }
         - { name: cliente, in: query, schema: { type: integer, format: int64 } }
         - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: "Número o cliente" }
+        - { name: ambiente, in: query, schema: { type: string, enum: [produccion, sandbox] }, description: "sandbox = de prueba" }
+        - { name: desde, in: query, schema: { type: string, format: date }, description: "Día de creación, hora de Colombia" }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 1 } }
       responses:
         "200":

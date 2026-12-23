@@ -212,6 +212,9 @@ WHERE d.proveedor_id = @proveedor_id
   AND (sqlc.narg('cliente_id')::bigint IS NULL OR d.cliente_id = sqlc.narg('cliente_id'))
   AND (sqlc.narg('q')::text IS NULL OR d.numero ILIKE '%' || sqlc.narg('q') || '%'
        OR d.cliente ->> 'razon_social' ILIKE '%' || sqlc.narg('q') || '%')
+  AND (sqlc.narg('ambiente')::text IS NULL OR d.ambiente = sqlc.narg('ambiente'))
+  AND (sqlc.narg('desde')::date IS NULL OR (d.creado_en AT TIME ZONE 'America/Bogota')::date >= sqlc.narg('desde'))
+  AND (sqlc.narg('hasta')::date IS NULL OR (d.creado_en AT TIME ZONE 'America/Bogota')::date <= sqlc.narg('hasta'))
 ORDER BY d.creado_en DESC, d.id DESC
 LIMIT @limite OFFSET @desplazamiento;
 

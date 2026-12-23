@@ -27,7 +27,8 @@ export type NuevoCliente = DatosCliente & {
 
 export const POR_PAGINA = 50
 
-export function useClientes(f: { q?: string; origen?: OrigenCliente; filtro?: FiltroCliente; pagina?: number }) {
+// Las condiciones se combinan (por ejemplo, a crédito y con datos fiscales incompletos).
+export function useClientes(f: { q?: string; origen?: OrigenCliente; condiciones?: FiltroCliente[]; pagina?: number }) {
   const { parametro: sucursal } = useSucursalActual()
   return useQuery({
     queryKey: ['clientes', f, sucursal],
@@ -38,9 +39,9 @@ export function useClientes(f: { q?: string; origen?: OrigenCliente; filtro?: Fi
             query: {
               q: f.q || undefined,
               origen: f.origen,
-              credito: f.filtro === 'credito' || undefined,
-              bloqueado: f.filtro === 'bloqueado' || undefined,
-              fiscal: f.filtro === 'fiscal' ? 'incompleto' : undefined,
+              credito: f.condiciones?.includes('credito') || undefined,
+              bloqueado: f.condiciones?.includes('bloqueado') || undefined,
+              fiscal: f.condiciones?.includes('fiscal') ? 'incompleto' : undefined,
               pagina: f.pagina,
               por_pagina: POR_PAGINA,
               sucursal,

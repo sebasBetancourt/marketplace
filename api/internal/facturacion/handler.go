@@ -204,7 +204,10 @@ func (h *Handler) unidades(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listar(w http.ResponseWriter, r *http.Request) {
 	s, _ := auth.SesionDe(r.Context())
 	q := r.URL.Query()
-	f := FiltroDocumentos{SucursalID: numero(r, "sucursal"), Tipo: q.Get("tipo"), Estado: q.Get("estado"), ClienteID: numero(r, "cliente"), Q: q.Get("q")}
+	f := FiltroDocumentos{
+		SucursalID: numero(r, "sucursal"), Tipo: q.Get("tipo"), Estado: q.Get("estado"), ClienteID: numero(r, "cliente"), Q: q.Get("q"),
+		Ambiente: q.Get("ambiente"), Desde: q.Get("desde"), Hasta: q.Get("hasta"),
+	}
 	if p := numero(r, "pagina"); p != nil {
 		f.Pagina = int32(min(*p, 100_000))
 	}

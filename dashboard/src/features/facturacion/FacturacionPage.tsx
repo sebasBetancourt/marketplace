@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { FileText, Plus, Search, TriangleAlert } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { FileText, Plus, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
 import { PageHeader } from '@/components/PageHeader'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
@@ -13,7 +12,11 @@ import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
 import { claseBoton } from '@/components/ui/claseBoton'
 import { Paginacion } from '@/components/ui/Paginacion'
+import { BarraFiltros } from '@/components/filtros/BarraFiltros'
+import { FiltroFechas } from '@/components/filtros/FiltroFechas'
 import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
+import { textoRango } from '@/lib/textoRango'
+import { useFiltrosUrl } from '@/lib/useFiltrosUrl'
 
 const pestanas: { valor?: EstadoDocumento; texto: string }[] = [
   { texto: 'Todos' },
@@ -22,38 +25,37 @@ const pestanas: { valor?: EstadoDocumento; texto: string }[] = [
   { valor: 'rechazada', texto: 'Rechazadas' },
 ]
 
+const tipos = [
+  { valor: 'factura', texto: 'Facturas' },
+  { valor: 'nota_credito', texto: 'Notas crédito' },
+  { valor: 'nota_debito', texto: 'Notas débito' },
+  { valor: 'documento_soporte', texto: 'Documentos soporte' },
+  { valor: 'nota_ajuste', texto: 'Notas de ajuste' },
+]
+
+const ambientes = [
+  { valor: 'produccion', texto: 'Reales (DIAN)' },
+  { valor: 'sandbox', texto: 'De prueba' },
+]
+
 // Facturación (docs/plan-fase6-7-facturacion.md): facturas y notas por estado.
 export function FacturacionPage() {
   const usuario = useUsuario()
-  const [params, setParams] = useSearchParams()
-  const estado = pestanas.find((p) => p.valor === params.get('estado'))?.valor
-  const tipo = (params.get('tipo') || undefined) as TipoDocumento | undefined
-  const q = params.get('q') ?? ''
-  const pagina = Number(params.get('pagina')) || 1
-  const [texto, setTexto] = useState(q)
-  const consulta = useDocumentos({ estado, tipo, q, pagina })
+  const f = useFiltrosUrl()
+  const estado = pestanas.find((p) => p.valor === f.valor('estado'))?.valor
+  const tipo = (f.valor('tipo') || undefined) as TipoDocumento | undefined
+  const ambiente = (f.valor('ambiente') || undefined) as 'produccion' | 'sandbox' | undefined
+  const desde = f.valor('desde')
+  const hasta = f.valor('hasta')
+  const consulta = useDocumentos({ estado, tipo, q: f.q, pagina: f.pagina, ambiente, desde: desde || undefined, hasta: hasta || undefined })
   const d = consulta.data
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (texto.trim() === q) return
-      setParams((p) => {
-        if (texto.trim()) p.set('q', texto.trim())
-        else p.delete('q')
-        p.delete('pagina')
-        return p
-      }, { replace: true })
-    }, 300)
-    return () => clearTimeout(t)
-  }, [texto, q, setParams])
-
-  const poner = (clave: string, valor?: string) =>
-    setParams((p) => {
-      if (valor) p.set(clave, valor)
-      else p.delete(clave)
-      p.delete('pagina')
-      return p
-    })
+  const activos = [
+    tipo && { clave: 'tipo', texto: tipos.find((x) => x.valor === tipo)?.texto ?? tipo, onQuitar: () => f.poner({ tipo: null }) },
+    ambiente && { clave: 'ambiente', texto: `Ambiente: ${ambientes.find((x) => x.valor === ambiente)!.texto}`, onQuitar: () => f.poner({ ambiente: null }) },
+    (desde || hasta) && { clave: 'fecha', texto: `Fecha: ${textoRango(desde, hasta)}`, onQuitar: () => f.poner({ desde: null, hasta: null }) },
+    f.q && { clave: 'q', texto: `“${f.q}”`, onQuitar: () => f.setTexto('') },
+  ].filter(Boolean) as { clave: string; texto: string; onQuitar: () => void }[]
 
   return (
     <>
@@ -72,46 +74,45 @@ export function FacturacionPage() {
         }
       />
       {consulta.isError && <Alerta tipo="error">No pudimos cargar la facturación. {consulta.error.message}</Alerta>}
-      <Tarjeta className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-zinc-200 px-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-          <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Filtrar por estado">
-            {pestanas.map((p) => (
-              <button
-                key={p.texto}
-                onClick={() => poner('estado', p.valor)}
-                aria-current={p.valor === estado ? 'page' : undefined}
-                className={`shrink-0 rounded-t-md border-b-2 px-3 py-2 text-sm ${
-                  p.valor === estado ? 'border-tinta font-semibold text-zinc-900' : 'border-transparent text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                {p.texto}
-              </button>
-            ))}
-          </nav>
-          <div className="mb-2 flex items-center gap-2">
-            <FiltroOpcion
-              etiqueta="Tipo"
-              titulo="Tipo de documento"
-              valor={tipo ?? ''}
-              onCambiar={(v) => poner('tipo', v)}
-              opciones={[
-                { valor: 'factura', texto: 'Facturas' },
-                { valor: 'nota_credito', texto: 'Notas crédito' },
-                { valor: 'nota_debito', texto: 'Notas débito' },
-                { valor: 'documento_soporte', texto: 'Documentos soporte' },
-                { valor: 'nota_ajuste', texto: 'Notas de ajuste' },
-              ]}
-            />
-            <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50 sm:w-60">
-              <Search className="size-4 text-zinc-500" aria-hidden="true" />
-              <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Número o cliente" aria-label="Buscar" className="w-full bg-transparent outline-none" />
-            </label>
-          </div>
-        </div>
+      <Tarjeta>
+        <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-100 px-3 pt-2 [scrollbar-width:none]" aria-label="Filtrar por estado">
+          {pestanas.map((p) => (
+            <button
+              key={p.texto}
+              onClick={() => f.poner({ estado: p.valor })}
+              aria-current={p.valor === estado ? 'page' : undefined}
+              className={`-mb-px shrink-0 rounded-t-md border-b-2 px-3 py-2 text-sm ${
+                p.valor === estado ? 'border-tinta font-semibold text-zinc-900' : 'border-transparent text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              {p.texto}
+            </button>
+          ))}
+        </nav>
+        <BarraFiltros
+          texto={f.texto}
+          onTexto={f.setTexto}
+          placeholder="Buscar por número o cliente"
+          filtros={
+            <>
+              <FiltroOpcion etiqueta="Tipo" titulo="Tipo de documento" valor={tipo ?? ''} onCambiar={(v) => f.poner({ tipo: v })} opciones={tipos} />
+              <FiltroFechas desde={desde} hasta={hasta} onCambiar={(a, b) => f.poner({ desde: a, hasta: b })} />
+              <FiltroOpcion etiqueta="Ambiente" valor={ambiente ?? ''} onCambiar={(v) => f.poner({ ambiente: v })} opciones={ambientes} />
+            </>
+          }
+          activos={activos}
+          onLimpiar={() => f.limpiar(['estado'])}
+        />
         {!d ? (
           <div className="h-40 animate-pulse" aria-label="Cargando" />
         ) : d.filas.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-zinc-600">No hay documentos con estos filtros.</p>
+          <div className="px-4 py-12 text-center">
+            <p className="text-sm font-semibold text-zinc-900">Ningún documento coincide</p>
+            <p className="mt-1 text-sm text-zinc-600">Prueba con otra pestaña o quita algún filtro.</p>
+            <button type="button" onClick={() => f.limpiar()} className={`${claseBoton('secundario')} mt-3`}>
+              Ver todos los documentos
+            </button>
+          </div>
         ) : (
           <ul className="divide-y divide-zinc-100">
             {d.filas.map((f) => (
@@ -141,7 +142,7 @@ export function FacturacionPage() {
             ))}
           </ul>
         )}
-        {d && <Paginacion pagina={pagina} porPagina={50} total={d.total} onCambiar={(n) => setParams((p) => (p.set('pagina', String(n)), p))} />}
+        {d && <Paginacion pagina={f.pagina} porPagina={50} total={d.total} onCambiar={f.irAPagina} />}
       </Tarjeta>
     </>
   )

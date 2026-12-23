@@ -9832,6 +9832,11 @@ export interface operations {
                 cliente?: number;
                 /** @description Número o cliente */
                 q?: string;
+                /** @description sandbox = de prueba */
+                ambiente?: "produccion" | "sandbox";
+                /** @description Día de creación, hora de Colombia */
+                desde?: string;
+                hasta?: string;
                 pagina?: number;
             };
             header?: never;

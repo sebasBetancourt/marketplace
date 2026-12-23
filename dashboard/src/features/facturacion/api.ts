@@ -90,7 +90,15 @@ export function useUnidadesDian() {
   return useQuery({ queryKey: ['unidades-dian'], queryFn: () => llamar(api.GET('/facturacion/unidades')), staleTime: Infinity })
 }
 
-export function useDocumentos(f: { tipo?: TipoDocumento; estado?: EstadoDocumento; q?: string; pagina?: number }) {
+export function useDocumentos(f: {
+  tipo?: TipoDocumento
+  estado?: EstadoDocumento
+  q?: string
+  pagina?: number
+  ambiente?: 'produccion' | 'sandbox'
+  desde?: string
+  hasta?: string
+}) {
   const { parametro: sucursal } = useSucursalActual()
   return useQuery({
     queryKey: ['documentos', f, sucursal],

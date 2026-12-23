@@ -93,8 +93,14 @@ categoría 288 px), separación entre controles de 8 px (`gap-2`), padding de la
 
 - Paginación numerada en Clientes, Proveedores, Usuarios, Stock, Movimientos de inventario, Movimientos de caja,
   Egresos, Ventas de mostrador, Facturación, Compras, Intereses e Informes.
-- Desplegables en lugar de `<select>`: Facturación (Tipo), Egresos (Categoría, Deducible), Movimientos de caja
-  (Medio, Origen, Fecha), Movimientos de inventario (Tipo, Fecha) y Compras (Soporte).
+- Desplegables en lugar de `<select>`: Egresos (Categoría, Deducible), Movimientos de caja (Medio, Origen, Fecha) y
+  Movimientos de inventario (Tipo, Fecha).
+- **Barra de filtros completa** (buscador, desplegables, etiquetas y "Limpiar todo"):
+  - **Clientes**: pestañas por origen; Condición con **casillas** que se combinan (A crédito, Bloqueados, Faltan
+    datos para facturar), guardadas en la URL como `condicion=credito,fiscal`; "Último pedido" como "hace 3 días".
+  - **Facturación**: pestañas por estado; Tipo, Fecha y Ambiente (Reales (DIAN) · De prueba). API:
+    `GET /facturacion/documentos?ambiente=&desde=&hasta=`.
+  - **Compras**: Soporte y Fecha (la API ya los aceptaba).
 
 ## Estados e interacciones
 
@@ -165,4 +171,3 @@ Sin animaciones de entrada del panel: aparece al instante (la lista es de uso in
 
 - Varias opciones a la vez en un filtro (por ejemplo, dos categorías): `Casillas` ya existe; falta que la API acepte
   listas.
-- Llevar `BarraFiltros` a Clientes, Facturación y Compras (hoy tienen su buscador propio con los desplegables al lado).

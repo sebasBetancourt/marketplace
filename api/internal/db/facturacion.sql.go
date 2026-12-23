@@ -1282,8 +1282,11 @@ WHERE d.proveedor_id = $1
   AND ($5::bigint IS NULL OR d.cliente_id = $5)
   AND ($6::text IS NULL OR d.numero ILIKE '%' || $6 || '%'
        OR d.cliente ->> 'razon_social' ILIKE '%' || $6 || '%')
+  AND ($7::text IS NULL OR d.ambiente = $7)
+  AND ($8::date IS NULL OR (d.creado_en AT TIME ZONE 'America/Bogota')::date >= $8)
+  AND ($9::date IS NULL OR (d.creado_en AT TIME ZONE 'America/Bogota')::date <= $9)
 ORDER BY d.creado_en DESC, d.id DESC
-LIMIT $8 OFFSET $7
+LIMIT $11 OFFSET $10
 `
 
 type ListarDocumentosParams struct {
@@ -1293,6 +1296,9 @@ type ListarDocumentosParams struct {
 	Estado         pgtype.Text
 	ClienteID      pgtype.Int8
 	Q              pgtype.Text
+	Ambiente       pgtype.Text
+	Desde          pgtype.Date
+	Hasta          pgtype.Date
 	Desplazamiento int32
 	Limite         int32
 }
@@ -1322,6 +1328,9 @@ func (q *Queries) ListarDocumentos(ctx context.Context, arg ListarDocumentosPara
 		arg.Estado,
 		arg.ClienteID,
 		arg.Q,
+		arg.Ambiente,
+		arg.Desde,
+		arg.Hasta,
 		arg.Desplazamiento,
 		arg.Limite,
 	)

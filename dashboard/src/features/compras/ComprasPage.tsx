@@ -14,9 +14,18 @@ import { textoEstado } from '@/features/facturacion/textos'
 import { formatoCOP } from '@/lib/formato'
 import { claseBoton } from '@/components/ui/claseBoton'
 import { Paginacion } from '@/components/ui/Paginacion'
+import { BarraFiltros } from '@/components/filtros/BarraFiltros'
+import { FiltroFechas } from '@/components/filtros/FiltroFechas'
 import { FiltroOpcion } from '@/components/filtros/FiltroOpcion'
+import { textoRango } from '@/lib/textoRango'
+import { useFiltrosUrl } from '@/lib/useFiltrosUrl'
 
 const botonPrincipal = claseBoton('primario')
+
+const soportes = [
+  { valor: 'factura_proveedor', texto: 'Factura del proveedor' },
+  { valor: 'documento_soporte', texto: 'Documento soporte' },
+]
 
 // Compras (docs/plan-fase8-9-compras-informes.md): con factura del proveedor o
 // con documento soporte, y los terceros a quienes se les compra.
@@ -25,14 +34,6 @@ export function ComprasPage() {
   const gestiona = gestionaEnCuenta(usuario, 'compras:gestionar')
   const [params, setParams] = useSearchParams()
   const vista = params.get('vista') === 'terceros' ? 'terceros' : 'compras'
-  const poner = (clave: string, valor?: string) =>
-    setParams((p) => {
-      if (valor) p.set(clave, valor)
-      else p.delete(clave)
-      p.delete('pagina')
-      return p
-    })
-
   return (
     <>
       <PageHeader
@@ -68,53 +69,46 @@ export function ComprasPage() {
           </button>
         ))}
       </nav>
-      {vista === 'compras' ? <ListaCompras params={params} poner={poner} /> : <ListaTerceros />}
+      {vista === 'compras' ? <ListaCompras /> : <ListaTerceros />}
     </>
   )
 }
 
-function useBusqueda(inicial: string, alCambiar: (q: string) => void) {
-  const [texto, setTexto] = useState(inicial)
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (texto.trim() !== inicial) alCambiar(texto.trim())
-    }, 300)
-    return () => clearTimeout(t)
-  }, [texto, inicial, alCambiar])
-  return [texto, setTexto] as const
-}
-
-function ListaCompras({ params, poner }: { params: URLSearchParams; poner: (clave: string, valor?: string) => void }) {
-  const soporte = (params.get('soporte') || undefined) as SoporteCompra | undefined
-  const q = params.get('q') ?? ''
-  const pagina = Number(params.get('pagina')) || 1
-  const [texto, setTexto] = useBusqueda(q, (v) => poner('q', v || undefined))
-  const consulta = useCompras({ soporte, q, pagina })
+function ListaCompras() {
+  const f = useFiltrosUrl()
+  const soporte = (f.valor('soporte') || undefined) as SoporteCompra | undefined
+  const desde = f.valor('desde')
+  const hasta = f.valor('hasta')
+  const consulta = useCompras({ soporte, q: f.q, desde: desde || undefined, hasta: hasta || undefined, pagina: f.pagina })
   const d = consulta.data
+  const q = f.q
+  const activos = [
+    soporte && { clave: 'soporte', texto: soportes.find((x) => x.valor === soporte)!.texto, onQuitar: () => f.poner({ soporte: null }) },
+    (desde || hasta) && { clave: 'fecha', texto: `Fecha: ${textoRango(desde, hasta)}`, onQuitar: () => f.poner({ desde: null, hasta: null }) },
+    q && { clave: 'q', texto: `“${q}”`, onQuitar: () => f.setTexto('') },
+  ].filter(Boolean) as { clave: string; texto: string; onQuitar: () => void }[]
 
   return (
-    <Tarjeta className="overflow-hidden">
-      <div className="flex flex-col gap-2 border-b border-zinc-200 p-3 sm:flex-row sm:items-center sm:justify-end">
-        <FiltroOpcion
-          etiqueta="Soporte"
-          valor={soporte ?? ''}
-          onCambiar={(v) => poner('soporte', v)}
-          opciones={[
-            { valor: 'factura_proveedor', texto: 'Factura del proveedor' },
-            { valor: 'documento_soporte', texto: 'Documento soporte' },
-          ]}
-        />
-        <label className="flex items-center gap-2 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm focus-within:border-marca-texto focus-within:ring-2 focus-within:ring-marca/50 sm:w-64">
-          <Search className="size-4 text-zinc-500" aria-hidden="true" />
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Tercero o número" aria-label="Buscar" className="w-full bg-transparent outline-none" />
-        </label>
-      </div>
+    <Tarjeta>
+      <BarraFiltros
+        texto={f.texto}
+        onTexto={f.setTexto}
+        placeholder="Buscar por tercero o número de factura"
+        filtros={
+          <>
+            <FiltroOpcion etiqueta="Soporte" valor={soporte ?? ''} onCambiar={(v) => f.poner({ soporte: v })} opciones={soportes} />
+            <FiltroFechas desde={desde} hasta={hasta} onCambiar={(a, b) => f.poner({ desde: a, hasta: b })} />
+          </>
+        }
+        activos={activos}
+        onLimpiar={() => f.limpiar()}
+      />
       {consulta.isError && <Alerta tipo="error">No pudimos cargar las compras. {consulta.error.message}</Alerta>}
       {!d ? (
         <div className="h-40 animate-pulse" aria-label="Cargando" />
       ) : d.filas.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-zinc-600">
-          {q || soporte ? 'No hay compras con estos filtros.' : 'Todavía no hay compras. Registra la primera: la mercancía entra al inventario con su costo.'}
+          {q || soporte || desde || hasta ? 'No hay compras con estos filtros.' : 'Todavía no hay compras. Registra la primera: la mercancía entra al inventario con su costo.'}
         </p>
       ) : (
         <ul className="divide-y divide-zinc-100">
@@ -144,7 +138,7 @@ function ListaCompras({ params, poner }: { params: URLSearchParams; poner: (clav
           ))}
         </ul>
       )}
-      {d && <Paginacion pagina={pagina} porPagina={50} total={d.total} onCambiar={(n) => poner('pagina', String(n))} />}
+      {d && <Paginacion pagina={f.pagina} porPagina={50} total={d.total} onCambiar={f.irAPagina} />}
     </Tarjeta>
   )
 }

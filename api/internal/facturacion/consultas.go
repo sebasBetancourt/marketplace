@@ -179,6 +179,9 @@ type FiltroDocumentos struct {
 	Estado     string
 	ClienteID  *int64
 	Q          string
+	Ambiente   string // produccion | sandbox
+	Desde      string // AAAA-MM-DD, día de creación en hora de Colombia
+	Hasta      string
 	Pagina     int32
 }
 
@@ -217,10 +220,21 @@ func (s *Service) Listar(ctx context.Context, actor auth.Sesion, f FiltroDocumen
 	if err != nil {
 		return Documentos{}, err
 	}
+	if f.Ambiente != "" && f.Ambiente != "produccion" && f.Ambiente != "sandbox" {
+		return Documentos{}, validacion.Nuevo("ambiente", "Ambiente inválido")
+	}
+	desde, err := fechaFiltro("desde", f.Desde)
+	if err != nil {
+		return Documentos{}, err
+	}
+	hasta, err := fechaFiltro("hasta", f.Hasta)
+	if err != nil {
+		return Documentos{}, err
+	}
 	pagina := max(f.Pagina, 1)
 	filas, err := s.q.ListarDocumentos(ctx, db.ListarDocumentosParams{
 		ProveedorID: prov, SucursalIds: ids, Tipo: texto(f.Tipo), Estado: texto(f.Estado), ClienteID: opcional(f.ClienteID),
-		Q: texto(q), Limite: porPagina, Desplazamiento: (pagina - 1) * porPagina,
+		Q: texto(q), Ambiente: texto(f.Ambiente), Desde: desde, Hasta: hasta, Limite: porPagina, Desplazamiento: (pagina - 1) * porPagina,
 	})
 	if err != nil {
 		return Documentos{}, err
