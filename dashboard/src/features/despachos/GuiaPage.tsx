@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, Copy, MapPin, MessageCircle, Phone, Printer, Share2, Truck } from 'lucide-react'
+import { ArrowLeft, Check, Copy, MapPin, MessageCircle, Phone, Share2, Truck } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { Logo } from '@/components/Logo'
@@ -17,6 +17,7 @@ import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
 import { urlTienda } from '@/lib/urls'
+import { BotonesImpresion, HojaImpresion } from '@/components/Impresion'
 
 const claseEnlace =
   `${claseBoton('secundario')} [&_svg]:shrink-0 px-2`
@@ -30,6 +31,7 @@ export function GuiaPage() {
   const location = useLocation()
   const [creada] = useState(() => (location.state as { creada?: boolean } | null)?.creada === true)
   const g = consulta.data
+  const [vista, setVista] = useState(false)
 
   if (consulta.isError) {
     return esErrorApi(consulta.error, 404) ? (
@@ -56,9 +58,7 @@ export function GuiaPage() {
             <ArrowLeft className="size-4" aria-hidden="true" /> Despachos
           </Link>
         )}
-        <Boton variante="secundario" onClick={() => window.print()}>
-          <Printer className="mr-1.5 size-4" aria-hidden="true" /> Imprimir
-        </Boton>
+        <BotonesImpresion vista={vista} onVista={setVista} />
       </div>
 
       <div className="mx-auto flex max-w-3xl flex-col gap-3 print:hidden">
@@ -93,12 +93,14 @@ export function GuiaPage() {
         )}
       </div>
 
-      <Copia g={g} etiqueta="Original — cliente" />
-      {/* La segunda copia solo sale al imprimir. */}
-      <div className="hidden print:block">
-        <p className="my-3 border-t border-dashed border-zinc-400 text-center text-[10px] text-zinc-400">Cortar aquí</p>
-        <Copia g={g} etiqueta="Copia — distribuidora" />
-      </div>
+      <HojaImpresion activa={vista}>
+        <Copia g={g} etiqueta="Original — cliente" />
+        {/* La segunda copia solo sale al imprimir (y en la vista previa). */}
+        <div className="hidden impresion:block">
+          <p className="my-3 border-t border-dashed border-zinc-400 text-center text-[10px] text-zinc-400">Cortar aquí</p>
+          <Copia g={g} etiqueta="Copia — distribuidora" />
+        </div>
+      </HojaImpresion>
 
       <div className="mx-auto mt-3 flex max-w-3xl flex-col gap-3 print:hidden">
         {vigente && gestionaEnCuenta(usuario, 'pedidos:gestionar') && <MarcarEntregado g={g} />}
@@ -112,7 +114,7 @@ export function GuiaPage() {
 function Copia({ g, etiqueta }: { g: Guia; etiqueta: string }) {
   const d = g.datos
   return (
-    <Tarjeta className="mx-auto max-w-3xl p-4 text-sm sm:p-6 print:max-w-none print:break-inside-avoid print:border-0 print:p-0 print:text-xs">
+    <Tarjeta className="mx-auto max-w-3xl p-4 text-sm sm:p-6 impresion:max-w-none impresion:break-inside-avoid impresion:border-0 impresion:shadow-none impresion:rounded-none impresion:p-0 impresion:text-xs">
       <header className="mb-4 flex items-start justify-between gap-4 border-b border-zinc-200 pb-3">
         <div className="flex items-center gap-3">
           <Logo tamano={36} />
@@ -123,15 +125,15 @@ function Copia({ g, etiqueta }: { g: Guia; etiqueta: string }) {
           </div>
         </div>
         <div className="text-right">
-          <p className="text-lg font-semibold print:text-base">{g.numero}</p>
+          <p className="text-lg font-semibold impresion:text-base">{g.numero}</p>
           <p className="text-zinc-600">{formatoFechaHora(g.creado_en)}</p>
           <p className="text-zinc-600">Pedido #{d.pedido_id}</p>
-          <p className="hidden text-[10px] font-medium tracking-wide text-zinc-500 uppercase print:block">{etiqueta}</p>
+          <p className="hidden text-[10px] font-medium tracking-wide text-zinc-500 uppercase impresion:block">{etiqueta}</p>
         </div>
       </header>
       {g.anulada && <p className="mb-3 font-semibold text-red-700">ANULADA: {g.motivo_anulacion}</p>}
 
-      <dl className="mb-4 grid gap-3 sm:grid-cols-2 print:grid-cols-2">
+      <dl className="mb-4 grid gap-3 sm:grid-cols-2 impresion:grid-cols-2">
         <div>
           <dt className="text-xs text-zinc-500">Cliente</dt>
           <dd className="font-medium">{d.cliente.razon_social}</dd>
@@ -189,7 +191,7 @@ function Copia({ g, etiqueta }: { g: Guia; etiqueta: string }) {
       </dl>
       {g.notas && <p className="mt-3 text-zinc-700">Notas: {g.notas}</p>}
 
-      <footer className="mt-10 grid grid-cols-2 gap-8 text-xs text-zinc-600 print:mt-8">
+      <footer className="mt-10 grid grid-cols-2 gap-8 text-xs text-zinc-600 impresion:mt-8">
         <div>
           <p className="border-t border-zinc-400 pt-1">Despacha: {g.despachador_nombre}</p>
           <p>C.C. {g.despachador_cedula ?? '________________'}</p>

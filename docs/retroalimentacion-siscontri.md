@@ -107,6 +107,8 @@ Después de terminar la contabilidad (**fase 10**: intereses de mora, pérdida d
 | **E** | Rutas de preventa, reparto por vehículo y comisiones de vendedores | El más grande; después del piloto |
 | Después | Separados, retefuente en ventas, obsequios, combos y variaciones, promociones, lotes | Según lo pida la operación |
 
+El plan de implementación de los bloques A a E (fases 11 a 15) está en [`plan-fases-11-15.md`](plan-fases-11-15.md).
+
 Preguntas que hay que hacerle a la distribuidora antes del bloque A: ¿cuántas listas de precios maneja y para quién?
 ¿vende por caja y por unidad los mismos productos? ¿cómo pone hoy el precio (margen sobre el costo)? ¿qué productos
 cotiza más y cómo envía hoy las cotizaciones?

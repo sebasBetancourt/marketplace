@@ -462,7 +462,8 @@ Las primeras no dependen de la DIAN, así que la distribuidora puede usarlas mie
 
 **Después del módulo contable**: lo que se decidió traer del sistema que usa hoy la distribuidora (listas de precios
 por cliente, presentaciones, cotizaciones desde el panel, costo de ventas y estado de resultados, cuentas por pagar,
-inventario, rutas y comisiones) está en [`retroalimentacion-siscontri.md`](retroalimentacion-siscontri.md).
+inventario, rutas y comisiones) está en [`retroalimentacion-siscontri.md`](retroalimentacion-siscontri.md), con su plan de implementación en
+[`plan-fases-11-15.md`](plan-fases-11-15.md).
 
 ## Fuera de alcance (por ahora)
 

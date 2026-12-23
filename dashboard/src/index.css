@@ -49,6 +49,17 @@
   --shadow-popover: 0 4px 6px -2px rgba(26, 26, 26, 0.2), 0 0 0 1px rgba(26, 26, 26, 0.08);
 }
 
+/* impresion: estilos del documento impreso (guía, recibos), que también se ven
+ * dentro de la vista previa de impresión del panel (components/Impresion.tsx). */
+@custom-variant impresion {
+  @media print {
+    @slot;
+  }
+  &:where(.vista-impresion, .vista-impresion *) {
+    @slot;
+  }
+}
+
 body {
   @apply bg-[#f1f1f1] text-zinc-900 antialiased;
 }

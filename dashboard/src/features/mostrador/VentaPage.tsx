@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, FileText, Printer, ReceiptText, Store, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, FileText, ReceiptText, Store, TriangleAlert } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { EstadoVacio } from '@/components/EstadoVacio'
 import { Logo } from '@/components/Logo'
@@ -16,6 +16,7 @@ import { useAnularVenta, useDevolver, useVentaMostrador, type VentaMostrador } f
 import { esErrorApi } from '@/lib/api/errores'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP, formatoMiles } from '@/lib/formato'
+import { BotonesImpresion, HojaImpresion } from '@/components/Impresion'
 
 // Mini recibo de una venta de mostrador (D16): documento interno, no es factura.
 // Se imprime solo si el cliente lo pide.
@@ -26,6 +27,7 @@ export function VentaPage() {
   const location = useLocation()
   const [nueva] = useState(() => (location.state as { nueva?: boolean } | null)?.nueva === true)
   const v = consulta.data
+  const [vista, setVista] = useState(false)
   const vende = gestionaEnCuenta(usuario, 'mostrador:vender')
 
   if (consulta.isError) {
@@ -52,9 +54,7 @@ export function VentaPage() {
               <Store className="size-4" aria-hidden="true" /> Nueva venta
             </Link>
           )}
-          <Boton variante="secundario" onClick={() => window.print()}>
-            <Printer className="mr-1.5 size-4" aria-hidden="true" /> Imprimir
-          </Boton>
+<BotonesImpresion vista={vista} onVista={setVista} />
         </div>
       </div>
       {nueva && (
@@ -65,7 +65,9 @@ export function VentaPage() {
           </Alerta>
         </div>
       )}
-      <Recibo v={v} />
+      <HojaImpresion activa={vista} formato="ticket">
+        <Recibo v={v} />
+      </HojaImpresion>
       <Facturacion v={v} />
       {vende && !v.anulada && (
         <div className="mx-auto mt-3 flex max-w-md flex-col gap-3 print:hidden">
@@ -131,7 +133,7 @@ function Facturacion({ v }: { v: VentaMostrador }) {
 
 function Recibo({ v }: { v: VentaMostrador }) {
   return (
-    <Tarjeta className="mx-auto max-w-md p-5 text-sm print:max-w-[80mm] print:border-0 print:p-0 print:text-xs">
+    <Tarjeta className="mx-auto max-w-md p-5 text-sm impresion:max-w-[80mm] impresion:border-0 impresion:shadow-none impresion:rounded-none impresion:p-0 impresion:text-xs">
       <header className="mb-3 flex items-start justify-between gap-3 border-b border-dashed border-zinc-300 pb-3">
         <div className="flex items-center gap-2">
           <Logo tamano={32} />

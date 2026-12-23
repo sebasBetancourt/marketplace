@@ -1,18 +1,20 @@
-import { ArrowLeft, Printer } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { Logo } from '@/components/Logo'
 import { Tarjeta } from '@/components/Tarjeta'
 import { Alerta } from '@/components/ui/Alerta'
-import { Boton } from '@/components/ui/Boton'
 import { usePagoFinal } from '@/features/cartera/api'
 import { formatoDia, nombreCuenta } from '@/features/cartera/textos'
 import { formatoCOP } from '@/lib/formato'
+import { BotonesImpresion, HojaImpresion } from '@/components/Impresion'
 
 // Recibo de pago final: la cuenta pagada con cada abono (fecha, valor, medio y cuenta).
 export function PagoFinalPage() {
   const { id } = useParams()
   const consulta = usePagoFinal(Number(id))
   const p = consulta.data
+  const [vista, setVista] = useState(false)
   if (consulta.isError) return <Alerta tipo="error">{consulta.error.message}</Alerta>
   if (!p) return <div className="h-64 animate-pulse rounded-xl bg-white" aria-label="Cargando" />
   return (
@@ -21,11 +23,10 @@ export function PagoFinalPage() {
         <Link to={`/cartera/clientes/${p.cliente_id}`} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
           <ArrowLeft className="size-4" aria-hidden="true" /> Estado de cuenta
         </Link>
-        <Boton variante="secundario" onClick={() => window.print()}>
-          <Printer className="mr-1.5 size-4" aria-hidden="true" /> Imprimir
-        </Boton>
+        <BotonesImpresion vista={vista} onVista={setVista} />
       </div>
-      <Tarjeta className="mx-auto max-w-2xl p-6 text-sm print:max-w-none print:border-0 print:p-0">
+      <HojaImpresion activa={vista}>
+      <Tarjeta className="mx-auto max-w-2xl p-6 text-sm impresion:max-w-none impresion:border-0 impresion:shadow-none impresion:rounded-none impresion:p-0">
         <header className="mb-5 flex items-start justify-between gap-4 border-b border-zinc-200 pb-4">
           <div className="flex items-center gap-3">
             <Logo tamano={40} />
@@ -81,6 +82,7 @@ export function PagoFinalPage() {
           <p className="border-t border-zinc-400 pt-1 text-center">Firma y sello</p>
         </footer>
       </Tarjeta>
+      </HojaImpresion>
     </>
   )
 }

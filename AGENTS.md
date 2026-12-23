@@ -147,7 +147,7 @@ Resumen:
 - **Facturación electrónica con Factus** (Integraciones, facturas, notas crédito y débito): hecha contra un Factus falso (fases 6 y 7; detalle en `docs/plan-fase6-7-facturacion.md`). Falta probarla con el sandbox real.
 - **Compras, documento soporte, informes y vendedores**: hechos (fases 8 y 9; detalle en `docs/plan-fase8-9-compras-informes.md`).
 - **Intereses de mora, pérdida de bonos por mora y prueba de entrega con foto**: hechos (fase 10; detalle en `docs/plan-fase10-mora-entrega.md`). Con ella queda completo el módulo contable; falta probar Factus con el sandbox real.
-- **Hoja de ruta después de la contabilidad**: funciones tomadas de Siscontri (listas de precios por cliente, presentaciones, cotizaciones desde el panel, estado de resultados, cuentas por pagar, inventario, rutas y comisiones) en `docs/retroalimentacion-siscontri.md`. Siscontri ya tiene una red B2B propia: es competencia directa.
+- **Hoja de ruta después de la contabilidad**: funciones tomadas de Siscontri (listas de precios por cliente, presentaciones, cotizaciones desde el panel, estado de resultados, cuentas por pagar, inventario, rutas y comisiones) en `docs/retroalimentacion-siscontri.md`; su plan de implementación (fases 11 a 15, más los cierres de la fase 0) en `docs/plan-fases-11-15.md`. Siscontri ya tiene una red B2B propia: es competencia directa.
 - El pedido en `en_negociacion` cumple el papel de cotización. Todo contacto pasa por el sistema para que la venta quede registrada.
 
 ---

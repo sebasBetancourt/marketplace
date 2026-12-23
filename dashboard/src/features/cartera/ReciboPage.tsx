@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Printer, ReceiptText } from 'lucide-react'
+import { ArrowLeft, ReceiptText } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Logo } from '@/components/Logo'
 import { Tarjeta } from '@/components/Tarjeta'
@@ -12,6 +12,7 @@ import { useAnularRecibo, useRecibo } from '@/features/cartera/api'
 import { formatoDia } from '@/features/cartera/textos'
 import { formatoFechaHora } from '@/lib/fecha'
 import { formatoCOP } from '@/lib/formato'
+import { BotonesImpresion, HojaImpresion } from '@/components/Impresion'
 
 // Recibo de caja para imprimir (o guardar como PDF desde el navegador, D9).
 export function ReciboPage() {
@@ -21,6 +22,7 @@ export function ReciboPage() {
   const location = useLocation()
   const [creado] = useState(() => (location.state as { creado?: boolean } | null)?.creado === true)
   const r = consulta.data
+  const [vista, setVista] = useState(false)
 
   if (consulta.isError) return <Alerta tipo="error">No pudimos cargar el recibo. {consulta.error.message}</Alerta>
   if (!r) return <div className="h-64 animate-pulse rounded-xl bg-white" aria-label="Cargando recibo" />
@@ -31,16 +33,15 @@ export function ReciboPage() {
         <Link to={`/cartera/clientes/${r.cliente_id}`} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
           <ArrowLeft className="size-4" aria-hidden="true" /> Estado de cuenta
         </Link>
-        <Boton variante="secundario" onClick={() => window.print()}>
-          <Printer className="mr-1.5 size-4" aria-hidden="true" /> Imprimir
-        </Boton>
+        <BotonesImpresion vista={vista} onVista={setVista} />
       </div>
       {creado && (
         <div className="mb-3 print:hidden">
           <Alerta tipo="info">Pago registrado.</Alerta>
         </div>
       )}
-      <Tarjeta className="mx-auto max-w-2xl p-6 text-sm print:max-w-none print:border-0 print:p-0">
+      <HojaImpresion activa={vista}>
+      <Tarjeta className="mx-auto max-w-2xl p-6 text-sm impresion:max-w-none impresion:border-0 impresion:shadow-none impresion:rounded-none impresion:p-0">
         <header className="mb-5 flex items-start justify-between gap-4 border-b border-zinc-200 pb-4">
           <div className="flex items-center gap-3">
             <Logo tamano={40} />
@@ -51,7 +52,7 @@ export function ReciboPage() {
           </div>
           <div className="text-right">
             <p className="flex items-center justify-end gap-1.5 text-lg font-semibold">
-              <ReceiptText className="size-5 print:hidden" aria-hidden="true" /> {r.numero}
+              <ReceiptText className="size-5 impresion:hidden" aria-hidden="true" /> {r.numero}
             </p>
             <p className="text-zinc-600">{formatoDia(r.fecha)}</p>
           </div>
@@ -113,6 +114,7 @@ export function ReciboPage() {
           <p className="border-t border-zinc-400 pt-1 text-center">Firma y sello</p>
         </footer>
       </Tarjeta>
+      </HojaImpresion>
       {!r.anulado && gestionaEnCuenta(usuario, 'cartera:gestionar') && <Anular id={r.id} />}
     </>
   )
