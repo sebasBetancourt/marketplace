@@ -103,7 +103,9 @@ export function AppLayout() {
 
   const claseItem = (activo: boolean) =>
     `group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition ${
-      activo ? 'bg-white/15 font-semibold text-white' : 'text-white hover:bg-white/10 hover:text-white'
+      activo
+        ? 'bg-white/10 font-semibold text-white shadow-[inset_3px_0_0_var(--color-marca)]'
+        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
     } ${compacto ? 'md:justify-center' : ''}`
 
   return (
@@ -215,7 +217,7 @@ export function AppLayout() {
 
             <div className={`mt-2 flex items-center gap-2.5 border-t border-white/10 px-1 pt-3 ${compacto ? 'md:flex-col' : ''}`}>
               <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-bold text-marco"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-marca text-xs font-bold text-marca-contraste"
                 aria-hidden="true"
               >
                 {iniciales(usuario.nombre)}
@@ -282,7 +284,7 @@ function ItemMenu({
       {({ isActive }) => (
         <>
           <item.icono
-            className={`size-4 shrink-0 ${isActive ? 'text-white' : 'text-white group-hover:text-white'}`}
+            className={`size-4 shrink-0 ${isActive ? 'text-marca' : 'text-zinc-400 group-hover:text-zinc-200'}`}
             aria-hidden="true"
           />
           <span className={compacto ? 'md:sr-only' : ''}>{item.etiqueta}</span>

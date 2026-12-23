@@ -26,7 +26,7 @@
 }
 @theme {
   /* Rojo, negro y blanco S.T.A.R (docs/marca.md). */
-  --color-marco: #d81706; /* rojo: fondo del menú y del login */
+  --color-marco: #1a1a1a; /* negro: fondo del menú y del login (el rojo en grandes áreas cansa la vista) */
   --color-tinta: #1a1a1a; /* negro: botones principales, chips y texto fuerte */
   --color-tinta-hover: #000000;
   --color-marca: #d81706; /* acento sobre fondo claro: foco, franjas, insignias */

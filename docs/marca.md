@@ -11,7 +11,7 @@ textos. Se eligió entre varias opciones probadas sobre el panel y la tienda rea
 
 | Token | Panel | Tienda | Uso |
 |---|---|---|---|
-| `marco` | `#D81706` | `#D81706` | Rojo: fondos de marca. Menú y login del panel; barra superior, banner, pie y franjas de la tienda. |
+| `marco` | `#1A1A1A` | `#D81706` | Fondos de marca. Panel: menú y login en **negro** (el rojo en un área tan grande cansa la vista), con el ítem activo marcado en rojo. Tienda: barra superior, banner, pie y franjas en rojo. |
 | `tinta` | `#1A1A1A` | `#1A1A1A` | Negro: botón principal y chips seleccionados del panel, texto fuerte, bordes activos y foco de los campos. |
 | `tinta-hover` | `#000000` | `#000000` | Hover de lo que va en `tinta`. |
 | `marca` | `#D81706` | `#1A1A1A` | Panel: acento sobre blanco (anillo de foco, franjas, insignias). Tienda: botón de compra, chips y avisos. |
@@ -33,8 +33,8 @@ componentes. El ámbar queda solo para **avisos** (`Alerta` de aviso, insignias 
 | **Blanco al 80 % o 90 % sobre rojo** | **3,7 a 4,4:1** | ❌ **No alcanza.** Sobre el rojo, el texto va en blanco al 100 %; los enlaces se distinguen con subrayado. |
 | **Negro sobre rojo** | **4,0:1** | ❌ Solo para títulos grandes; mejor blanco. |
 
-En el **panel** la acción principal va en **negro** (`Boton` primario, `bg-tinta`) y el menú en **rojo** con texto
-blanco. En la **tienda**, la barra superior, el banner y el pie van en rojo y el botón de compra en negro. Ver
+En el **panel** el menú va en **negro** con texto claro y el ítem activo con una barra y el ícono en **rojo**; la acción
+principal va en negro (`Boton` primario, `bg-tinta`). En la **tienda**, la barra superior, el banner y el pie van en rojo y el botón de compra en negro. Ver
 [diseno.md](diseno.md).
 
 ## Tipografía

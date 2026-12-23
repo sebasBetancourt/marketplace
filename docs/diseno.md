@@ -32,7 +32,7 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
   fondo rojo S.T.A.R
 ```
 
-- **Menú lateral** (`AppLayout.tsx`): rojo (`bg-marco`), en Barlow, íconos de `lucide-react` y todo el texto en blanco al 100 % (sobre este rojo nada más tenue alcanza el contraste). Ítem activo: fondo blanco al 15 %.
+- **Menú lateral** (`AppLayout.tsx`): negro (`bg-marco`), en Barlow, íconos de `lucide-react`, texto gris claro. Ítem activo: fondo blanco al 10 %, barra roja a la izquierda e ícono rojo. El rojo de marca no va de fondo en el menú: en un área tan grande cansa la vista.
   Se contrae a solo íconos en escritorio y se despliega por encima en celular.
 - **Grupos del menú** (`app/grupos.ts`): las secciones se agrupan por lo que hacen, en este orden. *Inicio* va suelto
   arriba.
