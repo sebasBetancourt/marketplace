@@ -25,41 +25,41 @@ export async function Header() {
 
   return (
     <header className="print:hidden">
-      <div className="bg-tinta text-white">
+      <div className="bg-marco text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 text-sm">
           <nav className="hidden items-center gap-5 md:flex" aria-label="Atajos">
-            <Link href="/productos" className="font-semibold hover:text-marca">
+            <Link href="/productos" className="font-semibold hover:underline">
               Todo el catálogo
             </Link>
-            <Link href="/mis-pedidos" className="hover:text-marca">
+            <Link href="/mis-pedidos" className="hover:underline">
               Mis pedidos
             </Link>
-            <Link href="/billetera" className="hover:text-marca">
+            <Link href="/billetera" className="hover:underline">
               Mi billetera
             </Link>
           </nav>
           <p className="mx-auto truncate text-center md:mx-0">
             <SegunSesion
               sinSesion={
-                <Link href="/registro?tipo=comprar" className="font-semibold hover:text-marca">
+                <Link href="/registro?tipo=comprar" className="font-semibold hover:underline">
                   Todo tu surtido en un solo pedido · Crea tu cuenta
                   <ChevronRight className="inline size-4" aria-hidden="true" />
                 </Link>
               }
               conSesion={
-                <Link href="/productos" className="font-semibold hover:text-marca">
+                <Link href="/productos" className="font-semibold hover:underline">
                   Pide a varios proveedores a la vez · Ver catálogo
                   <ChevronRight className="inline size-4" aria-hidden="true" />
                 </Link>
               }
             />
           </p>
-          <nav className="hidden items-center gap-2 text-zinc-300 md:flex" aria-label="Proveedores">
-            <Link href="/registro?tipo=vender" className="hover:text-white">
+          <nav className="hidden items-center gap-2 text-white md:flex" aria-label="Proveedores">
+            <Link href="/registro?tipo=vender" className="hover:underline">
               Vende en S.T.A.R
             </Link>
             <span aria-hidden="true">|</span>
-            <a href={urlLoginDashboard} className="hover:text-white">
+            <a href={urlLoginDashboard} className="hover:underline">
               Panel de proveedores
             </a>
           </nav>

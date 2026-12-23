@@ -197,7 +197,7 @@ function Detalle({
                             {it.sku} · IVA {it.iva_pct} %
                           </p>
                           {it.bono_bp !== null && (
-                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-marca px-2 py-0.5 text-xs font-semibold text-tinta">
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-marca px-2 py-0.5 text-xs font-semibold text-marca-contraste">
                               <Gift className="size-3" aria-hidden="true" /> Bono {porcentaje(it.bono_bp)}
                             </span>
                           )}

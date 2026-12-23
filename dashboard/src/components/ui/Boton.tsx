@@ -8,7 +8,7 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const estilos = {
-  primario: 'bg-tinta font-semibold text-white shadow-sm hover:bg-zinc-800',
+  primario: 'bg-tinta font-semibold text-white shadow-sm hover:bg-tinta-hover',
   marca: 'bg-marca font-semibold text-marca-contraste hover:bg-marca-hover',
   secundario: 'border border-zinc-300 bg-white font-medium text-zinc-800 shadow-xs hover:bg-zinc-50',
   texto: 'text-zinc-600 hover:text-zinc-900 hover:underline',
@@ -20,7 +20,7 @@ export function Boton({ variante = 'primario', cargando, disabled, className = '
       {...props}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={`inline-flex items-center justify-center rounded-lg px-3.5 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca disabled:cursor-not-allowed disabled:opacity-60 ${estilos[variante]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg px-3.5 py-2 font-titulo text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca disabled:cursor-not-allowed disabled:opacity-60 ${estilos[variante]} ${className}`}
     >
       {cargando ? 'Un momento…' : children}
     </button>

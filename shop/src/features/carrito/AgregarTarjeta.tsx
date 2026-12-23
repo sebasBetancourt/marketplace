@@ -27,7 +27,7 @@ export function AgregarTarjeta({ producto }: { producto: ProductoCatalogo }) {
           type="button"
           onClick={() => cambiar(1)}
           disabled={!carrito.listo}
-          className="w-full rounded-lg bg-marca py-2 text-sm font-bold text-marca-contraste hover:bg-marca-hover disabled:opacity-60"
+          className="w-full rounded-lg bg-marca py-2 font-titulo text-sm font-bold text-marca-contraste hover:bg-marca-hover disabled:opacity-60"
         >
           Agregar<span className="sr-only"> {producto.nombre} al carrito</span>
         </button>

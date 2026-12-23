@@ -40,8 +40,8 @@ async function Proveedor({ params, searchParams }: Ruta) {
     <>
       <Migas items={[{ href: "/productos", texto: "Catálogo" }, { texto: proveedor.nombre }]} />
       <header className="mb-4 flex items-center gap-4">
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-tinta" aria-hidden="true">
-          <Store className="size-7 text-marca" strokeWidth={1.75} />
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-marco" aria-hidden="true">
+          <Store className="size-7 text-white" strokeWidth={1.75} />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-zinc-900">{proveedor.nombre}</h1>

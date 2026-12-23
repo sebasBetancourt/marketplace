@@ -79,7 +79,7 @@ export function ProductosPage() {
       </Link>
       <Link
         to="/productos/nuevo"
-        className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
       >
         <Plus className="size-4" aria-hidden="true" /> Agregar producto
       </Link>

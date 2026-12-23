@@ -1,22 +1,50 @@
 @import 'tailwindcss';
 
-/* Identidad S.T.A.R. Los componentes usan estos tokens, nunca colores sueltos.
- *
- * Reglas de contraste (WCAG AA):
- *  - El amarillo es para FONDOS y para texto SOBRE NEGRO (11,6:1).
- *  - Sobre fondo claro el amarillo como texto no se lee (1,7:1): para
- *    enlaces y texto de marca sobre blanco se usa marca-texto (5,4:1).
- *  - Sobre amarillo, el texto va siempre en negro (marca-contraste).
+/* Identidad S.T.A.R (docs/marca.md). Los componentes usan estos tokens, nunca
+ * colores sueltos. Contraste: sobre el rojo, el texto va siempre en blanco al
+ * 100 % (5,2:1); nada más tenue.
  */
+
+/* Barlow (licencia OFL, public/fuentes/barlow): títulos, menú y botones. */
+@font-face {
+  font-family: 'Barlow';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fuentes/barlow/barlow-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fuentes/barlow/barlow-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow';
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fuentes/barlow/barlow-800.woff2') format('woff2');
+}
 @theme {
-  --color-marca: #f9bd03; /* amarillo S.T.A.R, medido del catálogo */
-  --color-marca-hover: #e5ad00;
-  --color-marca-contraste: #0a0a0a; /* texto sobre amarillo */
-  --color-marca-texto: #8a6300; /* enlaces y acentos sobre fondo claro */
-  --color-tinta: #0a0a0a; /* negro S.T.A.R: menú, encabezados */
+  /* Rojo, negro y blanco S.T.A.R (docs/marca.md). */
+  --color-marco: #d81706; /* rojo: fondo del menú y del login */
+  --color-tinta: #1a1a1a; /* negro: botones principales, chips y texto fuerte */
+  --color-tinta-hover: #000000;
+  --color-marca: #d81706; /* acento sobre fondo claro: foco, franjas, insignias */
+  --color-marca-hover: #b01205;
+  --color-marca-contraste: #ffffff; /* texto sobre rojo o negro */
+  --color-marca-texto: #1a1a1a; /* enlaces y bordes de foco sobre fondo claro */
+  --font-titulo: 'Barlow', 'Inter', system-ui, sans-serif;
   --font-sans: 'Inter', system-ui, sans-serif;
 }
 
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased;
+}
+
+/* Títulos, menú lateral y botones en Barlow (docs/marca.md). */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-titulo);
+  }
 }

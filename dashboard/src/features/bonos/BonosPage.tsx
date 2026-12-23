@@ -50,7 +50,7 @@ export function BonosPage() {
   const botonCrear = puedeCrear && (
     <Link
       to="/bonos/nuevo"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
     >
       <Plus className="size-4" aria-hidden="true" /> Crear regla de bono
     </Link>

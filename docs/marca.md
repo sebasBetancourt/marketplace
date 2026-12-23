@@ -4,39 +4,46 @@ Colores y logo de la tienda y el dashboard. Tomados de los catálogos de S.T.A.R
 
 ## Colores
 
-| Token | Valor | Uso |
-|---|---|---|
-| `marca` | `#F9BD03` | Amarillo S.T.A.R. Botón de compra y acción principal de la **tienda**, íconos activos del menú, franjas y acentos. |
-| `marca-hover` | `#E5AD00` | Hover de los botones amarillos. |
-| `marca-contraste` | `#0A0A0A` | Texto **sobre** amarillo. |
-| `marca-texto` | `#8A6300` | Enlaces y texto de marca **sobre fondo claro**. |
-| `tinta` | `#0A0A0A` | Negro S.T.A.R: menú del dashboard, encabezado y pie de la tienda, login. |
+Desde el 22 de diciembre de 2026 la marca es **rojo, negro y blanco** (antes, negro y amarillo `#F9BD03`; ese mismo
+día se probó carmesí con azul marino). El estilo se tomó como referencia del sitio de un fabricante de herramientas
+eléctricas: rojo intenso de fondo, acción en negro y títulos en Barlow. **No se copió** su logo, sus imágenes ni sus
+textos. Se eligió entre varias opciones probadas sobre el panel y la tienda reales.
 
-El amarillo se midió en la franja sólida de la portada del catálogo (`#F9BD03`). En otras páginas varía hasta `#FDCF03`
-por la compresión JPEG de las imágenes.
+| Token | Panel | Tienda | Uso |
+|---|---|---|---|
+| `marco` | `#D81706` | `#D81706` | Rojo: fondos de marca. Menú y login del panel; barra superior, banner, pie y franjas de la tienda. |
+| `tinta` | `#1A1A1A` | `#1A1A1A` | Negro: botón principal y chips seleccionados del panel, texto fuerte, bordes activos y foco de los campos. |
+| `tinta-hover` | `#000000` | `#000000` | Hover de lo que va en `tinta`. |
+| `marca` | `#D81706` | `#1A1A1A` | Panel: acento sobre blanco (anillo de foco, franjas, insignias). Tienda: botón de compra, chips y avisos. |
+| `marca-hover` | `#B01205` | `#000000` | Hover de `marca`. |
+| `marca-contraste` | `#FFFFFF` | `#FFFFFF` | Texto **sobre** `marca` o `marco`. |
+| `marca-texto` | `#1A1A1A` | `#D81706` | Panel: enlaces y bordes de foco. Tienda: enlaces y acentos ("Ver todo"). |
 
 Los tokens están en `dashboard/src/index.css` y `shop/src/app/globals.css`. **Nunca se usan colores sueltos** en los
-componentes.
+componentes. El ámbar queda solo para **avisos** (`Alerta` de aviso, insignias de estado), no es marca.
 
 ### Reglas de contraste (WCAG AA)
 
 | Combinación | Contraste | ¿Se puede? |
 |---|---|---|
-| Negro sobre amarillo | 11,6:1 | ✅ Botones |
-| Amarillo sobre negro | 11,6:1 | ✅ Menú, encabezados |
-| Blanco sobre negro | 19,8:1 | ✅ |
-| Ámbar oscuro (`marca-texto`) sobre blanco | 5,4:1 | ✅ Enlaces |
-| **Amarillo sobre blanco** | **1,7:1** | ❌ **Nunca como texto.** Solo como fondo o franja. |
+| Blanco sobre rojo | 5,2:1 | ✅ Menú, encabezado, banner, pie |
+| Blanco sobre negro | 17:1 | ✅ Botones, chips |
+| Negro sobre blanco | 17:1 | ✅ Texto |
+| Rojo sobre blanco | 5,2:1 | ✅ Enlaces y acentos de la tienda |
+| **Blanco al 80 % o 90 % sobre rojo** | **3,7 a 4,4:1** | ❌ **No alcanza.** Sobre el rojo, el texto va en blanco al 100 %; los enlaces se distinguen con subrayado. |
+| **Negro sobre rojo** | **4,0:1** | ❌ Solo para títulos grandes; mejor blanco. |
 
-En el **dashboard** la acción principal va en **negro** y el amarillo queda para acentos (ícono activo del menú,
-iniciales del usuario, ilustraciones). En la **tienda** la acción principal y el botón de compra van en **amarillo**.
-Ver [diseno.md](diseno.md).
+En el **panel** la acción principal va en **negro** (`Boton` primario, `bg-tinta`) y el menú en **rojo** con texto
+blanco. En la **tienda**, la barra superior, el banner y el pie van en rojo y el botón de compra en negro. Ver
+[diseno.md](diseno.md).
 
 ## Tipografía
 
-- **Tienda:** títulos en **Oswald** (mayúsculas condensadas, como en el catálogo) y texto en Geist. Next descarga
-  las fuentes en el build y las sirve desde el propio dominio, así que no hace falta abrir la CSP a Google Fonts.
-- **Dashboard:** Inter o la fuente del sistema. Es una herramienta de trabajo y prioriza la lectura.
+- **Barlow** (licencia SIL OFL) en títulos (`h1`, `h2`, `font-titulo`), en el menú del panel y en los botones.
+  - Tienda: con `next/font/google`, que la descarga en el build y la sirve desde el propio dominio (la CSP no cambia).
+  - Panel: los archivos están en `dashboard/public/fuentes/barlow/` con su licencia (`OFL.txt`), y la CSP
+    (`font-src 'self'`) no cambia.
+- **Texto corrido**: Geist en la tienda e Inter (o la del sistema) en el panel, que prioriza la lectura.
 
 ## Logo
 

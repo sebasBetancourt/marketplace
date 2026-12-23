@@ -11,7 +11,7 @@ export const beneficios: { icono: LucideIcon; titulo: string; texto: string }[] 
 // Franja amarilla bajo el encabezado.
 export function FranjaBeneficios() {
   return (
-    <div className="bg-gradient-to-r from-marca via-marca/80 to-amber-100 text-marca-contraste">
+    <div className="bg-marca text-marca-contraste">
       <ul className="mx-auto flex max-w-7xl gap-8 overflow-x-auto px-4 py-2 [scrollbar-width:none] lg:justify-center [&::-webkit-scrollbar]:hidden">
         {beneficios.map(({ icono: Icono, titulo, texto }) => (
           <li key={titulo} className="flex shrink-0 items-center gap-2.5">

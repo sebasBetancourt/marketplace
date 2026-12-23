@@ -53,7 +53,7 @@ export function FacturasDelPedido({ sub }: { sub: SubpedidoPanel }) {
           {emite && (
             <Link
               to={`/facturacion/nueva?subpedido=${sub.id}`}
-              className="inline-flex items-center rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-zinc-800"
+              className="inline-flex items-center rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
             >
               Facturar
             </Link>

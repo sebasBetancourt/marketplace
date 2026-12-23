@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Oswald } from "next/font/google";
+import { Barlow, Geist } from "next/font/google";
 import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -15,10 +15,10 @@ const geistSans = Geist({
 
 // Next descarga la fuente en el build y la sirve desde el propio dominio:
 // no hace falta abrir la CSP a Google Fonts.
-const oswald = Oswald({
-  variable: "--font-oswald",
+const barlow = Barlow({
+  variable: "--font-barlow",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -30,11 +30,11 @@ export const metadata: Metadata = {
 };
 
 // Color de la barra del navegador en celulares.
-export const viewport: Viewport = { themeColor: "#0a0a0a" };
+export const viewport: Viewport = { themeColor: "#d81706" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${oswald.variable} h-full antialiased`}>
+    <html lang="es" className={`${geistSans.variable} ${barlow.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <SesionProvider>
           <CarritoProvider>

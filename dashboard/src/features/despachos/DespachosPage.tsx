@@ -148,7 +148,7 @@ function Fila({ d, verPedido, genera, conSucursal }: { d: Despacho; verPedido: b
         {d.guia ? (
           <Link
             to={`/guias/${d.guia.id}`}
-            className="inline-flex items-center rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-zinc-800"
+            className="inline-flex items-center rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
           >
             {d.guia.numero}
           </Link>

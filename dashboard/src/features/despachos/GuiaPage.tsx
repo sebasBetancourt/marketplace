@@ -292,7 +292,7 @@ function Compartir({ g }: { g: Guia }) {
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-tinta-hover"
             >
               <MessageCircle className="size-4" aria-hidden="true" /> Enviar por WhatsApp
             </a>

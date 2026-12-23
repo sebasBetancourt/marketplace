@@ -70,7 +70,7 @@ export function CarteraPage() {
           accion={
             <Link
               to="/pedidos"
-              className="inline-flex items-center rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800"
+              className="inline-flex items-center rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover"
             >
               Ver pedidos
             </Link>

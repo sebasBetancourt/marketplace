@@ -30,16 +30,16 @@ export default async function InicioPage() {
   return (
     <div className="flex flex-col gap-10">
       {/* Banner principal */}
-      <section className="relative -mx-4 overflow-hidden bg-tinta px-6 py-12 text-white sm:mx-0 sm:rounded-sm sm:px-12 sm:py-16">
+      <section className="relative -mx-4 overflow-hidden bg-marco px-6 py-12 text-white sm:mx-0 sm:rounded-sm sm:px-12 sm:py-16">
         <div aria-hidden="true" className="absolute -top-16 right-[28%] hidden h-[28rem] w-10 rotate-[35deg] bg-marca lg:block" />
         <div aria-hidden="true" className="absolute -top-16 right-[34%] hidden h-[28rem] w-3 rotate-[35deg] bg-marca/70 lg:block" />
         <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="font-titulo text-4xl leading-[1.05] font-bold uppercase sm:text-6xl">
               Todo para tu ferretería
-              <span className="block text-marca">en un solo pedido</span>
+              <span className="block text-white">en un solo pedido</span>
             </h1>
-            <p className="mt-4 max-w-xl text-zinc-300">
+            <p className="mt-4 max-w-xl text-white">
               Los catálogos de todos los proveedores de Pasto y Nariño, con precios de mayorista.
             </p>
           </div>
@@ -80,10 +80,10 @@ export default async function InicioPage() {
         sinSesion={
           <Link
             href="/registro?tipo=comprar"
-            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md bg-gradient-to-r from-marca via-marca/80 to-amber-100 px-4 py-4 text-center text-sm text-marca-contraste hover:brightness-95"
+            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md bg-marca px-4 py-4 text-center text-sm text-marca-contraste hover:brightness-95"
           >
             <span className="text-base font-bold">¿Tienes una ferretería?</span>
-            <span className="rounded bg-tinta px-1.5 py-0.5 text-xs font-bold text-marca">GRATIS</span>
+            <span className="rounded bg-marco px-1.5 py-0.5 text-xs font-bold text-white">GRATIS</span>
             <span>Crea tu cuenta y ve los precios de todos los proveedores.</span>
             <span className="font-bold underline">Crear mi cuenta</span>
           </Link>
@@ -91,7 +91,7 @@ export default async function InicioPage() {
         conSesion={
           <Link
             href="/mis-pedidos"
-            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md bg-gradient-to-r from-marca via-marca/80 to-amber-100 px-4 py-4 text-center text-sm text-marca-contraste hover:brightness-95"
+            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md bg-marca px-4 py-4 text-center text-sm text-marca-contraste hover:brightness-95"
           >
             <span className="text-base font-bold">Tus pedidos, al día.</span>
             <span>Revisa en qué va cada pedido con cada proveedor.</span>
@@ -126,17 +126,17 @@ export default async function InicioPage() {
       ))}
 
       {/* Banda de ventajas */}
-      <section className="grid items-center gap-5 rounded-md bg-tinta px-6 py-5 text-white md:grid-cols-[auto_1fr]">
+      <section className="grid items-center gap-5 rounded-md bg-marco px-6 py-5 text-white md:grid-cols-[auto_1fr]">
         <h2 className="text-center font-titulo text-2xl font-bold tracking-wide uppercase md:max-w-44 md:text-left">
-          Comprar en S.T.A.R <span className="text-marca">tiene ventajas</span>
+          Comprar en S.T.A.R <span className="text-white underline decoration-white/40">tiene ventajas</span>
         </h2>
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {beneficios.map(({ icono: Icono, titulo, texto }) => (
             <li key={titulo} className="flex items-center gap-3">
-              <Icono className="size-9 shrink-0 text-marca" strokeWidth={1.5} aria-hidden="true" />
+              <Icono className="size-9 shrink-0 text-white" strokeWidth={1.5} aria-hidden="true" />
               <span className="leading-tight">
                 <span className="block text-sm font-bold uppercase">{titulo}</span>
-                <span className="block text-sm text-zinc-300">{texto}</span>
+                <span className="block text-sm text-white">{texto}</span>
               </span>
             </li>
           ))}

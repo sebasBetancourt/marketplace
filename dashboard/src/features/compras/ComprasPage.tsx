@@ -13,7 +13,7 @@ import { textoSoporte } from '@/features/compras/textos'
 import { textoEstado } from '@/features/facturacion/textos'
 import { formatoCOP } from '@/lib/formato'
 
-const botonPrincipal = 'inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800'
+const botonPrincipal = 'inline-flex items-center gap-1.5 rounded-lg bg-tinta px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-tinta-hover'
 
 // Compras (docs/plan-fase8-9-compras-informes.md): con factura del proveedor o
 // con documento soporte, y los terceros a quienes se les compra.

@@ -137,7 +137,7 @@ export function FormularioIngreso() {
           {esErrorApi(error) && error.codigo === "canal_no_permitido" && (
             <a
               href={urlLoginDashboard}
-              className="mt-2 flex w-full items-center justify-center rounded-lg bg-tinta px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
+              className="mt-2 flex w-full items-center justify-center rounded-lg bg-tinta px-4 py-2 text-sm font-semibold text-white hover:bg-tinta-hover"
             >
               Ir a mi panel
             </a>

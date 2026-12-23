@@ -4,7 +4,7 @@ import { Logo } from '@/components/Logo'
 // Marco de las pantallas sin menú: login, 2FA, cambio de contraseña.
 export function PantallaCentrada({ titulo, subtitulo, children }: { titulo: string; subtitulo?: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-tinta px-4">
+    <div className="flex min-h-screen items-center justify-center bg-marco px-4">
       <div className="w-full max-w-sm overflow-hidden rounded-xl bg-white shadow-xl">
         <div className="h-1.5 bg-marca" aria-hidden="true" />
         <div className="p-6">

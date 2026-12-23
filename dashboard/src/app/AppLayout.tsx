@@ -103,12 +103,12 @@ export function AppLayout() {
 
   const claseItem = (activo: boolean) =>
     `group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition ${
-      activo ? 'bg-white/12 font-semibold text-white' : 'text-zinc-300 hover:bg-white/6 hover:text-white'
+      activo ? 'bg-white/15 font-semibold text-white' : 'text-white hover:bg-white/10 hover:text-white'
     } ${compacto ? 'md:justify-center' : ''}`
 
   return (
     <SucursalProvider>
-      <div className="flex h-dvh bg-tinta print:block print:h-auto print:bg-white">
+      <div className="flex h-dvh bg-marco print:block print:h-auto print:bg-white">
         {/* Fondo oscuro detrás del menú en celular */}
         {abiertoMovil && (
           <button
@@ -119,7 +119,7 @@ export function AppLayout() {
         )}
 
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 print:hidden flex-col bg-tinta px-3 py-3 text-white transition-transform md:static md:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-64 print:hidden flex-col bg-marco px-3 py-3 font-titulo text-white transition-transform md:static md:translate-x-0 ${
             abiertoMovil ? 'translate-x-0' : '-translate-x-full'
           } ${compacto ? 'md:w-16' : 'md:w-60'}`}
           aria-label="Menú del dashboard"
@@ -131,7 +131,7 @@ export function AppLayout() {
             </Link>
             <button
               onClick={() => setCompacto((c) => !c)}
-              className="hidden rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white md:block"
+              className="hidden rounded-md p-1.5 text-white hover:bg-white/10 hover:text-white md:block"
               aria-label={compacto ? 'Expandir menú' : 'Contraer menú'}
               title={compacto ? 'Expandir menú' : 'Contraer menú'}
             >
@@ -139,7 +139,7 @@ export function AppLayout() {
             </button>
             <button
               onClick={() => setAbiertoMovil(false)}
-              className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 md:hidden"
+              className="rounded-md p-1.5 text-white hover:bg-white/10 md:hidden"
               aria-label="Cerrar menú"
             >
               <X className="size-4" />
@@ -149,7 +149,7 @@ export function AppLayout() {
           <SelectorSucursal compacto={compacto} />
 
           {!compacto && (
-            <label className="mb-4 flex items-center gap-2 rounded-lg bg-white/10 px-2.5 py-1.5 text-sm text-zinc-400 focus-within:bg-white/15 focus-within:ring-1 focus-within:ring-marca/60">
+            <label className="mb-4 flex items-center gap-2 rounded-lg bg-white/10 px-2.5 py-1.5 text-sm text-white focus-within:bg-white/15 focus-within:ring-1 focus-within:ring-white/60">
               <Search className="size-4 shrink-0" aria-hidden="true" />
               <input
                 ref={buscador}
@@ -158,9 +158,9 @@ export function AppLayout() {
                 onKeyDown={teclaBuscador}
                 placeholder="Buscar"
                 aria-label="Buscar una sección"
-                className="w-full bg-transparent text-white outline-none placeholder:text-zinc-400"
+                className="w-full bg-transparent text-white outline-none placeholder:text-white"
               />
-              <kbd className="shrink-0 font-sans text-xs text-zinc-500">{esMac ? '⌘K' : 'Ctrl K'}</kbd>
+              <kbd className="shrink-0 font-sans text-xs text-white">{esMac ? '⌘K' : 'Ctrl K'}</kbd>
             </label>
           )}
 
@@ -183,7 +183,7 @@ export function AppLayout() {
                   <button
                     onClick={() => alternar(g.clave)}
                     aria-expanded={abierto}
-                    className={`flex items-center justify-between rounded-md px-2.5 py-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase hover:text-zinc-300 ${
+                    className={`flex items-center justify-between rounded-md px-2.5 py-1 text-xs font-semibold tracking-wide text-white uppercase hover:text-white ${
                       compacto ? 'md:hidden' : ''
                     }`}
                   >
@@ -198,7 +198,7 @@ export function AppLayout() {
               )
             })}
             {items.length === 0 && (
-              <p className="px-2.5 py-2 text-xs text-zinc-500">No hay secciones que coincidan con “{busqueda}”.</p>
+              <p className="px-2.5 py-2 text-xs text-white">No hay secciones que coincidan con “{busqueda}”.</p>
             )}
           </nav>
 
@@ -209,13 +209,13 @@ export function AppLayout() {
               onClick={alNavegar}
               className={({ isActive }) => claseItem(isActive)}
             >
-              <Settings className="size-4 shrink-0 text-zinc-400" aria-hidden="true" />
+              <Settings className="size-4 shrink-0 text-white" aria-hidden="true" />
               <span className={compacto ? 'md:sr-only' : ''}>Seguridad de la cuenta</span>
             </NavLink>
 
             <div className={`mt-2 flex items-center gap-2.5 border-t border-white/10 px-1 pt-3 ${compacto ? 'md:flex-col' : ''}`}>
               <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-marca text-xs font-bold text-marca-contraste"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-bold text-marco"
                 aria-hidden="true"
               >
                 {iniciales(usuario.nombre)}
@@ -223,13 +223,13 @@ export function AppLayout() {
               {!compacto && (
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{usuario.nombre}</p>
-                  <p className="truncate text-xs text-zinc-400">{etiquetaRol[usuario.rol]}</p>
+                  <p className="truncate text-xs text-white">{etiquetaRol[usuario.rol]}</p>
                 </div>
               )}
               <button
                 onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })}
                 disabled={logout.isPending}
-                className="rounded-md p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white disabled:opacity-50"
+                className="rounded-md p-1.5 text-white hover:bg-white/10 hover:text-white disabled:opacity-50"
                 aria-label="Cerrar sesión"
                 title="Cerrar sesión"
               >
@@ -282,7 +282,7 @@ function ItemMenu({
       {({ isActive }) => (
         <>
           <item.icono
-            className={`size-4 shrink-0 ${isActive ? 'text-marca' : 'text-zinc-400 group-hover:text-zinc-200'}`}
+            className={`size-4 shrink-0 ${isActive ? 'text-white' : 'text-white group-hover:text-white'}`}
             aria-hidden="true"
           />
           <span className={compacto ? 'md:sr-only' : ''}>{item.etiqueta}</span>

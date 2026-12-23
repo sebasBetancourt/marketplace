@@ -7,7 +7,7 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const estilos = {
-  compra: "bg-marca font-bold text-marca-contraste hover:bg-marca-hover",
+  compra: "bg-marca font-titulo font-bold text-marca-contraste hover:bg-marca-hover",
   secundario: "border border-zinc-400 bg-white font-semibold text-zinc-900 hover:border-zinc-600",
 };
 

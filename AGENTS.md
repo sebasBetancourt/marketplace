@@ -177,7 +177,7 @@ Reglas de arquitectura:
 - Seguridad: límites de peticiones, IP real, inyección y entradas. Ver **[`docs/seguridad.md`](docs/seguridad.md)**. Reglas que no se rompen:
   **nunca armar SQL con strings** (todo va por sqlc con parámetros), **todo texto libre pasa por `validacion.Texto`** con su largo máximo,
   **nunca `dangerouslySetInnerHTML`** con datos de usuarios o proveedores, y **todo dominio externo nuevo se agrega a la CSP** del dashboard y la tienda.
-- Identidad visual **S.T.A.R** (negro y amarillo `#F9BD03`): ver **[`docs/marca.md`](docs/marca.md)**. El amarillo **nunca** va como texto sobre fondo claro.
+- Identidad visual **S.T.A.R** (rojo `#D81706`, negro `#1A1A1A` y blanco, con títulos en **Barlow**, desde el 22 de diciembre de 2026): ver **[`docs/marca.md`](docs/marca.md)**. Sobre el rojo el texto va siempre en **blanco al 100 %** (5,2:1); nada más tenue. Nada de colores sueltos: siempre los tokens.
 - **Sistema de diseño**: el dashboard sigue el patrón del admin de Shopify y la tienda el de un marketplace multiproveedor (tipo OnBuy). Toda pantalla nueva
   sigue **[`docs/diseno.md`](docs/diseno.md)** (estructura, botones, estados vacíos, tarjeta y ficha de producto, y reglas de textos).
 - Contrato de la API en **OpenAPI**, con los tipos TS generados para los dos frontends (por ejemplo, `openapi-typescript`).

@@ -62,12 +62,12 @@ export function SelectorSucursal({ compacto }: { compacto: boolean }) {
           compacto ? 'md:justify-center md:px-0' : ''
         }`}
       >
-        <Warehouse className="size-4 shrink-0 text-marca" aria-hidden="true" />
+        <Warehouse className="size-4 shrink-0 text-white" aria-hidden="true" />
         <span className={`min-w-0 flex-1 truncate font-medium ${compacto ? 'md:sr-only' : ''}`}>
           <span className="sr-only">Sucursal: </span>
           {nombre}
         </span>
-        {!compacto && <ChevronsUpDown className="size-4 shrink-0 text-zinc-400" aria-hidden="true" />}
+        {!compacto && <ChevronsUpDown className="size-4 shrink-0 text-white" aria-hidden="true" />}
       </button>
       {abierto && (
         <ul

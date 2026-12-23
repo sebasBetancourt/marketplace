@@ -121,7 +121,7 @@ function PasoGuia({ paso, icono: Icono }: { paso: Paso; icono: LucideIcon }) {
       {paso.enlace ? (
         <Link
           to={paso.enlace.a}
-          className="shrink-0 rounded-lg bg-tinta px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+          className="shrink-0 rounded-lg bg-tinta px-3 py-1.5 text-xs font-semibold text-white hover:bg-tinta-hover"
         >
           {paso.enlace.texto}
         </Link>

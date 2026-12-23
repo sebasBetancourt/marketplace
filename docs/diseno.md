@@ -29,10 +29,10 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 │ ⚙ Cuenta  │                                          │
 │ [SB] Nom ⏻│                                          │
 └───────────┴──────────────────────────────────────────┘
-  fondo negro S.T.A.R
+  fondo rojo S.T.A.R
 ```
 
-- **Menú lateral** (`AppLayout.tsx`): negro, íconos de `lucide-react`. Ítem activo: fondo blanco al 12 % e ícono amarillo.
+- **Menú lateral** (`AppLayout.tsx`): rojo (`bg-marco`), en Barlow, íconos de `lucide-react` y todo el texto en blanco al 100 % (sobre este rojo nada más tenue alcanza el contraste). Ítem activo: fondo blanco al 15 %.
   Se contrae a solo íconos en escritorio y se despliega por encima en celular.
 - **Grupos del menú** (`app/grupos.ts`): las secciones se agrupan por lo que hacen, en este orden. *Inicio* va suelto
   arriba.
@@ -51,7 +51,7 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 - **Buscador `Ctrl K` / `⌘K`**: filtra las secciones del menú sin importar tildes y entiende sinónimos (`sinonimos` en
   `navegacion.ts`, por ejemplo "inventario" → Stock) y el nombre del grupo ("finanzas" muestra todo el grupo). Mientras
   se busca, los grupos plegados se abren. `Enter` abre la primera y `Esc` limpia.
-- **Panel de contenido**: gris claro (`zinc-100`) con esquinas redondeadas sobre el fondo negro, ancho máximo `5xl`.
+- **Panel de contenido**: gris claro (`zinc-100`) con esquinas redondeadas sobre el fondo rojo, ancho máximo `5xl`.
 - **Encabezado de sección** (`PageHeader`): compacto, con ícono, título y acciones a la derecha.
 - **Contenido** dentro de `Tarjeta` (blanca, borde gris, esquinas `xl`).
 
@@ -60,7 +60,7 @@ Se toman **patrones** de dos productos conocidos, no su identidad: los colores, 
 | Variante | Uso |
 |---|---|
 | `primario` (negro) | La acción principal de la pantalla. Una sola por pantalla. |
-| `marca` (amarillo) | Destacar algo propio de S.T.A.R. Con moderación. |
+| `marca` (rojo) | Destacar algo propio de S.T.A.R. Con moderación. |
 | `secundario` (blanco con borde) | Acciones alternativas, "Cancelar". |
 | `texto` | Acciones menores dentro de un texto o una lista. |
 
@@ -90,7 +90,7 @@ textos son de S.T.A.R (nunca logos, imágenes ni textos de otro sitio).
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│ Atajos       Mensaje del momento ›         Vende · Panel      │  barra negra (tinta)
+│ Atajos       Mensaje del momento ›         Vende · Panel      │  barra roja (marco)
 ├───────────────────────────────────────────────────────────────┤
 │ [logo] S.T.A.R  ☰ Comprar  ( 🔍 Busca entre…  )  👤  🛒 Carrito │  barra blanca
 ├───────────────────────────────────────────────────────────────┤
@@ -106,7 +106,7 @@ textos son de S.T.A.R (nunca logos, imágenes ni textos de otro sitio).
 
 ### Portada
 
-Banner negro con franjas amarillas y botón blanco "Ver catálogo" → título centrado → tres tarjetas oscuras de
+Banner rojo con franjas negras y botón blanco "Ver catálogo" → título centrado → tres tarjetas oscuras de
 "cómo funciona" (Busca, Compara, Pide) con ícono en círculo blanco → franja amarilla de registro (o de "Mis
 pedidos" con sesión) → filas de productos → banda negra "Comprar en S.T.A.R tiene ventajas" → marcas
 populares → más filas por categoría.
@@ -124,13 +124,13 @@ populares → más filas por categoría.
 │ $ 9.300          │  precio grande y en negrita, según la visibilidad del proveedor
 │ + IVA 19 %       │
 │ MARCA · PROVEEDOR│  gris, mayúsculas pequeñas
-│ [Agregar]        │  amarillo
+│ [Agregar]        │  negro
 └──────────────────┘
 ```
 
 Sin precio: "Ingresa para ver el precio" o "Precio a convenir". Nunca estrellas ni reseñas (no existen).
 
-Con bono vigente: insignia amarilla con texto negro en la esquina de la foto, "🎁 10 % en bono · desde 12 und."
+Con bono vigente: insignia negra con texto blanco en la esquina de la foto, "🎁 10 % en bono · desde 12 und."
 (el escalón de mayor porcentaje). La única promoción que se muestra en la tarjeta es el bono.
 
 ### Ficha de producto
@@ -142,7 +142,7 @@ Con bono vigente: insignia amarilla con texto negro en la esquina de la foto, "�
 │[mini]│                │ ✓ DISPONIBLE         │ [Agregar al carrito]│
 │      │                │ Por qué pedir aquí:  │ El proveedor confirma│
 │      │                │ ✓ … ✓ … ✓ …          ├─────────────────────┤
-│      │                │ Ver descripción…     │ Vendido por X  ›    │  recuadro amarillo claro
+│      │                │ Ver descripción…     │ Vendido por X  ›    │  recuadro gris claro
 └──────┴────────────────┴──────────────────────┴─────────────────────┘
 También te puede interesar - Ver todo   (carrusel de la misma categoría)
 Descripción y detalles                  (texto + tabla de datos)
@@ -151,13 +151,13 @@ Descripción y detalles                  (texto + tabla de datos)
 - **Caja de compra** fija al desplazarse en escritorio. Mientras carga el precio, bloques grises; nunca un
   precio vacío o en cero.
 - "Disponible para pedir" **no** habla de existencias: el stock nunca se muestra en la tienda.
-- Con bono vigente, debajo de la caja de compra va el recuadro "Gana bono por cantidad" (borde amarillo) con la
+- Con bono vigente, debajo de la caja de compra va el recuadro "Gana bono por cantidad" (borde negro) con la
   escalera "Desde N unidades · X % en bono (vence en …)" y un enlace a *Mi billetera*.
 - La portada tiene la fila "Productos con bono para tu próxima compra" después de "Lo más nuevo".
 
 ### Estados vacíos
 
-Mismo criterio que en el dashboard, con el botón en amarillo. En la tienda la acción siempre lleva a algo útil (el
+Mismo criterio que en el dashboard, con el botón en negro. En la tienda la acción siempre lleva a algo útil (el
 catálogo, crear la cuenta), nunca a un callejón sin salida.
 
 ---
